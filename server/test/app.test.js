@@ -57,3 +57,14 @@ test('broken JSON is a 400 and leaks nothing', async () => {
   assert.equal(r.status, 400);
   assert.deepEqual(await r.json(), { error: 'Bad request' });
 });
+
+test('other addresses lead to the same page on trikalay.com', async () => {
+  const ask = (host) =>
+    fetch(`${base}/yog/follow?a=1`, { redirect: 'manual', headers: { 'X-Forwarded-Host': host } });
+  for (const host of ['www.trikalay.com', 'trikalay.shaantrik.com']) {
+    const r = await ask(host);
+    assert.equal(r.status, 301, host);
+    assert.equal(r.headers.get('location'), 'https://trikalay.com/yog/follow?a=1');
+  }
+  assert.equal((await ask('trikalay.com')).status, 200);
+});

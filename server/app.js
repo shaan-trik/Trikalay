@@ -10,6 +10,10 @@ import { meRoutes, mongoStore } from './me.js';
 
 const DIST = fileURLToPath(new URL('../client/dist', import.meta.url));
 
+// Other addresses of this site. They send people to the same page on the main one.
+const HOME = 'https://trikalay.com';
+const OTHER_HOSTS = new Set(['www.trikalay.com', 'trikalay.shaantrik.com']);
+
 // What the browser may load. Firebase sign-in needs a few Google addresses.
 function security(firebase) {
   const google = firebase && {
@@ -37,6 +41,10 @@ export function createApp({
 } = {}) {
   const app = express();
   app.set('trust proxy', 1);
+  app.use((req, res, next) => {
+    if (OTHER_HOSTS.has(req.hostname)) res.redirect(301, HOME + req.originalUrl);
+    else next();
+  });
   app.use(security(firebase));
   app.use(compression());
   app.use((req, res, next) => {
