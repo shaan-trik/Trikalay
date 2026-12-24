@@ -1,9 +1,11 @@
-import { useEffect } from 'react';
+import { Suspense, lazy, useEffect } from 'react';
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useParams } from 'react-router';
 import { MODES, PAGES, TABS } from './content.js';
 import Figure from './Figure.jsx';
 import Icon from './Icon.jsx';
 import Logo from './Logo.jsx';
+
+const You = lazy(() => import('./account/You.jsx')); // brings Firebase, so it loads only when needed
 
 const MAIN = [...TABS, { id: 'you', name: 'You' }];
 
@@ -82,7 +84,7 @@ function PracticePage() {
 function YouPage() {
   return (
     <Layout tab="you" title="You">
-      <Stage tab="you" tag="You" heading="Your sadhana, in one place" text="Your Tri Tracker, your Why, your streak journal and your account." soon="Accounts are being built. Signing in will open here soon." />
+      <Suspense fallback={null}><You /></Suspense>
     </Layout>
   );
 }

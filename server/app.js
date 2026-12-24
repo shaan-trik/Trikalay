@@ -3,14 +3,41 @@ import path from 'node:path';
 import express from 'express';
 import helmet from 'helmet';
 import compression from 'compression';
+import { tokenVerifier } from './auth.js';
+import { firebaseFromEnv } from './config.js';
 import { dbState } from './db.js';
+import { meRoutes, mongoStore } from './me.js';
 
 const DIST = fileURLToPath(new URL('../client/dist', import.meta.url));
 
-export function createApp({ dist = DIST } = {}) {
+// What the browser may load. Firebase sign-in needs a few Google addresses.
+function security(firebase) {
+  const google = firebase && {
+    'script-src': ["'self'", 'https://apis.google.com'],
+    'connect-src': ["'self'", 'https://identitytoolkit.googleapis.com', 'https://securetoken.googleapis.com'],
+    'frame-src': [`https://${firebase.authDomain}`],
+    'img-src': ["'self'", 'data:', 'https://*.googleusercontent.com'],
+  };
+  if (firebase?.emulator) {
+    google['connect-src'].push(firebase.emulator);
+    google['frame-src'].push(firebase.emulator);
+  }
+  return helmet({
+    contentSecurityPolicy: { directives: { ...google } },
+    // The Google window has to be able to report back to the page that opened it.
+    crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
+  });
+}
+
+export function createApp({
+  dist = DIST,
+  firebase = firebaseFromEnv(),
+  verifyToken = firebase && tokenVerifier(firebase.projectId),
+  store = mongoStore,
+} = {}) {
   const app = express();
   app.set('trust proxy', 1);
-  app.use(helmet());
+  app.use(security(firebase));
   app.use(compression());
   app.use((req, res, next) => {
     res.set('X-Robots-Tag', 'noindex, nofollow'); // keep the unfinished site out of search
@@ -24,6 +51,8 @@ export function createApp({ dist = DIST } = {}) {
     next();
   });
   api.get('/health', (req, res) => res.json({ ok: true, db: dbState() }));
+  api.get('/config', (req, res) => res.json({ firebase }));
+  if (firebase) api.use('/me', meRoutes({ verifyToken, store }));
   api.use((req, res) => res.status(404).json({ error: 'Not found' }));
   app.use('/api', api);
 

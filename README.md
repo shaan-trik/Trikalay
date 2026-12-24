@@ -30,6 +30,17 @@ Keys live only in environment variables, never in this repository. `.env.example
 
 `/api/health` shows whether the site and its database are up.
 
+## Accounts
+
+People sign in with Firebase (email or Google). The server checks each sign-in against Google's public keys, so no Firebase service-account key is needed.
+
+1. In the [Firebase console](https://console.firebase.google.com), create a project and add a Web app to it.
+2. Authentication > Sign-in method: turn on Email/Password and Google.
+3. Authentication > Settings > Authorized domains: add `trikalay.shaantrik.com`.
+4. Set `FIREBASE_PROJECT_ID`, `FIREBASE_API_KEY` and `MONGODB_URI` in Hostinger. Until the two Firebase values are set, signing in stays closed.
+
+Deleting an account removes it from Firebase and from our database (`deleteUser` in `server/users.js`). Any new collection that holds personal data must be removed there too.
+
 ## Phases
 
 1. Skeleton live

@@ -58,6 +58,55 @@ h1 { font-size: clamp(32px, 8.4vw, 52px); font-weight: 800; line-height: 1.08; l
 .sub { color: #c4c4c4; max-width: 52ch; }
 .soon { margin: 8px var(--gutter) 0; padding-top: 18px; border-top: 1px solid var(--line); color: var(--muted); font-size: 15px; }
 
+/* You: signing in and the account */
+button, input { font: inherit; color: inherit; }
+button { background: none; border: 0; cursor: pointer; touch-action: manipulation; }
+button:disabled { cursor: default; }
+h2 { font-size: 18px; font-weight: 700; letter-spacing: -0.01em; margin-bottom: 10px; }
+.desk { padding: 0 var(--gutter); display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; max-width: 520px; }
+.mut { color: var(--muted); }
+.you h1 { overflow-wrap: anywhere; }
+.you .sub { overflow-wrap: anywhere; }
+
+.btn { min-height: 48px; padding: 10px 20px; border-radius: 10px; font-weight: 700; background: #ffffff17; }
+.btn.main { background: #fff; color: #000; }
+.btn.google { width: 100%; display: flex; align-items: center; justify-content: center; gap: 12px; }
+.btn.google svg { width: 18px; height: 18px; }
+.btn.danger { background: #d93a2b; color: #fff; }
+.btn:disabled { opacity: .45; }
+.quiet, .links button { min-height: 44px; font-weight: 600; color: var(--muted); text-align: left; }
+.quiet:not(:disabled):hover, .links button:not(:disabled):hover { color: #fff; }
+.links { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 20px; }
+
+.signin form, dialog form { display: grid; gap: 14px; }
+.or { margin: 16px 0; color: var(--muted); font-size: 14px; }
+.field span { display: block; margin-bottom: 6px; font-size: 14px; color: #b4b8c0; }
+.field input { width: 100%; min-height: 48px; padding: 10px 14px; font-size: 16px; background: #101216; border: 1px solid #3a3e46; border-radius: 10px; }
+.field input:focus { outline: 2px solid #fff; outline-offset: -1px; }
+.field input:-webkit-autofill { -webkit-text-fill-color: #fff; box-shadow: inset 0 0 0 99px #101216; }
+.problem { color: #ff9c8c; font-size: 15px; }
+.good { color: #8fe0a8; font-size: 15px; }
+.notice { overflow-wrap: anywhere; padding: 14px 16px 6px; border-radius: 12px; background: #17140c; border: 1px solid #40351a; font-size: 15px; }
+
+.account { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; }
+.accounts, .rows { list-style: none; }
+.accounts li, .rows li { border-top: 1px solid var(--line); }
+.accounts li { display: flex; align-items: center; gap: 16px; }
+.accounts .who { flex: 1; min-width: 0; padding: 12px 0; text-align: left; }
+.who b, .who span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.who span { font-size: 14px; color: var(--muted); }
+.who:not(:disabled):hover b { text-decoration: underline; text-underline-offset: 4px; }
+.current { font-size: 14px; color: #8fe0a8; }
+.rows button { width: 100%; min-height: 50px; text-align: left; font-weight: 600; }
+.rows button:hover { color: #fff; }
+.rows .red { color: #ff9c8c; }
+
+dialog { margin: auto; width: min(440px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 24px; color: var(--text); background: #0d0f12; border: 1px solid #2a2e35; border-radius: 16px; }
+dialog::backdrop { background: #000b; }
+dialog h2 { font-size: 22px; }
+dialog p { margin-bottom: 14px; color: #c4c4c4; }
+.actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+
 /* Desktop: one slim bar, the four modes as a side index, and a stage that fills the rest. */
 @media (min-width: 900px) {
   :root { --bg: #08090b; --panel: #08090b; --line: #1d1f24; --muted: #8d929c; --bar-h: 72px; --gutter: 40px; --rail: 264px; }
@@ -82,7 +131,7 @@ h1 { font-size: clamp(32px, 8.4vw, 52px); font-weight: 800; line-height: 1.08; l
   main, main.has-modes { padding: calc(var(--bar-h) + 1px) 0 0; }
   main.has-modes { padding-left: var(--rail); }
 
-  .stage { position: relative; overflow: hidden; min-height: calc(100dvh - var(--bar-h) - 1px); display: grid; grid-template: 1fr auto / minmax(0, 1fr) minmax(0, 1.3fr); padding: 48px clamp(40px, 5vw, 88px); column-gap: 32px; }
+  .stage { position: relative; overflow: clip; min-height: calc(100dvh - var(--bar-h) - 1px); display: grid; grid-template: 1fr auto / minmax(0, 1fr) minmax(0, 1.3fr); padding: 48px clamp(40px, 5vw, 88px); column-gap: 32px; }
   .hero { padding: 0; background: none; align-self: end; position: relative; z-index: 1; }
   .sa { display: block; font: 400 34px/1.4 'Tiro Devanagari Sanskrit', serif; color: var(--accent); margin-bottom: 18px; }
   .stage:has(.sa) .tag { display: none; }
@@ -90,6 +139,12 @@ h1 { font-size: clamp(32px, 8.4vw, 52px); font-weight: 800; line-height: 1.08; l
   .tag { margin-bottom: 18px; font-size: 16px; }
   .sub { font-size: 18px; line-height: 1.6; color: #b4b8c0; max-width: 40ch; }
   .soon { grid-row: 2; margin: 36px 0 0; padding: 0; border: 0; font-size: 14.5px; }
+
+  .you { grid-template-rows: auto 1fr; }
+  .you .hero { align-self: start; }
+  .you h1 { font-size: clamp(38px, 3.5vw, 60px); margin-bottom: 14px; max-width: none; }
+  .desk { padding: 32px 0 0; width: 100%; max-width: 440px; align-content: start; position: relative; z-index: 1; }
+  .you .figure { position: sticky; top: calc(var(--bar-h) + 49px); align-self: start; height: calc(100dvh - var(--bar-h) - 97px); }
 
   .figure { grid-area: 1 / 2 / 3 / 3; display: grid; place-items: center; align-content: center; gap: 20px; animation: arrive .9s cubic-bezier(.2, .7, .2, 1); }
   .figure svg { width: min(100%, calc(100dvh - 200px), 880px); min-width: 0; overflow: visible; }
