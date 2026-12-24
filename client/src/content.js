@@ -1,14 +1,14 @@
 export const TABS = [
-  { id: 'gyan', name: 'Gyan' },
-  { id: 'yog', name: 'Yog' },
-  { id: 'charya', name: 'Charya' },
+  { id: 'gyan', name: 'Gyan', sa: 'ज्ञान' },
+  { id: 'yog', name: 'Yog', sa: 'योग' },
+  { id: 'charya', name: 'Charya', sa: 'चर्या' },
 ];
 
 export const MODES = [
-  { id: 'follow', name: 'Follow' },
-  { id: 'customise', name: 'Customise' },
-  { id: 'track', name: 'Track' },
-  { id: 'browse', name: 'Browse' },
+  { id: 'follow', name: 'Follow', about: 'Live it today' },
+  { id: 'customise', name: 'Customise', about: 'Make it yours' },
+  { id: 'track', name: 'Track', about: 'See how you grow' },
+  { id: 'browse', name: 'Browse', about: 'Find what calls you' },
 ];
 
 // What each page is for. The working pages replace these in Phase 3.
