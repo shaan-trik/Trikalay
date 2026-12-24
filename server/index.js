@@ -1,5 +1,15 @@
+import { homedir } from 'node:os';
+import path from 'node:path';
 import { createApp } from './app.js';
 import { connectDb } from './db.js';
+
+// Settings can also come from trikalay.env in the hosting account's home folder, which is
+// outside the website and the repository. Hostinger's own environment variables win over it.
+try {
+  process.loadEnvFile(path.join(homedir(), 'trikalay.env'));
+} catch (err) {
+  if (err.code !== 'ENOENT') console.error(`trikalay.env could not be read (${err.code}).`);
+}
 
 const port = process.env.PORT || 3000;
 

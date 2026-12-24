@@ -16,7 +16,7 @@ While working: `npm run dev` for the server and `npm run dev:client` for the sit
 
 ## Keys
 
-Keys live only in environment variables, never in this repository. `.env.example` lists their names. Copy it to `.env` for local work; on the live site they are set in Hostinger.
+Keys live only in environment variables, never in this repository. `.env.example` lists their names. Copy it to `.env` for local work; on the live site they are set in Hostinger. If Hostinger's page will not save them, put them in a file named `trikalay.env` in the hosting account's home folder (outside `public_html`) and restart the app.
 
 ## Hostinger settings
 
