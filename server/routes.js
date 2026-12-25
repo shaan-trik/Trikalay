@@ -4,6 +4,7 @@ import { dbState } from './db.js';
 import { Day, Plan, read, readDays, write } from './keep.js';
 import { GROUPS, Item, cardOf, cleanItem, filesOf, mayOpen, pageOf } from './library.js';
 import { linkTo, removeFile, saveUpload } from './media.js';
+import { addSound, dropSound, soundsOf } from './mine.js';
 import { Request, isFirstAdmin, personOf, standingOf } from './people.js';
 import { User } from './users.js';
 
@@ -69,6 +70,9 @@ export function keepRoutes({ verifyToken }) {
     const x = given(req, res);
     if (x) send(res, await write(Day, { id: `${req.user.sub}:${req.params.date}`, uid: req.user.sub, date: req.params.date, ...x }));
   });
+  r.get('/sounds', async (req, res) => res.json(await soundsOf(req.user.sub)));
+  r.put('/sounds', async (req, res) => res.status(201).json(await addSound(req.user.sub, req)));
+  r.delete('/sounds/:id', async (req, res) => ((await dropSound(req.user.sub, req.params.id)) ? res.sendStatus(204) : no(res, 404, 'Not found')));
   r.post('/requests', async (req, res) => {
     const { group, note = '' } = req.body || {};
     if (!GROUPS.some((g) => g.id === group)) return no(res, 400, 'Choose a group');

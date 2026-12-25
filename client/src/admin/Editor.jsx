@@ -5,6 +5,7 @@ import Icon from '../Icon.jsx';
 import { useLibrary } from '../lib/library.js';
 import { time } from '../lib/player.js';
 import { call, upload } from '../lib/session.js';
+import { lengthOfAudio } from '../lib/sounds.js';
 import { toast } from '../ui/bits.jsx';
 
 const AREA = { audio: 'gyan', reading: 'gyan', practice: 'yog', conduct: 'charya' };
@@ -17,27 +18,6 @@ const EMPTY = {
 };
 // "1:05" and "65" are the same moment.
 const toSec = (t) => t.split(':').reduce((a, x) => a * 60 + (Number(x) || 0), 0);
-
-const lengthOfAudio = (file) => new Promise((done, fail) => {
-  const a = new Audio();
-  const url = URL.createObjectURL(file);
-  a.preload = 'metadata';
-  a.onloadedmetadata = () => {
-    // Some recordings only tell their length after being asked for the very end.
-    if (Number.isFinite(a.duration)) return end(a.duration);
-    a.ondurationchange = () => Number.isFinite(a.duration) && end(a.duration);
-    a.currentTime = 1e7;
-  };
-  const end = (s) => {
-    URL.revokeObjectURL(url);
-    done(Math.max(1, Math.round(s)));
-  };
-  a.onerror = () => {
-    URL.revokeObjectURL(url);
-    fail(new Error('This file could not be read as audio. Use MP3, M4A, OGG or WAV.'));
-  };
-  a.src = url;
-});
 
 function Upload({ label, accept, multiple, onFiles, children }) {
   const ref = useRef(null);

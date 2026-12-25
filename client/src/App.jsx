@@ -18,7 +18,7 @@ import { CharyaBrowse, CharyaItem } from './charya/Browse.jsx';
 import Track from './track/Track.jsx';
 
 const YogCustomise = lazy(() => import('./yog/Customise.jsx'));
-const Sequence = lazy(() => import('./yog/Sequence.jsx'));
+const Practice = lazy(() => import('./yog/Practice.jsx'));
 const Sit = lazy(() => import('./yog/Sit.jsx'));
 const You = lazy(() => import('./account/You.jsx')); // brings Firebase, so it loads only when needed
 const Gate = lazy(() => import('./ui/Gate.jsx'));
@@ -93,7 +93,7 @@ function PathPage({ t }) {
     return <Navigate to={`/${tab}/${plan[tab].length ? 'abhyas' : 'browse'}`} replace />;
   }
   if (id && mode !== 'browse' && !(tab === 'yog' && mode === 'customise')) return <Navigate to={`/${tab}/${mode}`} replace />;
-  const Page = mode === 'track' ? Track : id ? (mode === 'browse' ? PAGES[tab].item : Sequence) : PAGES[tab][mode];
+  const Page = mode === 'track' ? Track : id ? (mode === 'browse' ? PAGES[tab].item : Practice) : PAGES[tab][mode];
   return (
     <Layout tab={tab} title={t.name} modes>
       <Page key={id || mode} tab={tab} id={id} />

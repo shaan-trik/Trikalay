@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { dropSounds } from './mine.js';
 
 export const User = mongoose.model(
   'User',
@@ -29,5 +30,6 @@ export async function saveUser({ uid, email, name, fallbackName }) {
 export async function deleteUser(uid) {
   const { Plan, Day, Request } = mongoose.models;
   await Promise.all([Plan, Day, Request].map((m) => m?.deleteMany({ uid })));
+  await dropSounds(uid);
   await User.deleteOne({ _id: uid });
 }

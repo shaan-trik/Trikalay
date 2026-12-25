@@ -17,6 +17,14 @@ const PATHS = {
   lock: <><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>,
   sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M5.300 18.700l1.400-1.400M17.300 6.700l1.400-1.400" /></>,
   moon: <path d="M20 14.500A8.500 8.500 0 1 1 9.500 4 6.800 6.800 0 0 0 20 14.500z" />,
+  drag: <g fill="currentColor" stroke="none"><circle cx="9" cy="6" r="1.500" /><circle cx="15" cy="6" r="1.500" /><circle cx="9" cy="12" r="1.500" /><circle cx="15" cy="12" r="1.500" /><circle cx="9" cy="18" r="1.500" /><circle cx="15" cy="18" r="1.500" /></g>,
+  more: <g fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.800" /><circle cx="12" cy="12" r="1.800" /><circle cx="19" cy="12" r="1.800" /></g>,
+  pranayam: <path d="M3 9c3-3.500 6-3.500 9 0s6 3.500 9 0M3 15c3-3.500 6-3.500 9 0s6 3.500 9 0" />,
+  dhyan: <><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="1.600" fill="currentColor" /></>,
+  yoga: <><circle cx="12" cy="12" r="4" /><path d="M12 2.500v3M12 18.500v3M2.500 12h3M18.500 12h3M5.300 5.300l2.100 2.100M16.600 16.600l2.100 2.100M5.300 18.700l2.100-2.100M16.600 7.400l2.100-2.100" /></>,
+  ritual: <path d="M12 3c3.500 4.500 5.500 7 5.500 10.500a5.500 5.500 0 0 1-11 0C6.500 11 8.500 10 9 7c1.500.800 2.500 2 3 3.500C12.600 8 12.700 5.500 12 3z" />,
+  bhajan: <><circle cx="8" cy="17.500" r="2.800" /><path d="M10.800 17.500V5l8 2.500v4l-8-2.500" /></>,
+  timer: <><circle cx="12" cy="13" r="8" /><path d="M12 8.500V13l3 2M9.500 2.500h5" /></>,
   pin: <><path d="M9 3h6l-1 6 3.500 4h-11L10 9z" /><path d="M12 13v8" /></>,
 };
 export default function Icon({ name }) {

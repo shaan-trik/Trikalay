@@ -47,6 +47,7 @@ Everything in Browse is written on the site itself, under You > Admin: audio wit
 
 - `ADMIN_EMAILS` names the first admins, separated by commas. The email has to be confirmed. They can add other admins on the site.
 - Uploads are kept in `MEDIA_DIR`, by default `~/trikalay-media`, outside the deployed folder so that a new deploy never removes them. Links to them are signed and expire.
+- A person's own recordings and music are kept there too, up to 500 MB each. Only that person can list, play or delete them, and they go when the account goes.
 - A small first library is added once, to an empty database.
 - Private text, such as the rules of Samay, never goes in this repository. It is brought in through Admin > New rules > Fill from a file.
 

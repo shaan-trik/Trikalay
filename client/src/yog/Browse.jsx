@@ -9,7 +9,7 @@ import { changePlan, useSession, useToday, whenIn } from '../lib/session.js';
 import Cover from '../ui/Cover.jsx';
 import { Locked, PrivateShelf } from '../ui/Private.jsx';
 import { Back, Broken, Empty, Waiting, toast } from '../ui/bits.jsx';
-import { addToDay, newSequence, saveSequence, seqLength, stepOf } from './sequences.js';
+import { addToDay, madeFrom, newSequence, saveSequence, seqLength, stepOf } from './sequences.js';
 
 const kindName = (id) => KINDS.find((k) => k.id === id)?.name;
 
@@ -88,7 +88,7 @@ export function YogItem({ id }) {
   if (error) return <Broken error={error} retry={retry} />;
   if (!x) return <Waiting />;
   const { body } = x;
-  const mine = plan.sequences.find((s) => s.steps.length === 1 && s.steps[0].from === x.id);
+  const mine = madeFrom(plan, x.id);
   const own = () => mine || newSequence(x.title, [stepOf(x)]);
   const add = (prahar) => {
     const seq = own();
@@ -115,7 +115,7 @@ export function YogItem({ id }) {
           <div className="act">
             <Link className="btn main" to={`/sit/item-${x.id}`}><Icon name="play" />Sit now</Link>
             <button className="btn" onClick={() => whenIn(() => setPick(true), 'Sign in to add it to your day')}>Add to my day</button>
-            <button className="btn" onClick={() => whenIn(adjust, 'Sign in to make it yours')}>{body.breath ? 'Set my own ratio' : 'Set my own length'}</button>
+            <button className="btn" onClick={() => whenIn(adjust, 'Sign in to make it yours')}>{body.breath ? 'Set my own ratio' : 'Make it mine'}</button>
           </div>
         </div>
       </div>

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { basePlan, clashes, fits, livePlan, praharAt, praharsFit, roomAfter, today, toMin } from '../day.js';
-import { minutesOf, ratioText, seconds, stepsOf } from '../breath.js';
+import { bedOf, guideOf, long, minutesOf, partsOf, practiceSec, ratioText, seconds, stepsOf, withBlocks } from '../breath.js';
 import { bestStreak, dayScore, growth, streak, wholeScore } from '../track.js';
 
 const S = ['08:00', '12:00', '18:00'];
@@ -71,6 +71,34 @@ test('breath steps last exactly as counted', () => {
 test('sets have a rest between them, not after the last', () => {
   const q = { steps: [{ name: 'x', kind: 'pranayam', breath: { ratio: [4, 0, 4], rounds: 2, sets: 2, rest: 30 } }] };
   assert.deepEqual(stepsOf(q, 0).map((s) => s.k).join(), 'in,out,pause,in,out,pause,rest,in,out,pause,in,out,pause');
+});
+test('a block sets its own quiet time before it and between its practices', () => {
+  const st = (name) => ({ name, kind: 'dhyan', sec: 60 });
+  const q = { blocks: [{ kind: 'dhyan', steps: [st('a'), st('b')], ready: 0, gap: 5 }, { kind: 'dhyan', steps: [st('c')] }] };
+  assert.deepEqual(stepsOf(q, 10).map((s) => `${s.k}${s.sec}${s.name}`), ['sit60a', 'settle5b', 'sit60b', 'settle10c', 'sit60c']);
+  assert.deepEqual(stepsOf(q, 10).map((s) => s.step), [0, 1, 1, 2, 2]);
+});
+test('a meditation split into sets keeps its length and adds the rests', () => {
+  const st = { name: 'm', kind: 'dhyan', sec: 1800, sets: 3, rest: 60 };
+  assert.deepEqual(stepsOf({ blocks: [{ steps: [st] }] }, 0).map((s) => [s.k, s.sec, s.n]), [['sit', 600, 1], ['rest', 60, undefined], ['sit', 600, 2], ['rest', 60, undefined], ['sit', 600, 3]]);
+  assert.equal(practiceSec({ ...st, voice: { id: 'x', sec: 95 }, sec: 95 }), 95, 'a recording is never cut into sets');
+  assert.deepEqual(partsOf(20), [1, 2, 4, 5, 10, 20]);
+  assert.deepEqual(partsOf(30, 12), [1, 2, 3, 5, 6, 10]);
+});
+test('fast breath and yoga run in rounds', () => {
+  assert.equal(practiceSec({ fast: { in: 0, out: 0.5, reps: 30, rounds: 3, rest: 30 } }), 105);
+  assert.equal(practiceSec({ rounds: { n: 12, sec: 50, rest: 0 } }), 600);
+});
+test('own audio leads the breath, and bells bring the count back', () => {
+  const st = { kind: 'pranayam', breath: { ratio: [4, 0, 4], rounds: 2 }, voice: { id: 'x', sec: 95 }, sec: 95 };
+  assert.deepEqual([practiceSec(st), guideOf(st), bedOf(st)], [95, 'voice', 'silence']);
+  assert.deepEqual([practiceSec({ ...st, guide: 'bells' }), bedOf({ ...st, guide: 'bells' })], [20, 'drone']);
+});
+test('an older sequence opens as blocks', () => {
+  const q = withBlocks({ id: 'q', name: 'Old', steps: [{ name: 'a', kind: 'visual', sec: 60 }, { name: 'b', kind: 'pranayam' }] });
+  assert.deepEqual(q.blocks.map((b) => [b.kind, b.steps.length]), [['dhyan', 1], ['pranayam', 1]]);
+  assert.equal(withBlocks(q), q);
+  assert.deepEqual([long(95), long(1740), long(45), long(6960)], ['1 min 35 s', '29 min', '45 s', '1 h 56 min']);
 });
 
 test('scores, streaks and growth', () => {

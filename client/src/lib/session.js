@@ -1,11 +1,14 @@
 // Who is here, and what they keep: their plan and their days. Changes show at once and are saved behind.
 import { useEffect, useState, useSyncExternalStore } from 'react';
+import { withBlocks } from '../../../shared/breath.js';
 import { addDays, startsOf, today } from '../../../shared/day.js';
 
 const LIST = 'trikalay.accounts';
 const HOLD = 'trikalay.unsaved';
 const DAYS_BACK = 120;
 const EMPTY_PLAN = { starts: startsOf(), settle: 10, gyan: [], yog: [], sequences: [], charya: [], streak: null };
+
+const whole = (data) => ({ ...EMPTY_PLAN, ...data, sequences: (data?.sequences || []).map(withBlocks) });
 
 let accounts = null; // the Firebase side, loaded only when someone signs in or was signed in
 let state = { auth: 'starting', user: null, ready: false, plan: EMPTY_PLAN, days: {}, me: { admin: false, groups: [], requests: {} }, saving: 'saved', problem: false, gate: null };
@@ -61,7 +64,7 @@ function leave() {
 }
 
 export const call = (path, method, opts) => accounts.ask(path, method, opts);
-export const upload = (file, onProgress) => accounts.upload(file, onProgress);
+export const upload = (file, onProgress, path) => accounts.upload(file, onProgress, path);
 // Open pages work without an account; with one, the server also shows what is private to that person.
 export async function get(path) {
   if (state.auth === 'in') return call(path);
@@ -74,7 +77,7 @@ export async function get(path) {
 /* ---- saving ---- */
 const docs = new Map(); // 'plan' or a date: { rev, data, waiting: [changes], busy, timer }
 const pathOf = (key) => (key === 'plan' ? '/keep/plan' : `/keep/days/${key}`);
-const show = (key, data) => set(key === 'plan' ? { plan: { ...EMPTY_PLAN, ...data } } : { days: { ...state.days, [key]: data } });
+const show = (key, data) => set(key === 'plan' ? { plan: whole(data) } : { days: { ...state.days, [key]: data } });
 
 // Unsaved work is held on the device too, so closing the page too early loses nothing.
 const holdKey = (key) => `${HOLD}:${state.user.uid}:${key}`;
@@ -112,7 +115,7 @@ export async function pull() {
       if (usable) later(k, 0);
     }
     const days = Object.fromEntries([...docs].filter(([k]) => k !== 'plan').map(([k, d]) => [k, d.data]));
-    set({ plan: { ...EMPTY_PLAN, ...docs.get('plan').data }, days, me: got.me, ready: true, problem: false });
+    set({ plan: whole(docs.get('plan').data), days, me: got.me, ready: true, problem: false });
   } catch {
     if (state.user?.uid === uid && !state.ready) set({ problem: true });
   }
@@ -122,7 +125,7 @@ function change(key, fn) {
   if (!state.ready) return;
   const d = docs.get(key) || { rev: 0, data: {}, waiting: [], busy: false };
   docs.set(key, d);
-  const base = key === 'plan' ? { ...EMPTY_PLAN, ...d.data } : d.data;
+  const base = key === 'plan' ? whole(d.data) : d.data;
   d.data = fn(base);
   d.waiting.push(fn);
   hold(key, d);
@@ -150,7 +153,7 @@ async function flush(key) {
     if (err.status === 409) {
       // Another device saved first: take its copy and make our changes on top of it.
       d.rev = err.data.rev;
-      d.data = d.waiting.reduce((x, fn) => fn(key === 'plan' ? { ...EMPTY_PLAN, ...x } : x), err.data.data || {});
+      d.data = d.waiting.reduce((x, fn) => fn(key === 'plan' ? whole(x) : x), err.data.data || {});
       if (docs.get(key) === d) show(key, d.data);
     } else {
       wait = 6000;

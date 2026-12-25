@@ -156,3 +156,24 @@ it('deleting an account removes everything kept about the person', async () => {
   assert.deepEqual(await Promise.all([Plan, Day, Request].map((m) => m.countDocuments({ uid: 'asha' }))), [0, 0, 0]);
   assert.equal(await User.countDocuments({ _id: 'asha' }), 0);
 });
+
+it('own recordings are private, counted, and leave with the account', async () => {
+  const { addSound } = await import('../mine.js');
+  const up = (who, url, body = MP3) => call(who, 'PUT', url, null, body);
+  assert.equal((await up(null, '/api/keep/sounds?name=x&sec=5')).status, 401);
+  assert.equal((await up('ravi', '/api/keep/sounds?name=x')).status, 400);
+  const png = Buffer.concat([Buffer.from([0x89]), Buffer.from('PNG'), Buffer.alloc(40)]);
+  const files = (await readdir(media)).length;
+  assert.equal((await up('ravi', '/api/keep/sounds?name=x&sec=5', png)).status, 415);
+  assert.equal((await readdir(media)).length, files, 'a refused file is not left behind');
+  const one = await up('ravi', '/api/keep/sounds?name=My%20nidra&sec=95');
+  assert.deepEqual([one.status, one.body.name, one.body.sec], [201, 'My nidra', 95]);
+  assert.equal((await fetch(base + one.body.link)).status, 200);
+  assert.equal((await call('ravi', 'GET', '/api/keep/sounds')).body.used, MP3.length);
+  assert.deepEqual((await call('asha', 'GET', '/api/keep/sounds')).body.files, []);
+  assert.equal((await call('asha', 'DELETE', `/api/keep/sounds/${one.body.id}`)).status, 404);
+  await assert.rejects(addSound('ravi', { query: { sec: '5' }, headers: { 'content-length': '100' } }, 5050), { status: 413 });
+  assert.equal((await call('ravi', 'DELETE', '/api/me')).status, 204);
+  assert.equal((await readdir(media)).length, files);
+  assert.equal((await call('ravi', 'PUT', '/api/me')).status, 200);
+});

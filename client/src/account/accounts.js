@@ -139,11 +139,11 @@ export function ask(path, method = 'GET', opts) {
   return send(active.auth, path, method, opts);
 }
 // A large file, with its progress. XMLHttpRequest is the only way to see an upload move.
-export async function upload(file, onProgress) {
+export async function upload(file, onProgress, path = '/admin/files') {
   const token = await active.auth.currentUser.getIdToken();
   return new Promise((done, fail) => {
     const x = new XMLHttpRequest();
-    x.open('PUT', '/api/admin/files');
+    x.open('PUT', `/api${path}`);
     x.setRequestHeader('Authorization', `Bearer ${token}`);
     x.setRequestHeader('Content-Type', 'application/octet-stream');
     x.upload.onprogress = (e) => e.lengthComputable && onProgress?.(e.loaded / e.total);

@@ -1,12 +1,20 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
+import { long, practicesIn } from '../../../shared/breath.js';
 import { PRAHARS, basePlan, clashes, clock, isTime, lasting, praharsFit } from '../../../shared/day.js';
 import { Dialog, Problem } from '../account/ui.jsx';
 import Icon from '../Icon.jsx';
 import { useLibrary } from '../lib/library.js';
 import { changePlan, useSession, whenIn } from '../lib/session.js';
+import { Length } from '../ui/numbers.jsx';
 import { Head, Stepper, Waiting, toast } from '../ui/bits.jsx';
-import { addToDay, newSequence, saveSequence, seqLength, stepOf } from './sequences.js';
+import { addToDay, madeFrom, newSequence, saveSequence, seqLength, stepOf } from './sequences.js';
+
+const aboutPractice = (q, settle) => {
+  const n = practicesIn(q).length;
+  if (!n) return 'Not begun yet';
+  return `${lasting(seqLength(q, settle))}${n > 1 ? `, ${n} parts` : ''}${q.lock ? ', locked' : ''}`;
+};
 
 function AddDialog({ prahar, onClose }) {
   const { plan } = useSession();
@@ -17,13 +25,14 @@ function AddDialog({ prahar, onClose }) {
     addToDay({ name: seq.name, seq: seq.id, prahar, dur: seqLength(seq, plan.settle) });
     onClose();
   };
-  const practices = (data?.items || []).filter((x) => x.area === 'yog' && !plan.sequences.some((s) => s.steps.length === 1 && s.steps[0].from === x.id));
+  const ready = plan.sequences.filter((s) => practicesIn(s).length);
+  const practices = (data?.items || []).filter((x) => x.area === 'yog' && !madeFrom(plan, x.id));
   return (
     <Dialog title={`Add to ${PRAHARS[prahar].name}`} onClose={onClose}>
-      {plan.sequences.length > 0 && (
+      {ready.length > 0 && (
         <>
           <h3>Yours</h3>
-          <ul className="picklist">{plan.sequences.map((s) => <li key={s.id}><button onClick={() => put(s)}><b>{s.name}</b><small>{lasting(seqLength(s, plan.settle))}</small></button></li>)}</ul>
+          <ul className="picklist">{ready.map((s) => <li key={s.id}><button onClick={() => put(s)}><b>{s.name}</b><small>{lasting(seqLength(s, plan.settle))}</small></button></li>)}</ul>
         </>
       )}
       {practices.length > 0 && (
@@ -128,7 +137,7 @@ export default function YogCustomise() {
     return { ...p, yog: list };
   });
   const create = () => {
-    const seq = newSequence('My sadhana', []);
+    const seq = newSequence('My practice', []);
     changePlan((p) => ({ ...p, sequences: [...p.sequences, seq] }));
     go(`/yog/customise/${seq.id}`);
   };
@@ -161,15 +170,24 @@ export default function YogCustomise() {
         })}
       </div>
       <section>
-        <h2>Your sequences</h2>
-        <p className="mut">Practices that follow one another in a single sitting, with your own ratio and lengths.</p>
+        <h2>Your practices</h2>
+        <p className="mut">One practice, or many that follow one another in a single sitting. Make them as you do them.</p>
         <ul className="picklist">
           {plan.sequences.map((q) => (
-            <li key={q.id}><Link to={`/yog/customise/${q.id}`}><b>{q.name}</b><small>{q.steps.length ? `${lasting(seqLength(q, plan.settle))}, ${q.steps.length === 1 ? '1 practice' : `${q.steps.length} practices`}` : 'Empty'}</small></Link></li>
+            <li key={q.id}><Link to={`/yog/customise/${q.id}`}><b>{q.name}</b><small>{aboutPractice(q, plan.settle)}</small></Link></li>
           ))}
         </ul>
-        <button className="btn add" onClick={() => whenIn(create, 'Sign in to build a sequence')}><Icon name="plus" />New sequence</button>
+        <button className="btn add" onClick={() => whenIn(create, 'Sign in to make a practice')}><Icon name="plus" />New practice</button>
       </section>
+      {plan.sequences.length > 0 && (
+        <details className="fine">
+          <summary>Quiet before each part, {plan.settle ? long(plan.settle) : 'none'}</summary>
+          <div>
+            <p className="mut">A few seconds to put the last part down and arrive in the next. Any practice can have its own.</p>
+            <Length label="It lasts" sec={plan.settle} min={0} max={600} onChange={(settle) => changePlan((p) => ({ ...p, settle, yog: p.yog.map((x) => { const q = x.seq && p.sequences.find((y) => y.id === x.seq); return q ? { ...x, dur: seqLength(q, settle) } : x; }) }))} />
+          </div>
+        </details>
+      )}
       <Prahars key={plan.starts.join()} />
       {add != null && <AddDialog prahar={add} onClose={() => setAdd(null)} />}
       {edit && <EditDialog x={edit} onClose={() => setEdit(null)} />}
