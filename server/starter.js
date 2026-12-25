@@ -1,0 +1,84 @@
+// A small first library, so the site is useful before anyone uploads. Written for Trikalay.
+// It is planted once. After that it belongs to the admins, who can change or delete it.
+import mongoose from 'mongoose';
+import { Item, cleanItem } from './library.js';
+
+const Setting = mongoose.model('Setting', new mongoose.Schema({ _id: String, at: Date }));
+
+const reading = (title, sa, topic, summary, live, sections) => ({
+  area: 'gyan', type: 'reading', title, sa, topic, summary, by: 'Trikalay', body: { live, sections: sections.map(([t, text]) => ({ title: t, text })) },
+});
+const practice = (title, sa, topic, summary, body) => ({ area: 'yog', type: 'practice', title, sa, topic, summary, by: 'Trikalay', body });
+const conduct = (title, topic, summary, rules) => ({
+  area: 'charya', type: 'conduct', title, topic, summary, by: 'Trikalay', body: { rules: rules.map(([name, text, ask], i) => ({ id: String(i + 1), name, text, ask })) },
+});
+
+const CARE = 'Keep the breath soft. If you feel dizzy, strained or short of breath, let the count go and breathe normally. If you are pregnant, or live with a heart, lung, blood pressure or other health condition, ask your doctor or teacher first, and leave out the hold.';
+
+export const STARTER = [
+  reading('What is Trika?', 'त्रिक', 'First steps', 'Three words that hold the whole path, in five minutes.', 'Whatever I meet today is not outside consciousness.', [
+    ['Three, and one', 'Trika means threefold. It is a name for a stream of Shaiva teaching that flowered in Kashmir about a thousand years ago.\n\nThe three are often named Shiva, Shakti and Nara: the still awareness, its living power, and the person who feels small and separate. Trika says these are not three things. They are one consciousness, seen from three places.'],
+    ['Why this matters on an ordinary day', 'If consciousness is only in the temple, then the rest of your day is a waste of time. If it is everywhere, then the queue, the argument and the cup of tea are all doors.\n\nSo the path does not ask you to leave your life. It asks you to stop sleepwalking through it.'],
+    ['How it is lived', 'Gyan is seeing it. Yog is returning to it, again and again. Charya is letting it show in what you do.\n\nOne without the others stays thin. You can know every verse and still shout at your mother. You can sit for an hour and never ask who is sitting. Take a little of all three.'],
+  ]),
+  reading('The gap between two breaths', 'मध्य', 'First steps', 'A practice from the Vijnana Bhairava that needs no time of its own.', 'I notice the small pause where one breath ends and the next begins.', [
+    ['The door you pass all day', 'The Vijnana Bhairava is a conversation. The Goddess asks who Bhairava really is, and the answer comes as more than a hundred ways to find out for yourself.\n\nOne of the first is almost too simple. The breath goes out, and before it comes in there is a turn. It comes in, and before it goes out there is a turn. Rest your attention there.'],
+    ['Do not make it longer', 'The common mistake is to hold the breath so that the gap grows. Leave the breath alone. You are not making the pause, you are noticing it.\n\nA single clear moment is enough. Then you will forget. Then you will remember, and that remembering is the practice.'],
+    ['Where to try it', 'At a red light. While the kettle boils. In the second before you answer a message that made you angry.\n\nChoose one of these for today. Only one.'],
+  ]),
+  reading('Discipline is not a cage', 'नियम', 'First steps', 'Why a promise kept makes you lighter, not smaller.', 'I keep one small promise to myself today.', [
+    ['Who is choosing?', 'The hand reaches for the phone before you decide to. The sharp word is out before you hear it. Much of a day is not chosen, it is repeated.\n\nThat is the cage. A rule you choose is a door in its wall.'],
+    ['Small enough to keep', 'A large promise breaks on the first tired evening, and then you learn that your word means little. A small one, kept daily, teaches the opposite.\n\nTwo minutes of sitting that you truly do is worth more than an hour you plan.'],
+    ['When you slip', 'You will. A slip tells you where you fell asleep, and that is useful. Write it down, see what came just before it, and begin again. Do not make the same mistake twice with open eyes. New ones are welcome.'],
+  ]),
+
+  practice('Watching the breath', 'श्वास दर्शन', 'Begin here', 'Sit, breathe as you are, and notice.', {
+    kind: 'dhyan', sec: 600, care: '',
+    how: ['Sit with your back easy and upright. A chair is fine.', 'Let the breath move on its own. Do not improve it.', 'Notice where one breath ends and the next has not begun.', 'When you find yourself thinking, return without a word of blame.'],
+  }),
+  practice('Even breath', 'सम वृत्ति', 'Begin here', 'Four counts in, four counts out. A calm way to arrive.', {
+    kind: 'pranayam', breath: { ratio: [4, 0, 4], rounds: 24, alternate: false }, care: 'Breathe softly through the nose. If the count feels tight, let it go and breathe normally.',
+    how: ['Breathe in through both nostrils for four counts.', 'Breathe out for four counts.', 'Keep the sound of the breath so soft that only you can hear it.'],
+  }),
+  practice('Nadi Shodhan, first ratio', 'नाडी शोधन', 'Pranayam', 'Alternate nostril breath with a very short hold.', {
+    kind: 'pranayam', breath: { ratio: [4, 4, 8], rounds: 12, alternate: true }, care: CARE,
+    how: ['Close the right nostril and breathe in through the left.', 'Hold gently, without force.', 'Close the left nostril and breathe out through the right.', 'Next round, begin from the other side.'],
+  }),
+  practice('Light in the heart', 'ज्योति ध्यान', 'Dhyan', 'A quiet visualisation of a steady flame.', {
+    kind: 'visual', sec: 900, care: '',
+    how: ['Close your eyes and feel the centre of the chest.', 'See a small flame there, steady, as if in a room with no wind.', 'With each breath in it grows clearer. With each breath out it stays.', 'At the end let the picture go, and stay with what was seeing it.'],
+  }),
+
+  conduct('Free from the scroll', 'Everyday', 'Take your attention back from the phone.', [
+    ['No phone in the first 30 minutes', 'The first part of the day is yours.', 'What did I give my first attention to?'],
+    ['No doom scrolling', 'Open an app for a reason, and close it when the reason is done.', 'Why did I open it?'],
+    ['Phone away while eating', 'One thing at a time.', 'Did I taste my food?'],
+  ]),
+  conduct('Clean food, clear mind', 'Everyday', 'Eat in a way that leaves you light.', [
+    ['No junk food', 'Eat what your body thanks you for later.', 'How did I feel an hour after eating?'],
+    ['Stop before I am full', 'Leave a little room.', 'Did I eat from hunger or from habit?'],
+    ['A moment before the first bite', 'One breath of thanks.', 'Did I pause?'],
+  ]),
+  conduct('Gentle speech', 'Everyday', 'Let words help or let them rest.', [
+    ['No harsh words', 'Say hard things softly.', 'Did anything I said hurt someone?'],
+    ['No talk behind someone’s back', 'Say only what you could say in front of them.', 'Would I say it with them here?'],
+    ['Speak what is true', 'When the truth is hard, silence is allowed.', 'Did I bend anything today?'],
+  ]),
+];
+
+export async function plantStarter() {
+  if (await Setting.exists({ _id: 'starter' })) return;
+  // The mark is made first, so two servers starting together cannot plant it twice.
+  try {
+    await Setting.create({ _id: 'starter', at: new Date() });
+  } catch (err) {
+    if (err.code === 11000) return;
+    throw err;
+  }
+  try {
+    await Item.insertMany(STARTER.map((x, i) => ({ ...cleanItem({ ...x, live: true, order: i + 1 }), addedBy: 'trikalay' })));
+  } catch (err) {
+    await Setting.deleteOne({ _id: 'starter' });
+    throw err;
+  }
+}

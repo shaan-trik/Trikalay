@@ -1,12 +1,14 @@
 import mongoose from 'mongoose';
 
-const User = mongoose.model(
+export const User = mongoose.model(
   'User',
   new mongoose.Schema(
     {
       _id: String, // the Firebase user id
       name: { type: String, required: true, maxlength: 60 },
       email: String,
+      admin: Boolean,
+      groups: [String], // private groups confirmed for this person
     },
     { timestamps: true },
   ),
@@ -25,5 +27,7 @@ export async function saveUser({ uid, email, name, fallbackName }) {
 
 // Removes everything we keep about a person. New collections must be added here.
 export async function deleteUser(uid) {
+  const { Plan, Day, Request } = mongoose.models;
+  await Promise.all([Plan, Day, Request].map((m) => m?.deleteMany({ uid })));
   await User.deleteOne({ _id: uid });
 }

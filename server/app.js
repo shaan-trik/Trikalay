@@ -7,6 +7,8 @@ import { tokenVerifier } from './auth.js';
 import { firebaseFromEnv } from './config.js';
 import { dbState } from './db.js';
 import { meRoutes, mongoStore } from './me.js';
+import { serveMedia } from './media.js';
+import { adminRoutes, keepRoutes, libraryRoutes } from './routes.js';
 
 const DIST = fileURLToPath(new URL('../client/dist', import.meta.url));
 
@@ -15,19 +17,20 @@ const HOME = 'https://trikalay.com';
 const OTHER_HOSTS = new Set(['www.trikalay.com', 'trikalay.shaantrik.com']);
 
 // What the browser may load. Firebase sign-in needs a few Google addresses.
+const SELF = { 'media-src': ["'self'", 'data:', 'blob:'], 'img-src': ["'self'", 'data:', 'blob:'] };
 function security(firebase) {
   const google = firebase && {
     'script-src': ["'self'", 'https://apis.google.com'],
     'connect-src': ["'self'", 'https://identitytoolkit.googleapis.com', 'https://securetoken.googleapis.com'],
     'frame-src': [`https://${firebase.authDomain}`],
-    'img-src': ["'self'", 'data:', 'https://*.googleusercontent.com'],
+    'img-src': ["'self'", 'data:', 'blob:', 'https://*.googleusercontent.com'],
   };
   if (firebase?.emulator) {
     google['connect-src'].push(firebase.emulator);
     google['frame-src'].push(firebase.emulator);
   }
   return helmet({
-    contentSecurityPolicy: { directives: { ...google } },
+    contentSecurityPolicy: { directives: { ...SELF, ...google } },
     // The Google window has to be able to report back to the page that opened it.
     crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
   });
@@ -52,8 +55,10 @@ export function createApp({
     next();
   });
 
+  app.get('/media/:id', serveMedia);
+
   const api = express.Router();
-  api.use(express.json({ limit: '1mb' }));
+  api.use(express.json({ limit: '4mb' })); // a whole book is saved in one go
   api.use((req, res, next) => {
     res.set('Cache-Control', 'no-store');
     next();
@@ -61,6 +66,11 @@ export function createApp({
   api.get('/health', (req, res) => res.json({ ok: true, db: dbState() }));
   api.get('/config', (req, res) => res.json({ firebase }));
   if (firebase) api.use('/me', meRoutes({ verifyToken, store }));
+  if (firebase) {
+    api.use('/keep', keepRoutes({ verifyToken }));
+    api.use('/admin', adminRoutes({ verifyToken }));
+  }
+  api.use('/library', libraryRoutes({ verifyToken }));
   api.use((req, res) => res.status(404).json({ error: 'Not found' }));
   app.use('/api', api);
 
@@ -78,7 +88,7 @@ export function createApp({
     if (res.headersSent) return next(err);
     const status = err.status || 500;
     if (status >= 500) console.error(err);
-    res.status(status).json({ error: status >= 500 ? 'Something went wrong' : 'Bad request' });
+    res.status(status).json({ error: err.expose && status < 500 && !err.type ? err.message : status >= 500 ? 'Something went wrong' : 'Bad request' });
   });
   return app;
 }
