@@ -71,32 +71,43 @@ export function basePlan(items, starts) {
 }
 export const clashes = (plan) => plan.slice(1).flatMap((b, i) => (plan[i].end > b.start ? [{ a: plan[i], b, over: plan[i].end - b.start }] : []));
 
+// Something begun and not yet finished keeps running past its planned end for this long. After that it was simply not marked.
+export const OVER = 90;
+
 // Today's changes never touch the plan itself. `changes[id]` may hold:
 //   s, f   when it really started and finished
-//   more   extra minutes asked for
+//   more   extra minutes asked for, or fewer when it gives time away
 //   at     a start chosen for today only
-//   flex   may give up its time today
+//   flex   may give up its time today if something before it runs late
 //   skip   left out today
 // Rules: order holds; free time takes a delay first; then the nearest flexible task gets shorter;
-// a practice never gets shorter, it only moves; a pinned item never moves.
-export function livePlan(plan, changes = {}, dayEnd = Infinity) {
+// a practice never gets shorter, it only moves; a pinned item never moves; what is already past is left alone.
+// `now` lets something that is still going on take the time it is really taking.
+export function livePlan(plan, changes = {}, dayEnd = Infinity, now = null) {
   let line = plan
     .filter((x) => !changes[x.id]?.skip)
     .map((x) => {
       const c = changes[x.id] || {};
       const dur = x.end - x.start;
       const start = c.s ?? c.at ?? x.start;
-      const end = c.f != null ? Math.max(start, c.f) : start + dur + (c.more || 0);
+      let end = c.f != null ? Math.max(start, c.f) : start + dur + (c.more || 0);
+      if (c.s != null && c.f == null && now > end && now <= end + OVER) end = now;
       return { ...x, start, end, was: x.start, real: c.s != null || c.f != null, flex: !!c.flex && !x.seq && !x.pin, done: c.f != null };
     });
-  // Moved earlier: it goes ahead of what it now comes before. Moved later: it keeps its place.
-  const key = (x) => (changes[x.id]?.at != null ? Math.min(x.start, x.was) : x.was);
+  // Moved or begun earlier: it goes ahead of what it now comes before. Later: it keeps its place.
+  const early = (x) => changes[x.id]?.at != null || changes[x.id]?.s != null;
+  const key = (x) => (early(x) ? Math.min(x.start, x.was) : x.was);
   line = line.map((x, i) => [x, i]).sort(([a, i], [b, j]) => key(a) - key(b) || (b.start < b.was) - (a.start < a.was) || i - j).map(([x]) => x);
 
   const out = [];
   let end = -Infinity;
+  let begun = -Infinity; // when the thing that now holds the time really began
   for (const x of line) {
     if (end > x.start && !x.real) {
+      if (x.end <= begun) {
+        out.push(x); // its time was over before that began
+        continue;
+      }
       if (x.pin) x.clash = end - x.start;
       else if (x.flex) {
         x.start = end;
@@ -110,11 +121,14 @@ export function livePlan(plan, changes = {}, dayEnd = Infinity) {
       }
     }
     out.push(x);
-    end = Math.max(end, x.end);
+    if (x.end > end) {
+      end = x.end;
+      if (x.real) begun = x.start;
+    }
   }
-  const last = out.at(-1);
+  const last = out.reduce((m, x) => (!m || x.end > m.end ? x : m), null);
   if (last && last.end > dayEnd) last.clash = last.end - dayEnd;
-  return out;
+  return out.sort((a, b) => a.start - b.start);
 }
 
 // How many minutes an item can still run over before something pinned, or the end of the day, is touched.

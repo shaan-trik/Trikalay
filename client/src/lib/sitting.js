@@ -161,7 +161,8 @@ export function createSitting(steps, { cues, tick, tone, vol = 1, files = {}, on
 
   return {
     total,
-    async begin() {
+    // `from`: seconds into the sitting, when someone comes back to one they had left.
+    async begin(from = 0) {
       ctx = new (window.AudioContext || window.webkitAudioContext)();
       master = ctx.createGain();
       master.gain.value = vol;
@@ -209,7 +210,8 @@ export function createSitting(steps, { cues, tick, tone, vol = 1, files = {}, on
       }
       behind.step = -2;
       await ctx.resume();
-      zero = ctx.currentTime + 0.15;
+      zero = ctx.currentTime + 0.15 - from;
+      next = Math.max(0, starts.findIndex((x) => x >= from));
       paused = false;
       timer = setInterval(work, 250);
       work();

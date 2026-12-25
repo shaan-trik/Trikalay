@@ -1,46 +1,124 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { PRAHARS, clock, lasting, onDay, praharAt } from '../../../shared/day.js';
-import { LEVELS } from '../../../shared/track.js';
-import { Dialog } from '../account/ui.jsx';
-import Icon from '../Icon.jsx';
-import { mark, shiftToday } from '../lib/marks.js';
-import { useSession, useToday } from '../lib/session.js';
-import Yesterday from '../ui/Yesterday.jsx';
-import { Empty, Head, Levels, Waiting } from '../ui/bits.jsx';
-import { sleepOf } from '../../../shared/shape.js';
+import { practicesIn } from '../../../shared/breath.js';
+import { PRAHARS, basePlan, clock, lasting, praharAt } from '../../../shared/day.js';
+import { arcs, finish, inFront, isDoing, isDone, wayOut } from '../../../shared/follow.js';
 import { plansIn, usingOf } from '../../../shared/plans.js';
+import { sleepOf, typeOf } from '../../../shared/shape.js';
+import { LEVELS } from '../../../shared/track.js';
+import Icon from '../Icon.jsx';
+import { setToday, shiftToday } from '../lib/marks.js';
+import { savedSitting } from '../lib/paused.js';
+import { changeDay, useSession, useToday } from '../lib/session.js';
+import Yesterday from '../ui/Yesterday.jsx';
+import { Empty, Note, Waiting } from '../ui/bits.jsx';
+import DayCircle from './DayCircle.jsx';
 import { PlansDialog } from './Plans.jsx';
-import { dayNow } from './sequences.js';
+import { TodaySheet, begin, done } from './Today.jsx';
+import { blockName, dayNow } from './sequences.js';
 
-const isDone = (x, day) => x.done || day.yog?.[x.id] != null;
+const SLIGHT = 5; // minutes of overlap that are not worth a word
+const SOON = 10; // minutes before its time, when Begin becomes the main thing to do
 
-function Change({ x, min, day, dayKey, live, onClose }) {
-  const c = day.live?.[x.id] || {};
-  const move = (at) => {
-    shiftToday(dayKey, x.id, { at });
-    onClose();
-  };
+// The words in the middle of the circle: when, what, how long.
+function telling({ x, how }, { min, day }) {
+  const len = lasting(x.end - x.start);
+  if (how === 'doing') {
+    const c = day.live[x.id];
+    const left = c.s + x.dur + (c.more || 0) - min;
+    return [`Since ${clock(c.s)}`, left > 0 ? `${lasting(left)} left` : left < 0 ? `${lasting(-left)} over` : 'Its time is complete'];
+  }
+  if (how === 'now') return min - x.start > 5 && x.seq ? [`It was set for ${clock(x.start)}`, len] : ['Now', `${len}, until ${clock(x.end)}`];
+  if (how === 'open') return [`It was set for ${clock(x.start)}`, len];
+  return [`At ${clock(x.start)}, in ${lasting(x.start - min)}`, len];
+}
+
+function Acts({ front, now, saved, onSheet }) {
+  const { x, how } = front;
+  const { min } = now;
+  if (how === 'doing' && !x.seq) {
+    return (
+      <>
+        <button className="btn main" onClick={() => done(now, x)}><Icon name="check" />Done</button>
+        <button className="btn" onClick={() => onSheet({ x, how: 'more' })}>Need more time</button>
+      </>
+    );
+  }
+  const early = how === 'next' && x.start - min > SOON;
+  const word = saved ? 'Continue' : `${x.seq ? 'Begin' : 'Start'}${early ? ' early' : ''}`;
+  const look = `btn${early ? '' : ' main'}`;
   return (
-    <Dialog title={x.name} onClose={onClose}>
-      <p>For today only. Your plan stays as it is.</p>
-      <div className="stack">
-        {x.start > min && <button className="btn" onClick={() => move(min)}>Do it now</button>}
-        {[10, 30, 60].map((n) => <button key={n} className="btn" onClick={() => move(Math.max(min, x.start) + n)}>{lasting(n)} later, {clock(Math.max(min, x.start) + n)}</button>)}
-        {!x.seq && !x.pin && live.length > 1 && (
-          <button className="btn" onClick={() => { shiftToday(dayKey, x.id, { flex: !c.flex }); onClose(); }}>{c.flex ? 'Keep its full time' : 'Shorten it if I run late'}</button>
-        )}
-        {c.at != null && <button className="btn" onClick={() => move(null)}>Back to its own time</button>}
-        <button className="btn" onClick={() => { shiftToday(dayKey, x.id, { skip: true }); onClose(); }}>Leave it out today</button>
-      </div>
-      {x.seq && (
-        <div className="marked-by-hand">
-          <p>Already sat, without Trikalay?</p>
-          <Levels label={`How fully you did ${x.name}`} value={day.yog?.[x.id]} onChange={(v) => { mark(dayKey, 'yog', x.id, v); onClose(); }} />
-        </div>
-      )}
-      <button className="quiet" onClick={onClose}>Close</button>
-    </Dialog>
+    <>
+      {x.seq ? <Link className={look} to={`/sit/day-${x.id}`}><Icon name="play" />{word}</Link> : <button className={look} onClick={() => begin(now, x)}>{word}</button>}
+      {how === 'doing' ? <button className="btn" onClick={() => onSheet({ x, how: 'about' })}>I have finished</button>
+        : !(early && x.pin) && <button className="btn" onClick={() => onSheet({ x, how: 'later' })}>{early ? 'Move it' : 'Not now'}</button>}
+    </>
+  );
+}
+
+// One prahar of the thread. What is behind folds away, unless a practice in it is still open.
+function Prahar({ i, part, items, now, front, here, sleep, onOpen }) {
+  const { min, day, key } = now;
+  const { plan } = useSession();
+  const past = here > i;
+  const [open, setOpen] = useState(null);
+  const shown = open ?? (!past || items.some((x) => x.seq && !isDone(x, day)));
+  const p = PRAHARS[i];
+  const face = (x) => (x.seq ? plan.sequences.find((q) => q.id === x.seq)?.blocks[0]?.kind || 'dhyan' : typeOf(x));
+  const nextUp = items.findIndex((x) => x.start > min);
+  const count = items.filter((x) => isDone(x, day)).length;
+  const line = here === i && front && !(front?.start <= min && front.end > min) && <li key="now" className="nowline"><time>{clock(min)}</time><i /><span>Now</span></li>;
+  return (
+    <>
+      <li className={`prahar${part.lit ? ' lit' : ''}`}>
+        <button type="button" className="prahar-name" aria-expanded={items.length ? shown : undefined} disabled={!items.length} onClick={() => setOpen(!shown)}>
+          <time>{clock(part.from)}</time><Icon name={p.id} /><h2>{p.name}</h2>
+          <small>{part.lit ? 'Lit' : part.sits > 1 ? `${part.kept} of ${part.sits} practices` : !shown && items.length ? `${count} of ${items.length} done` : ''}</small>
+          {items.length > 0 && <Icon name={shown ? 'up' : 'down'} />}
+        </button>
+      </li>
+      {shown && items.flatMap((x, n) => {
+        const finished = isDone(x, day);
+        const level = day.yog?.[x.id];
+        const isFront = front?.id === x.id;
+        const doing = isDoing(x, day, min);
+        const missed = x.seq && !finished && !doing && x.end <= min;
+        const about = [
+          level != null ? LEVELS[level].name : finished ? 'Done' : missed ? 'Still open' : lasting(x.end - x.start),
+          doing ? 'going on' : isFront && x.start <= min && !missed && 'now',
+          !finished && !doing && x.start !== x.was && `moved from ${clock(x.was)}`,
+          !finished && x.end - x.start < x.dur && `${lasting(x.dur - (x.end - x.start))} shorter`,
+        ].filter(Boolean);
+        return [
+          n === nextUp && line,
+          <li key={x.id} className="row">
+            <button type="button" className={`bead at${x.seq ? '' : ' still'}${finished ? ' done' : ''}${isFront ? ' front' : ''}`} onClick={() => onOpen(x)}>
+              <time>{clock(x.start)}</time>
+              <i><Icon name={face(x)} /></i>
+              <span><b>{x.name}</b><small>{about.join(', ')}</small></span>
+              {!finished && x.pin && <Icon name="pin" />}
+              {x.seq && finished && level > 0 && <Icon name="check" />}
+            </button>
+            {!x.seq && (finished || x.start <= min) && (
+              <button type="button" className={`tick${finished ? ' on' : ''}`} aria-pressed={finished} aria-label={`${x.name} is done`} onClick={() => (finished ? shiftToday(key, x.id, { s: null, f: null }) : setToday(key, finish(day.live || {}, x, min)))}><Icon name="check" /></button>
+            )}
+          </li>,
+        ];
+      })}
+      {shown && nextUp < 0 && line}
+      {i === 2 && sleep}
+    </>
+  );
+}
+
+function Rest({ day, dayKey, tomorrow, kept, sits, open, onOpen }) {
+  const keep = (better) => changeDay(dayKey, (d) => ({ ...d, notes: { ...d.notes, yog: { ...d.notes?.yog, better: better.trim() } } }));
+  return (
+    <div className="resting">
+      {sits > 0 && kept < sits && open.length > 0 && <p className="mut">One sitting is a complete day. If you still want to sit, <button className="text" onClick={() => onOpen(open[0])}>{open[0].name}</button> is here.</p>}
+      <Note rows={2} max={400} label="One line about today, for tomorrow’s you" hint="I sat before looking at the phone." value={day.notes?.yog?.better || ''} onSave={keep} />
+      {tomorrow && <p className="mut">Tomorrow opens with {tomorrow.name} at {clock(tomorrow.start)}.</p>}
+    </div>
   );
 }
 
@@ -48,7 +126,7 @@ export default function YogAbhyas() {
   const s = useSession();
   const { plan } = s;
   const { key, min, day } = useToday();
-  const [open, setOpen] = useState(null);
+  const [sheet, setSheet] = useState(null);
   const [plans, setPlans] = useState(false);
   const many = plansIn(plan).length > 1;
   const choose = many && <button className="plan-pick" onClick={() => setPlans(true)}>{usingOf(plan).name}<Icon name="down" /></button>;
@@ -65,78 +143,86 @@ export default function YogAbhyas() {
       </>
     );
   }
-  const { base, live } = dayNow(plan, day);
-  const waiting = live.filter((x) => !isDone(x, day));
-  const next = waiting.find((x) => x.seq) || waiting[0];
-  const late = next ? min - next.start : 0;
-  const skipped = base.filter((x) => day.live?.[x.id]?.skip);
-  const opened = live.find((x) => x.id === open);
-  const finish = (x) => shiftToday(key, x.id, isDone(x, day) ? { s: null, f: null } : { s: Math.min(x.start, min), f: Math.min(x.end, Math.max(min, x.start)) });
+  const { base, end, live } = dayNow(plan, day, min);
+  const now = { key, min, day, live };
+  const changes = day.live || {};
   const sleep = sleepOf(plan);
-  const bed = sleep && Math.max(sleep.start, ...live.map((x) => x.end));
-  const nowPrahar = praharAt(min, plan.starts);
+  const bed = sleep ? Math.max(sleep.start, ...live.map((x) => x.end)) : Infinity;
+  const here = praharAt(min, plan.starts);
+  const front = inFront(live, day, min, { bed, here });
+  const { x } = front;
+  const parts = arcs(plan, live, day);
+  const sits = parts.reduce((a, p) => a + p.sits, 0);
+  const kept = parts.reduce((a, p) => a + p.kept, 0);
+  const complete = sits > 0 && kept === sits;
+  const saved = x && savedSitting(key, x.id);
+  const blocks = x?.seq ? plan.sequences.find((q) => q.id === x.seq).blocks : [];
+  const [when, length] = x ? telling(front, now) : [];
+  const out = wayOut(base, changes, end, min);
+  const away = base.filter((y) => !live.some((z) => z.id === y.id));
+  const shifted = Object.values(changes).some((c) => (c.at != null || c.more || c.skip) && c.f == null);
+  const asPlanned = () => setToday(key, Object.fromEntries(Object.entries(changes).filter(([, c]) => c.s != null).map(([id, c]) => [id, { s: c.s, ...(c.f != null && { f: c.f }) }])), 'Today is as you planned it');
+  const opened = sheet && live.find((y) => y.id === sheet.x.id);
+  const open = (y) => setSheet({ x: y, how: 'about' });
 
   return (
-    <div className="desk wide">
-      {choose}
-      <Yesterday path="yog" />
-      {next ? (
-        <section className="nextup">
-          <p>{late > 5 ? `It was set for ${clock(next.was)}` : late >= -5 ? 'Now' : `At ${clock(next.start)}, in ${lasting(next.start - min)}`}</p>
-          <h1>{next.name}</h1>
-          <p className="sub">{lasting(next.end - next.start)}{late > 5 ? '. Begin now, and the rest of your day will move with you.' : ''}</p>
-          {next.note && <p className="mind">{next.note}</p>}
-          <div className="act">
-            {next.seq ? <Link className="btn main" to={`/sit/day-${next.id}`}><Icon name="play" />Begin</Link> : <button className="btn main" onClick={() => finish(next)}>Done</button>}
-            <button className="btn" onClick={() => setOpen(next.id)}>Not now</button>
-          </div>
-        </section>
-      ) : (
-        <Head title="Today’s sadhana is complete">Let it rest in you. <Link className="text" to="/yog/track">Write one line about today</Link></Head>
-      )}
+    <div className="desk abhyas">
+      <section className="present" aria-label="Now">
+        <DayCircle parts={parts} live={live} kept={(y) => (y.seq ? day.yog?.[y.id] > 0 : isDone(y, day))} front={x} min={min}>
+          {x ? (
+            <>
+              <p>{when}</p>
+              <h1 className={x.name.length > 22 ? 'long' : ''}>{x.name}</h1>
+              <small>{length}</small>
+            </>
+          ) : (
+            <>
+              <p>{kept ? `${kept} of ${sits} practices` : 'The day is done'}</p>
+              <h1>{complete ? 'All is lit' : 'Rest well'}</h1>
+              <small>{complete ? 'Let it rest in you' : 'Tomorrow is a fresh morning'}</small>
+            </>
+          )}
+        </DayCircle>
+        {x && blocks.length > 1 && <p className="made-of">{blocks.map(blockName).join(', ')}</p>}
+        {x?.note && <p className="mind">{x.note}</p>}
+        {x ? <div className="act"><Acts front={front} now={now} saved={saved} onSheet={setSheet} /></div>
+          : <Rest day={day} dayKey={key} kept={kept} sits={sits} open={front.open} onOpen={open} tomorrow={basePlan(plan.yog, plan.starts)[0]} />}
+        {x && complete && <p className="complete">Today’s sadhana is complete.</p>}
+        {x && front.open.length > 0 && (
+          <button className="still-open" onClick={() => open(front.open[0])}>
+            <Icon name={PRAHARS[front.open[0].prahar].id} />
+            <span>{front.open[0].name} is still open{front.open.length > 1 && `, and ${front.open.length - 1} more`}</span>
+            <Icon name="next" />
+          </button>
+        )}
+        {x && <Yesterday path="yog" />}
+      </section>
 
-      <div className="day">
-        {PRAHARS.map((p, i) => {
-          const items = live.filter((x) => x.prahar === i);
-          const sits = items.filter((x) => x.seq);
-          const lit = sits.length > 0 && sits.every((x) => isDone(x, day)); // its symbol lights up when every practice in it is done
-          return (
-            <section key={p.id} className={i === nowPrahar ? 'here' : ''}>
-              <header><span className={`symbol${lit ? ' lit' : ''}`} role={lit ? 'img' : undefined} aria-label={lit ? 'Every practice done' : undefined}><Icon name={p.id} /></span><h2>{p.name}</h2><small>{i === nowPrahar ? 'Now' : `from ${clock(onDay(plan.starts[i], plan.starts))}`}</small></header>
-              {!items.length && !(i === 2 && sleep) && <p className="mut">Free</p>}
-              <ul>
-                {items.map((x) => {
-                  const done = isDone(x, day);
-                  const level = day.yog?.[x.id];
-                  return (
-                    <li key={x.id} className={`${done ? 'done' : ''}${x.seq ? ' sadhana' : ''}`}>
-                      <button className="slot" onClick={() => (x.seq || !done ? setOpen(x.id) : finish(x))}>
-                        <time>{clock(x.start)}</time>
-                        <span>
-                          <b>{x.name}</b>
-                          <small>
-                            {level != null ? LEVELS[level].name : done ? 'Done' : lasting(x.end - x.start)}
-                            {!done && x.start !== x.was && ` · moved from ${clock(x.was)}`}
-                          </small>
-                          {x.clash > 0 && !done && <small className="warn">{x.pin ? `The one before runs ${lasting(x.clash)} into this fixed time` : `Runs ${lasting(x.clash)} past the end of your day`}</small>}
-                        </span>
-                        {done && <Icon name="check" />}
-                        {!done && x.pin && <Icon name="pin" />}
-                      </button>
-                    </li>
-                  );
-                })}
-                {i === 2 && sleep && bed < sleep.end && <li><p className="slot"><time>{clock(bed)}</time><span><b>Sleep</b><small>{lasting(sleep.end - bed)}, until {clock(sleep.end)}</small></span></p></li>}
-              </ul>
-            </section>
-          );
-        })}
-      </div>
-      {skipped.length > 0 && (
-        <p className="mut skipped">Left out today: {skipped.map((x) => <button key={x.id} className="text" onClick={() => shiftToday(key, x.id, { skip: null })}>{x.name}, bring back</button>)}</p>
-      )}
+      <section className="thread" aria-label="Your day">
+        <header><h2>Today</h2>{choose}</header>
+        {out?.over >= SLIGHT && (
+          <p className="trouble">
+            <span>{out.stuck.pin ? `Your day now runs ${lasting(out.over)} into ${out.wall.name} at ${clock(out.wall.at)}` : `Your day now runs ${lasting(out.over)} into tomorrow`}</span>
+            {out.next ? <button type="button" onClick={() => setToday(key, out.next, 'Your day fits again')}>{out.label}</button> : <button type="button" onClick={() => open(live.findLast((y) => !isDone(y, day) && y.start < out.wall.at && y !== out.stuck) || out.stuck)}>See what can move</button>}
+          </p>
+        )}
+        <ol className="beads daythread">
+          {parts.map((part, i) => {
+            const slept = i === 2 && sleep && bed < sleep.end && (
+              <li key="sleep" className="row"><p className="bead at still"><time>{clock(bed)}</time><i><Icon name="moon" /></i><span><b>Sleep</b><small>{lasting(sleep.end - bed)}, until {clock(sleep.end)}{bed > sleep.start && `, moved from ${clock(sleep.start)}`}</small></span></p></li>
+            );
+            return <Prahar key={i} i={i} part={part} items={live.filter((y) => y.prahar === i)} now={now} front={x} here={here} sleep={slept} onOpen={open} />;
+          })}
+        </ol>
+        {(away.length > 0 || shifted) && (
+          <div className="today-foot">
+            {away.map((y) => <p key={y.id} className="mut">{y.name} is left out today. <button className="text" onClick={() => shiftToday(key, y.id, { skip: null, flex: null })}>Bring it back</button></p>)}
+            {shifted && <button className="text" onClick={asPlanned}>Put today back as planned</button>}
+          </div>
+        )}
+      </section>
       {chooser}
-      {opened && <Change x={opened} min={min} day={day} dayKey={key} live={live} onClose={() => setOpen(null)} />}
+      {opened && <TodaySheet sheet={{ ...sheet, x: opened }} now={now} saved={savedSitting(key, opened.id)} onShift={(y, more) => setSheet({ x: y, how: more ? 'more' : 'later' })} onClose={() => setSheet(null)} />}
     </div>
   );
 }

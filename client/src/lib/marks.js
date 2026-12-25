@@ -1,4 +1,5 @@
 // What was chosen, and marking it for a day.
+import { toast } from '../ui/bits.jsx';
 import { changeDay, getSession } from './session.js';
 
 export const idsOf = (plan, path) => plan[path].map((x) => x.id);
@@ -27,4 +28,10 @@ export const shiftToday = (key, id, patch) =>
     if (!Object.keys(mine).length) delete live[id];
     return { ...d, live };
   });
+// Several of today's changes at once, with one way back.
+export function setToday(key, live, text) {
+  const { live: was, yog } = getSession().days[key] || {};
+  changeDay(key, (d) => ({ ...d, live }));
+  if (text) toast(text, () => changeDay(key, (d) => ({ ...d, live: was, yog })));
+}
 export const newId = () => crypto.randomUUID().slice(0, 8);
