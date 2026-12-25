@@ -8,6 +8,7 @@ import { mark, shiftToday } from '../lib/marks.js';
 import { useSession, useToday } from '../lib/session.js';
 import Yesterday from '../ui/Yesterday.jsx';
 import { Empty, Head, Levels, Waiting } from '../ui/bits.jsx';
+import { sleepOf } from '../../../shared/shape.js';
 import { dayNow } from './sequences.js';
 
 const isDone = (x, day) => x.done || day.yog?.[x.id] != null;
@@ -61,6 +62,8 @@ export default function YogAbhyas() {
   const skipped = base.filter((x) => day.live?.[x.id]?.skip);
   const opened = live.find((x) => x.id === open);
   const finish = (x) => shiftToday(key, x.id, isDone(x, day) ? { s: null, f: null } : { s: Math.min(x.start, min), f: Math.min(x.end, Math.max(min, x.start)) });
+  const sleep = sleepOf(plan);
+  const bed = sleep && Math.max(sleep.start, ...live.map((x) => x.end));
   const nowPrahar = praharAt(min, plan.starts);
 
   return (
@@ -71,6 +74,7 @@ export default function YogAbhyas() {
           <p>{late > 5 ? `It was set for ${clock(next.was)}` : late >= -5 ? 'Now' : `At ${clock(next.start)}, in ${lasting(next.start - min)}`}</p>
           <h1>{next.name}</h1>
           <p className="sub">{lasting(next.end - next.start)}{late > 5 ? '. Begin now, and the rest of your day will move with you.' : ''}</p>
+          {next.note && <p className="mind">{next.note}</p>}
           <div className="act">
             {next.seq ? <Link className="btn main" to={`/sit/day-${next.id}`}><Icon name="play" />Begin</Link> : <button className="btn main" onClick={() => finish(next)}>Done</button>}
             <button className="btn" onClick={() => setOpen(next.id)}>Not now</button>
@@ -83,10 +87,12 @@ export default function YogAbhyas() {
       <div className="day">
         {PRAHARS.map((p, i) => {
           const items = live.filter((x) => x.prahar === i);
+          const sits = items.filter((x) => x.seq);
+          const lit = sits.length > 0 && sits.every((x) => isDone(x, day)); // its symbol lights up when every practice in it is done
           return (
             <section key={p.id} className={i === nowPrahar ? 'here' : ''}>
-              <header><span className="sa" lang="sa">{p.sa}</span><h2>{p.name}</h2><small>{i === nowPrahar ? 'Now' : `from ${clock(onDay(plan.starts[i], plan.starts))}`}</small></header>
-              {!items.length && <p className="mut">Free</p>}
+              <header><span className={`symbol${lit ? ' lit' : ''}`} role={lit ? 'img' : undefined} aria-label={lit ? 'Every practice done' : undefined}><Icon name={p.id} /></span><h2>{p.name}</h2><small>{i === nowPrahar ? 'Now' : `from ${clock(onDay(plan.starts[i], plan.starts))}`}</small></header>
+              {!items.length && !(i === 2 && sleep) && <p className="mut">Free</p>}
               <ul>
                 {items.map((x) => {
                   const done = isDone(x, day);
@@ -109,6 +115,7 @@ export default function YogAbhyas() {
                     </li>
                   );
                 })}
+                {i === 2 && sleep && bed < sleep.end && <li><p className="slot"><time>{clock(bed)}</time><span><b>Sleep</b><small>{lasting(sleep.end - bed)}, until {clock(sleep.end)}</small></span></p></li>}
               </ul>
             </section>
           );

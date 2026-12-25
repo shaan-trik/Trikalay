@@ -91,9 +91,10 @@ export function spreadCount({ ratio, matra, ideal }) {
 }
 export const addToDay = (entry) => changePlan((p) => ({ ...p, yog: [...p.yog, { id: newId(), ...entry }] }));
 
-// The day as it stands now, with today's delays in it.
+// The day as it stands now, with today's delays in it. A practice that has no parts yet waits outside the day.
 export function dayNow(plan, day) {
-  const base = basePlan(plan.yog, plan.starts);
+  const ready = plan.yog.filter((x) => !x.seq || plan.sequences.some((q) => q.id === x.seq && practicesIn(q).length));
+  const base = basePlan(ready, plan.starts);
   const end = onDay(plan.starts[0], plan.starts) + DAY;
   return { base, end, live: livePlan(base, day.live, end) };
 }

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { DAY, PRAHARS, clock, hhmm, lasting, onDay, praharsFit, toMin } from '../../../shared/day.js';
+import { beginAll } from '../../../shared/shape.js';
 import { changePlan, useNow, useSession, whenIn } from '../lib/session.js';
 import { toast } from '../ui/bits.jsx';
 
@@ -41,7 +42,7 @@ export default function DayRing() {
   };
   const [nx, ny] = at(now.getHours() * 60 + now.getMinutes(), R - 30);
   const use = () => whenIn(() => {
-    changePlan((p) => ({ ...p, starts: mine }));
+    changePlan((p) => beginAll(p, mine));
     toast('Your prahars are set');
   }, 'Sign in to keep your three parts');
 

@@ -30,12 +30,13 @@ export function Num({ label, value, min, max, step = 1, onChange, children, whol
 }
 
 // A length of time. It is kept in seconds and shown in the unit the person likes.
-export function Length({ label, sec, onChange, min = 1, max = 43200 }) {
-  const [unit, setUnit] = useState(() => best(sec));
+export function Length({ label, sec, onChange, min = 1, max = 43200, units = [3600, 60, 1] }) {
+  const fit = (s) => (units.includes(best(s)) ? best(s) : units.at(-1));
+  const [unit, setUnit] = useState(() => fit(sec));
   const typed = useRef(sec);
   useEffect(() => {
     // Set from outside, such as matching a recording: show it in a unit that fits it.
-    if (typed.current !== sec && tidy(sec / unit) !== sec / unit) setUnit(best(sec));
+    if (typed.current !== sec && tidy(sec / unit) !== sec / unit) setUnit(fit(sec));
     typed.current = sec;
   }, [sec]);
   const by = unit === 3600 ? 0.25 : unit === 60 ? (sec >= 600 ? 5 : 1) : 5;
@@ -46,7 +47,7 @@ export function Length({ label, sec, onChange, min = 1, max = 43200 }) {
   return (
     <Num label={label} value={sec / unit} min={min / unit} max={max / unit} step={by} whole={false} onChange={to}>
       <select aria-label={`${label}, unit`} value={unit} onChange={(e) => setUnit(Number(e.target.value))}>
-        {UNITS.map((u) => <option key={u.s} value={u.s}>{u.name}</option>)}
+        {UNITS.filter((u) => units.includes(u.s)).map((u) => <option key={u.s} value={u.s}>{u.name}</option>)}
       </select>
     </Num>
   );

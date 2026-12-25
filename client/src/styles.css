@@ -345,6 +345,8 @@ summary::after { content: ''; margin-left: auto; width: 9px; height: 9px; border
 .maker .thread { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-content: start; }
 .maker .sub { margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 0 6px; }
 .maker .sub .icon { width: 17px; }
+.maker .head { margin-bottom: 18px; }
+.maker .head .sub { margin-top: 12px; }
 .maker .back { justify-self: start; }
 .maker-head { display: flex; align-items: center; gap: 8px; }
 .maker-head .title-input { border-color: transparent; }
@@ -383,6 +385,50 @@ summary::after { content: ''; margin-left: auto; width: 9px; height: 9px; border
 .kinds b, .kinds small { display: block; }
 .kinds small { font-size: 14.5px; color: var(--muted); }
 .kinds.first li { border-top: 1px solid var(--line); }
+
+/* The whole day as one thread: practices are the lit beads, the rest stays quiet */
+.daythread { margin-top: 0 !important; }
+.daythread::before { left: 104px !important; top: 40px !important; bottom: 30px !important; }
+.bead.at { gap: 14px; width: 100%; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.bead.at time { flex: none; width: 68px; font-size: 14.5px; color: var(--muted); font-weight: 500; }
+.bead.still i { width: 31px; height: 31px; margin: 0 7px; color: #858994; background: #101318; box-shadow: inset 0 0 0 1px #2b303a; }
+.bead.still i .icon { width: 16px; height: 16px; }
+.bead.still b { font-size: 16px; font-weight: 500; color: var(--soft); }
+.bead.at { min-height: 60px; padding: 5px 0; }
+.bead.at > .icon { width: 17px; color: var(--muted); }
+.bead.still[aria-current] i { color: #160b05; background: var(--soft); box-shadow: none; }
+.bead.ghost { margin-top: -10px; }
+.bead.ghost b { color: var(--muted); }
+.bead.ghost i { background: none; box-shadow: none; border: 1px dashed #4a505c; }
+.held > .bead { background: #181c24; border-radius: 16px; box-shadow: 0 14px 40px #000a; }
+.held > .free { visibility: hidden; }
+.free { padding: 5px 0 5px 141px; font-size: 14px; color: var(--muted); }
+.prahar { display: flex; align-items: center; gap: 8px; padding: 18px 0 6px; }
+.prahar:first-child { padding-top: 0; }
+.prahar-name { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; min-height: 48px; text-align: left; position: relative; }
+.prahar-name .icon { width: 30px; height: 30px; padding: 3px; margin: 0 8px 0 7px; color: var(--accent); background: var(--bg); }
+.prahar h2 { margin: 0; font-size: 21px; }
+.prahar time { flex: none; width: 68px; font-size: 14.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.prahar-name:hover h2, .prahar-name[aria-current] h2 { color: var(--accent); }
+.prahar .btn { min-height: 44px; padding: 8px 16px; }
+.trouble { position: relative; margin: 2px 0 12px 141px; padding: 11px 14px; border-radius: 14px; background: #2a1712; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; font-size: 15px; color: #ffcdb8; }
+.trouble button { min-height: 44px; padding: 6px 14px; border-radius: 10px; font-weight: 700; color: #160b05; background: #ffb48c; }
+.panel > .trouble { margin: 16px 0 6px; }
+@media (max-width: 899px) { .daythread .trouble { margin-left: 0; } }
+.hint { text-align: center; font-size: 14.5px; }
+.yours { margin-top: 44px; }
+.yours .btn.add { margin: 14px 0; }
+.kinds.small button { min-height: 58px; }
+.panel > .plain { display: grid; gap: 24px; padding: 24px 0; justify-items: start; }
+.panel > .plain > * { width: 100%; }
+.panel > .plain > .btn { width: auto; }
+.field.time input { width: 170px; }
+.act.near { margin: 0; }
+.open-practice { padding: 20px 0; display: grid; gap: 8px; justify-items: start; border-bottom: 1px solid var(--line); }
+.symbol { align-self: center; color: var(--muted); transition: color .6s, filter .6s; }
+.symbol .icon { width: 27px; height: 27px; }
+.symbol.lit { color: var(--accent); filter: drop-shadow(0 0 10px var(--accent)); }
+.mind { margin-top: 18px; padding-left: 16px; border-left: 2px solid var(--accent); font: 400 21px/1.4 var(--serif); }
 
 .panel { outline: none; position: fixed; inset: 0; z-index: 16; overflow-y: auto; overscroll-behavior: contain; background: var(--bg); padding: 0 var(--gutter) calc(60px + var(--sb)); }
 .desk > .panel { animation: rise .35s var(--ease); }

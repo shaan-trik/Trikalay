@@ -6,7 +6,7 @@ import { addDays, startsOf, today } from '../../../shared/day.js';
 const LIST = 'trikalay.accounts';
 const HOLD = 'trikalay.unsaved';
 const DAYS_BACK = 120;
-const EMPTY_PLAN = { starts: startsOf(), settle: 10, gyan: [], yog: [], sequences: [], charya: [], streak: null };
+const EMPTY_PLAN = { starts: startsOf(), settle: 10, gyan: [], yog: [], sequences: [], charya: [], streak: null, sleep: null };
 
 const whole = (data) => ({ ...EMPTY_PLAN, ...data, sequences: (data?.sequences || []).map(withBlocks) });
 

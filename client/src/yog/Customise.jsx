@@ -1,13 +1,17 @@
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useRef, useState } from 'react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { long, practicesIn } from '../../../shared/breath.js';
-import { PRAHARS, basePlan, clashes, clock, isTime, lasting, praharsFit } from '../../../shared/day.js';
-import { Dialog, Problem } from '../account/ui.jsx';
+import { PRAHARS, basePlan, clock, lasting, onDay } from '../../../shared/day.js';
+import { TYPES, moveTo, sleepOf, troubles, typeOf } from '../../../shared/shape.js';
+import { Dialog } from '../account/ui.jsx';
 import Icon from '../Icon.jsx';
 import { useLibrary } from '../lib/library.js';
+import { newId } from '../lib/marks.js';
 import { changePlan, useSession, whenIn } from '../lib/session.js';
+import { useDrag } from '../ui/Sortable.jsx';
+import { Head, Waiting, toast } from '../ui/bits.jsx';
 import { Length } from '../ui/numbers.jsx';
-import { Head, Stepper, Waiting, toast } from '../ui/bits.jsx';
+import { ItemPanel, PraharPanel, SleepPanel } from './Item.jsx';
 import { addToDay, madeFrom, newSequence, saveSequence, seqLength, stepOf } from './sequences.js';
 
 const aboutPractice = (q, settle) => {
@@ -16,181 +20,172 @@ const aboutPractice = (q, settle) => {
   return `${lasting(seqLength(q, settle))}${n > 1 ? `, ${n} parts` : ''}${q.lock ? ', locked' : ''}`;
 };
 
-function AddDialog({ prahar, onClose }) {
+function AddDialog({ prahar, onAdded, onNew, onClose }) {
   const { plan } = useSession();
   const { data } = useLibrary();
-  const [name, setName] = useState('');
-  const [dur, setDur] = useState(30);
-  const put = (seq) => {
-    addToDay({ name: seq.name, seq: seq.id, prahar, dur: seqLength(seq, plan.settle) });
-    onClose();
-  };
+  const put = (seq) => onAdded({ name: seq.name, seq: seq.id, prahar, dur: seqLength(seq, plan.settle) });
   const ready = plan.sequences.filter((s) => practicesIn(s).length);
-  const practices = (data?.items || []).filter((x) => x.area === 'yog' && !madeFrom(plan, x.id));
+  const library = (data?.items || []).filter((x) => x.area === 'yog' && !madeFrom(plan, x.id));
   return (
     <Dialog title={`Add to ${PRAHARS[prahar].name}`} onClose={onClose}>
-      {ready.length > 0 && (
-        <>
-          <h3>Yours</h3>
-          <ul className="picklist">{ready.map((s) => <li key={s.id}><button onClick={() => put(s)}><b>{s.name}</b><small>{lasting(seqLength(s, plan.settle))}</small></button></li>)}</ul>
-        </>
+      <h3>A practice</h3>
+      <ul className="picklist">
+        {ready.map((s) => <li key={s.id}><button type="button" onClick={() => put(s)}><b>{s.name}</b><small>{lasting(seqLength(s, plan.settle))}</small></button></li>)}
+        <li><button type="button" onClick={onNew}><b>Make a new one</b><Icon name="plus" /></button></li>
+      </ul>
+      {library.length > 0 && (
+        <details>
+          <summary>Take one from the library</summary>
+          <ul className="picklist">{library.map((x) => <li key={x.id}><button type="button" onClick={() => { const seq = newSequence(x.title, [stepOf(x)]); saveSequence(seq); put(seq); }}><b>{x.title}</b><small>{x.minutes} min</small></button></li>)}</ul>
+        </details>
       )}
-      {practices.length > 0 && (
-        <>
-          <h3>From the library</h3>
-          <ul className="picklist">{practices.map((x) => <li key={x.id}><button onClick={() => { const seq = newSequence(x.title, [stepOf(x)]); saveSequence(seq); put(seq); }}><b>{x.title}</b><small>{x.minutes} min</small></button></li>)}</ul>
-        </>
-      )}
-      <h3>Something else in your day</h3>
-      <form onSubmit={(e) => { e.preventDefault(); addToDay({ name: name.trim(), prahar, dur }); onClose(); }}>
-        <label className="field"><span>What is it?</span><input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder="Breakfast" required /></label>
-        <Stepper label="Minutes" value={dur} min={5} max={600} step={5} onChange={setDur} />
-        <div className="actions">
-          <button type="button" className="btn" onClick={onClose}>Cancel</button>
-          <button className="btn main" disabled={!name.trim()}>Add</button>
-        </div>
-      </form>
+      <h3>The rest of your day</h3>
+      <ul className="kinds small">
+        {TYPES.map((t) => <li key={t.id}><button type="button" onClick={() => onAdded({ name: t.first, type: t.id, prahar, dur: t.dur })}><Icon name={t.id} /><span><b>{t.name}</b><small>{t.about}</small></span></button></li>)}
+      </ul>
+      <button type="button" className="quiet" onClick={onClose}>Cancel</button>
     </Dialog>
   );
 }
 
-function EditDialog({ x, onClose }) {
-  const [at, setAt] = useState(x.at || '');
-  const [pin, setPin] = useState(!!x.pin);
-  const [dur, setDur] = useState(x.dur);
-  const [prahar, setPrahar] = useState(x.prahar);
-  const save = (e) => {
-    e.preventDefault();
-    changePlan((p) => ({
-      ...p,
-      yog: p.yog.map((y) => {
-        if (y.id !== x.id) return y;
-        const { at: _a, pin: _p, ...rest } = y;
-        return { ...rest, prahar, dur, ...(isTime(at) && { at }), ...(isTime(at) && pin && { pin: true }) };
-      }),
-    }));
-    onClose();
-  };
+function Trouble({ t, onFix }) {
   return (
-    <Dialog title={x.name} onClose={onClose}>
-      <form onSubmit={save}>
-        <div className="choice" role="group" aria-label="Part of the day">
-          {PRAHARS.map((p, i) => <button key={p.id} type="button" aria-pressed={prahar === i} onClick={() => setPrahar(i)}>{p.name}</button>)}
-        </div>
-        <label className="field"><span>Starts at. Leave it empty to follow the one before.</span><input type="time" value={at} onChange={(e) => setAt(e.target.value)} /></label>
-        {at && <label className="check"><input type="checkbox" checked={pin} onChange={(e) => setPin(e.target.checked)} /><span>This time is fixed, like work or a class</span></label>}
-        {!x.seq && <Stepper label="Minutes" value={dur} min={5} max={600} step={5} onChange={setDur} />}
-        <div className="actions">
-          <button type="button" className="btn" onClick={onClose}>Cancel</button>
-          <button className="btn main">Save</button>
-        </div>
-      </form>
-    </Dialog>
+    <p className="trouble">
+      <span>{t.text}</span>
+      {t.fix && <button type="button" onClick={() => onFix(t)}>{t.fix.label}</button>}
+    </p>
   );
 }
 
-function Prahars() {
-  const { plan } = useSession();
-  const [starts, setStarts] = useState(plan.starts);
-  const ok = praharsFit(starts);
-  const change = (i, v) => {
-    const next = starts.with(i, v);
-    setStarts(next);
-    if (praharsFit(next)) whenIn(() => changePlan((p) => ({ ...p, starts: next })), 'Sign in to keep your prahars');
-  };
-  return (
-    <section>
-      <h2>When your prahars begin</h2>
-      <div className="starts">
-        {PRAHARS.map((p, i) => (
-          <label key={p.id}><span className="sa" lang="sa">{p.sa}</span><b>{p.name}</b><input type="time" value={starts[i]} onChange={(e) => change(i, e.target.value)} /></label>
-        ))}
-      </div>
-      {!ok && <Problem>Pratah, Madhyan and Ratri have to follow one another. This will be saved once they do.</Problem>}
-    </section>
-  );
-}
+const FREE = 45; // minutes of free time worth showing
 
 export default function YogCustomise() {
   const s = useSession();
   const { plan } = s;
   const go = useNavigate();
-  const [add, setAdd] = useState(null);
-  const [edit, setEdit] = useState(null);
-  if (s.auth === 'starting' || (s.auth === 'in' && !s.ready && !s.problem)) return <Waiting />;
-  const base = basePlan(plan.yog, plan.starts);
-  const over = clashes(base);
-  const remove = (x) => {
-    const at = plan.yog.findIndex((y) => y.id === x.id);
-    changePlan((p) => ({ ...p, yog: p.yog.filter((y) => y.id !== x.id) }));
-    const { start: _s, end: _e, ...kept } = x;
-    toast(`${x.name} is out of your day`, () => changePlan((p) => ({ ...p, yog: p.yog.toSpliced(at, 0, kept) })));
+  const { state } = useLocation();
+  const [params, setParams] = useSearchParams();
+  const [adding, setAdding] = useState(null);
+  const [fresh, setFresh] = useState(null);
+  const list = useRef(null);
+  const sleep = sleepOf(plan);
+  const line = basePlan(plan.yog, plan.starts);
+  const rows = [
+    ...PRAHARS.flatMap((p, i) => [{ id: `prahar-${i}`, head: i }, ...line.filter((x) => x.prahar === i)]),
+    ...(sleep ? [sleep] : []),
+  ];
+  const change = (fn, text) => {
+    const { yog, starts, sleep: slept } = plan;
+    changePlan(fn);
+    if (text) toast(text, () => changePlan((p) => ({ ...p, yog, starts, sleep: slept })));
   };
-  const step = (x, by) => changePlan((p) => {
-    const list = [...p.yog];
-    const same = list.filter((y) => y.prahar === x.prahar);
-    const other = same[same.findIndex((y) => y.id === x.id) + by];
-    if (!other) return p;
-    const a = list.findIndex((y) => y.id === x.id);
-    const b = list.indexOf(other);
-    [list[a], list[b]] = [list[b], list[a]];
-    return { ...p, yog: list };
-  });
-  const create = () => {
+  const onDrop = (from, to) => {
+    const x = rows[from];
+    const above = rows.toSpliced(from, 1).slice(0, to);
+    const { head: prahar } = above.findLast((r) => r.head != null);
+    const index = above.filter((r) => r.head == null && r.id !== 'sleep' && r.prahar === prahar).length;
+    const yog = moveTo(plan.yog, plan.starts, x.id, prahar, index);
+    change((p) => ({ ...p, yog }), `${x.name} is now at ${clock(basePlan(yog, plan.starts).find((y) => y.id === x.id).start)}`);
+  };
+  const { drag, press, slide, click } = useDrag({ list, first: 1, onDrop });
+  if (s.auth === 'starting' || (s.auth === 'in' && !s.ready && !s.problem)) return <Waiting />;
+
+  const openId = params.get('open');
+  const show = (id, isNew) => {
+    setFresh(isNew ? id : null);
+    setParams({ open: id }, { state: { from: true }, replace: !!openId, preventScrollReset: true });
+  };
+  const close = () => (state?.from ? go(-1) : setParams({}, { replace: true }));
+  const wrong = troubles(plan);
+  const fix = (t) => change(t.fix.change, 'Done. Your day fits again.');
+  const opened = line.find((x) => x.id === openId);
+  const praharOpen = /^prahar-[0-2]$/.test(openId || '') ? Number(openId.slice(-1)) : null;
+  const panel = opened || praharOpen != null || (openId === 'sleep' && sleep);
+
+  const add = (entry) => {
+    const id = newId();
+    addToDay({ id, ...entry });
+    setAdding(null);
+    if (entry.seq) toast(`${entry.name} is in your ${PRAHARS[entry.prahar].name}`);
+    else show(id, true);
+  };
+  const make = (prahar) => {
     const seq = newSequence('My practice', []);
-    changePlan((p) => ({ ...p, sequences: [...p.sequences, seq] }));
+    saveSequence(seq);
+    if (prahar != null) addToDay({ name: seq.name, seq: seq.id, prahar, dur: 1 });
     go(`/yog/customise/${seq.id}`);
   };
+  const face = (x) => (x.seq ? plan.sequences.find((q) => q.id === x.seq)?.blocks[0]?.kind || 'dhyan' : typeOf(x));
+
+  let end = -Infinity;
+  const row = (r, i) => {
+    if (r.head != null) {
+      const p = PRAHARS[r.head];
+      const start = onDay(plan.starts[r.head], plan.starts);
+      end = Math.max(end, start);
+      const empty = !line.some((x) => x.prahar === r.head);
+      return (
+        <li key={r.id} style={slide(i)} className="prahar">
+          <button type="button" className="prahar-name" aria-current={openId === r.id || undefined} onClick={() => whenIn(() => show(r.id), 'Sign in to set your day')}>
+            <time>{clock(start)}</time><Icon name={p.id} /><h2>{p.name}</h2>
+          </button>
+          <button type="button" className={empty ? 'btn' : 'icon-btn'} aria-label={`Add to ${p.name}`} onClick={() => whenIn(() => setAdding(r.head), 'Sign in to build your day')}><Icon name="plus" />{empty && 'Add'}</button>
+        </li>
+      );
+    }
+    const free = r.start - end;
+    end = Math.max(end, r.end);
+    const isSleep = r.id === 'sleep';
+    return (
+      <li key={r.id} style={slide(i)} className={drag?.i === i ? 'held' : ''}>
+        {free >= FREE && <p className="free">{lasting(free)} free</p>}
+        <button
+          type="button" className={`bead at${r.seq ? '' : ' still'}`} aria-current={openId === r.id || undefined}
+          onClick={(e) => { click(e); if (!e.defaultPrevented) show(r.id); }} onContextMenu={(e) => e.preventDefault()}
+          onPointerDown={isSleep || r.pin ? undefined : (e) => press(e, i)}
+        >
+          <time>{clock(r.start)}</time>
+          <i><Icon name={isSleep ? 'moon' : face(r)} /></i>
+          <span><b>{r.name}</b><small>{lasting(r.dur)}{r.pin && ', always at this time'}{isSleep && `, until ${clock(r.end)}`}</small></span>
+          {r.pin && <Icon name="pin" />}
+        </button>
+        {wrong.filter((t) => t.id === r.id).map((t) => <Trouble key={t.text} t={t} onFix={fix} />)}
+      </li>
+    );
+  };
+  const sits = line.filter((x) => x.seq);
+
   return (
-    <div className="desk wide">
-      <Head title="Shape your day">Three parts, set by you. Begin with one practice.</Head>
-      <div className="day edit">
-        {PRAHARS.map((p, i) => {
-          const items = base.filter((x) => x.prahar === i);
-          return (
-            <section key={p.id}>
-              <header><span className="sa" lang="sa">{p.sa}</span><h2>{p.name}</h2></header>
-              <ul>
-                {items.map((x, n) => (
-                  <li key={x.id} className={x.seq ? 'sadhana' : ''}>
-                    <button className="slot" onClick={() => setEdit(x)}>
-                      <time>{clock(x.start)}</time>
-                      <span><b>{x.name}</b><small>{lasting(x.dur)}{x.pin ? ', fixed' : ''}</small>
-                        {over.filter((o) => o.b.id === x.id).map((o) => <small key="o" className="warn">{o.a.name} runs {lasting(o.over)} into this</small>)}
-                      </span>
-                    </button>
-                    {!x.at && n > 0 && !items[n - 1].at && <button className="icon-btn" onClick={() => step(x, -1)} aria-label={`Move ${x.name} up`}><Icon name="up" /></button>}
-                    <button className="icon-btn" onClick={() => remove(x)} aria-label={`Remove ${x.name}`}><Icon name="close" /></button>
-                  </li>
-                ))}
-              </ul>
-              <button className="btn add" onClick={() => whenIn(() => setAdd(i), 'Sign in to build your day')}><Icon name="plus" />Add to {p.name}</button>
-            </section>
-          );
-        })}
+    <div className={`desk maker${panel ? ' opened' : ''}`}>
+      <div className="thread">
+        <Head title="Shape your day">
+          {!line.length ? 'Three parts, set by you. Begin with one practice.' : sits.length ? `${sits.length === 1 ? '1 practice' : `${sits.length} practices`}, ${lasting(sits.reduce((a, x) => a + x.dur, 0))} of sadhana.` : 'Now give your sadhana a place in it.'}
+        </Head>
+        <ol className={`beads daythread${drag ? ' sorting' : ''}`} ref={list}>{rows.map(row)}</ol>
+        {!sleep && <button type="button" className="bead at still ghost" onClick={() => whenIn(() => { changePlan((p) => ({ ...p, sleep: { dur: 480 } })); show('sleep'); }, 'Sign in to set your day')}><time /><i><Icon name="moon" /></i><span><b>Add your sleep</b></span></button>}
+        {line.length > 1 && <p className="mut hint">Hold and drag anything to move it.</p>}
+
+        <section className="yours">
+          <h2>Your practices</h2>
+          <ul className="picklist">
+            {plan.sequences.map((q) => <li key={q.id}><Link to={`/yog/customise/${q.id}`}><b>{q.name}</b><small>{aboutPractice(q, plan.settle)}</small></Link></li>)}
+          </ul>
+          <button type="button" className="btn add" onClick={() => whenIn(() => make(), 'Sign in to make a practice')}><Icon name="plus" />New practice</button>
+          {plan.sequences.length > 0 && (
+            <details className="fine">
+              <summary>Quiet before each part, {plan.settle ? long(plan.settle) : 'none'}</summary>
+              <div>
+                <p className="mut">A few seconds to put the last part down and arrive in the next. Any practice can have its own.</p>
+                <Length label="It lasts" sec={plan.settle} min={0} max={600} onChange={(settle) => changePlan((p) => ({ ...p, settle, yog: p.yog.map((x) => { const q = x.seq && p.sequences.find((y) => y.id === x.seq); return q ? { ...x, dur: seqLength(q, settle) } : x; }) }))} />
+              </div>
+            </details>
+          )}
+        </section>
       </div>
-      <section>
-        <h2>Your practices</h2>
-        <p className="mut">One practice, or many that follow one another in a single sitting. Make them as you do them.</p>
-        <ul className="picklist">
-          {plan.sequences.map((q) => (
-            <li key={q.id}><Link to={`/yog/customise/${q.id}`}><b>{q.name}</b><small>{aboutPractice(q, plan.settle)}</small></Link></li>
-          ))}
-        </ul>
-        <button className="btn add" onClick={() => whenIn(create, 'Sign in to make a practice')}><Icon name="plus" />New practice</button>
-      </section>
-      {plan.sequences.length > 0 && (
-        <details className="fine">
-          <summary>Quiet before each part, {plan.settle ? long(plan.settle) : 'none'}</summary>
-          <div>
-            <p className="mut">A few seconds to put the last part down and arrive in the next. Any practice can have its own.</p>
-            <Length label="It lasts" sec={plan.settle} min={0} max={600} onChange={(settle) => changePlan((p) => ({ ...p, settle, yog: p.yog.map((x) => { const q = x.seq && p.sequences.find((y) => y.id === x.seq); return q ? { ...x, dur: seqLength(q, settle) } : x; }) }))} />
-          </div>
-        </details>
-      )}
-      <Prahars key={plan.starts.join()} />
-      {add != null && <AddDialog prahar={add} onClose={() => setAdd(null)} />}
-      {edit && <EditDialog x={edit} onClose={() => setEdit(null)} />}
+      {opened && <ItemPanel key={opened.id} x={opened} line={line} fresh={fresh === opened.id} trouble={wrong.filter((t) => t.id === opened.id).map((t) => <Trouble key={t.text} t={t} onFix={fix} />)} change={change} onClose={close} />}
+      {praharOpen != null && <PraharPanel key={openId} i={praharOpen} change={change} onAdd={() => setAdding(praharOpen)} onClose={close} />}
+      {openId === 'sleep' && sleep && <SleepPanel sleep={sleep} trouble={wrong.filter((t) => t.id === 'sleep').map((t) => <Trouble key={t.text} t={t} onFix={fix} />)} change={change} onClose={close} />}
+      {adding != null && <AddDialog prahar={adding} onAdded={add} onNew={() => make(adding)} onClose={() => setAdding(null)} />}
     </div>
   );
 }

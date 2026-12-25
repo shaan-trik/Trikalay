@@ -21,7 +21,7 @@ function Bar({ ratio, label }) {
   );
 }
 // One question. It shows its answer, and opens only when it is asked.
-function Ask({ q, answer, open, onOpen, locked, children }) {
+export function Ask({ q, answer, open, onOpen, locked, children }) {
   return (
     <section className={`q${open ? ' open' : ''}`}>
       <button type="button" aria-expanded={open} onClick={onOpen}>
@@ -250,7 +250,7 @@ const heard = (st) => {
   return bed === 'silence' ? first : `${first}, ${bed === 'own' ? st.music?.name || 'my music' : BEDS.find((b) => b.id === bed).name.toLowerCase()}`;
 };
 
-function Panel({ title, sub, onClose, children }) {
+export function Panel({ title, sub, onClose, children }) {
   const ref = useRef(null);
   useEffect(() => {
     ref.current.focus({ preventScroll: true });
