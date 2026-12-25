@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { dayScore } from '../../../shared/track.js';
 import { TABS } from '../content.js';
 import { useLibrary } from '../lib/library.js';
+import { glideLink } from '../lib/glide.js';
 import { useSession, useToday } from '../lib/session.js';
 import Cover from '../ui/Cover.jsx';
 import { chord } from './chord.js';
@@ -127,7 +128,7 @@ export default function Home() {
 
   return (
     <div className="home">
-      <div className="story" ref={story}>
+      <div className="story" ref={story} onClick={glideLink}>
         <div className="sky"><Tri look={look} onOne={met} /></div>
 
         <section
@@ -151,8 +152,8 @@ export default function Home() {
             )}
             <div className="act">
               <Link className="btn main" to={inside ? '/yog' : '/sit/minute'}>{inside ? 'Open today’s Abhyas' : 'Breathe for one minute'}</Link>
-              {one ? <button className="btn" onClick={part}>Let them be three</button> : (
-                <button className="btn hold" onPointerDown={begin} onPointerUp={end} onPointerLeave={end} onContextMenu={(e) => e.preventDefault()} onKeyDown={(e) => (e.key === ' ' || e.key === 'Enter') && !e.repeat && begin()} onKeyUp={end}>
+              {one ? <button key="part" className="btn" onClick={part}>Let them be three</button> : (
+                <button key="hold" className="btn hold" onPointerDown={begin} onPointerUp={end} onPointerLeave={end} onContextMenu={(e) => e.preventDefault()} onKeyDown={(e) => (e.key === ' ' || e.key === 'Enter') && !e.repeat && begin()} onKeyUp={end}>
                   Hold to make them one
                 </button>
               )}
