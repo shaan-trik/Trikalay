@@ -36,3 +36,9 @@ export function requireUser(verify) {
     next();
   };
 }
+
+// Pages anyone can open, but which show more to someone signed in.
+export function maybeUser(verify) {
+  const strict = requireUser(verify);
+  return (req, res, next) => (req.get('authorization') ? strict(req, res, next) : next());
+}

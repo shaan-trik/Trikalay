@@ -1,0 +1,131 @@
+// Turns a sequence into timed steps. Pure logic, used by the player, the maker and the tests.
+export const KINDS = [
+  { id: 'pranayam', name: 'Pranayam', about: 'Breath by count' },
+  { id: 'dhyan', name: 'Dhyan', about: 'Meditation' },
+  { id: 'visual', name: 'Visualisation', about: 'Inner seeing' },
+  { id: 'yoga', name: 'Yoga', about: 'Asana and movement' },
+  { id: 'ritual', name: 'Ritual', about: 'Offering and mantra' },
+  { id: 'bhajan', name: 'Bhajan', about: 'Song and stotra' },
+];
+// The three grades of Gheranda Samhita 5.55, all in 1 : 4 : 2.
+export const GRADES = [
+  { id: 'adhama', name: 'Gentle', sa: 'Adhama', ratio: [12, 48, 24] },
+  { id: 'madhyama', name: 'Middle', sa: 'Madhyama', ratio: [16, 64, 32] },
+  { id: 'uttama', name: 'Full', sa: 'Uttama', ratio: [20, 80, 40] },
+];
+export const IDEAL = [1, 4, 2];
+export const REST = 2; // seconds of rest after every exhale
+
+export const ratioText = ([a, b, c]) => {
+  const r = (n) => String(Math.round((n / a) * 10) / 10);
+  return `1 : ${r(b)} : ${r(c)}`;
+};
+
+// The six kinds of block in a sequence. Library practices of the kind "visual" sit with meditation.
+export const BLOCKS = [
+  { id: 'pranayam', name: 'Pranayam', about: 'Calm or fast breathing, by count' },
+  { id: 'dhyan', name: 'Meditation', about: 'Silent, or with your own audio' },
+  { id: 'yoga', name: 'Yoga', about: 'Surya Namaskar and asanas, in rounds' },
+  { id: 'ritual', name: 'Ritual', about: 'Mantra, offering, puja' },
+  { id: 'bhajan', name: 'Bhakti', about: 'Stotra and song' },
+  { id: 'timer', name: 'Timed task', about: 'Anything else you do in your sadhana' },
+];
+export const blockOf = (kind) => BLOCKS.find((b) => b.id === kind) || BLOCKS[1];
+
+// Fast breaths: seconds in, seconds out. No breath in means it comes by itself.
+export const FAST = [
+  { name: 'Kapalbhati', in: 0, out: 0.5 },
+  { name: 'Bhastrika', in: 0.5, out: 0.5 },
+  { name: 'Naag Swas', in: 1, out: 1 },
+  { name: 'Pranoday', in: 1, out: 1 },
+];
+
+// Older sequences were one flat list of practices. Each of those becomes a block of its own.
+export function withBlocks(q) {
+  if (q.blocks) return q;
+  const { steps = [], ...rest } = q;
+  return { ...rest, blocks: steps.map((s, i) => ({ id: `b${i}`, kind: blockOf(s.kind).id, steps: [{ id: `s${i}`, ...s }] })) };
+}
+export const practicesIn = (q) => withBlocks(q).blocks.flatMap((b) => b.steps);
+
+// What a person hears: a recording that guides the practice, and something behind it.
+export const ownWay = (st) => !!st.breath || !!st.fast || !!st.rounds; // timed by its own count, not by a clock
+export const guideOf = (st) => (st.guide === 'bells' ? null : st.voice ? 'voice' : st.item && !ownWay(st) ? 'item' : null);
+export const bedOf = (st) => st.bed || (guideOf(st) ? 'silence' : 'drone');
+
+// The ways to split a number into equal parts, for sets.
+export const partsOf = (n, most = n) => Array.from({ length: Math.max(1, Math.min(n, most)) }, (_, i) => i + 1).filter((d) => n % d === 0);
+export const setsOf = (st) => (guideOf(st) ? 1 : Math.max(1, st.sets || 1));
+
+function practiceSteps(st, base) {
+  const out = [];
+  const rest = (sec) => sec > 0 && out.push({ ...base, k: 'rest', sec });
+  if (guideOf(st) && !st.rounds) out.push({ ...base, k: 'sit', sec: Math.max(1, st.sec || st.voice?.sec || 600) });
+  else if (st.fast) {
+    const f = st.fast;
+    for (let n = 1; n <= f.rounds; n++) {
+      out.push({ ...base, k: 'fast', sec: Math.max(1, f.reps * (f.in + f.out)), n, of: f.rounds, in: f.in, out: f.out, reps: f.reps });
+      if (n < f.rounds) rest(f.rest);
+    }
+  } else if (st.breath) {
+    const { ratio, rounds, matra = 1, alternate = true, sets = 1, rest: gap = 30 } = st.breath;
+    const total = rounds * sets;
+    for (let n = 1; n <= total; n++) {
+      const side = alternate ? (n % 2 ? 'left' : 'right') : 'both';
+      const other = alternate ? (n % 2 ? 'right' : 'left') : 'both';
+      const at = { ...base, n, of: total };
+      out.push({ ...at, k: 'in', sec: ratio[0] * matra, side });
+      if (ratio[1] > 0) out.push({ ...at, k: 'hold', sec: ratio[1] * matra });
+      out.push({ ...at, k: 'out', sec: ratio[2] * matra, side: other });
+      out.push({ ...at, k: 'pause', sec: REST });
+      if (n % rounds === 0 && n < total) rest(gap);
+    }
+  } else if (st.rounds) {
+    const r = st.rounds;
+    for (let n = 1; n <= r.n; n++) {
+      out.push({ ...base, k: 'round', sec: r.sec, n, of: r.n });
+      if (n < r.n) rest(r.rest);
+    }
+  } else {
+    const sets = setsOf(st);
+    for (let n = 1; n <= sets; n++) {
+      out.push({ ...base, k: 'sit', sec: Math.max(1, Math.round(st.sec) / sets), ...(sets > 1 && { n, of: sets }) });
+      if (n < sets) rest(st.rest);
+    }
+  }
+  return out;
+}
+export const practiceSec = (st) => seconds(practiceSteps(st, {}));
+
+// `settle` is the person's own quiet time before each practice. A block can set its own:
+// `ready` before the block, and `gap` between the practices inside it.
+export function stepsOf(sequence, settle = 10) {
+  const out = [];
+  let step = 0;
+  for (const b of withBlocks(sequence).blocks) {
+    b.steps.forEach((st, i) => {
+      const by = guideOf(st);
+      const bed = bedOf(st);
+      const base = {
+        step: step++, name: st.name, kind: st.kind, bed,
+        voice: by === 'voice' ? `my:${st.voice.id}` : by === 'item' ? `lib:${st.item}` : null,
+        music: bed === 'own' && st.music ? `my:${st.music.id}` : null,
+      };
+      const quiet = (i ? b.gap : b.ready) ?? settle;
+      if (quiet > 0) out.push({ ...base, k: 'settle', sec: quiet });
+      out.push(...practiceSteps(st, base));
+    });
+  }
+  return out;
+}
+export const seconds = (steps) => steps.reduce((a, s) => a + s.sec, 0);
+export const blockSec = (b, settle) => seconds(stepsOf({ blocks: [b] }, settle));
+// Whole minutes for the day plan. Under half a minute over does not cost another minute.
+export const minutesOf = (sequence, settle) => Math.max(1, Math.ceil((seconds(stepsOf(sequence, settle)) - 30) / 60));
+
+// "29 min", "1 min 35 s", "45 s"
+export function long(sec) {
+  const s = Math.round(sec);
+  const [h, m, r] = [Math.floor(s / 3600), Math.floor((s % 3600) / 60), s % 60];
+  return [h && `${h} h`, m && `${m} min`, (r || !s) && `${r} s`].filter(Boolean).slice(0, 2).join(' ');
+}

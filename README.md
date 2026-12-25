@@ -1,8 +1,8 @@
 # Trikalay
 
-Gyan, Yog and Charya: follow, customise and track your sadhana. Made to live at trikalay.com.
+A home for daily sadhana in three paths: Gyan, Yog and Charya. Each has Abhyas, Customise, Track and Browse. Made to live at trikalay.com.
 
-One Node.js app: an Express server (`server/`) that gives the API under `/api` and serves the built React site (`client/`).
+One Node.js app: an Express server (`server/`) that gives the API under `/api` and serves the built React site (`client/`). Logic that both sides need, such as the three prahars, breath timing and scores, is in `shared/`.
 
 ## Run it
 
@@ -12,7 +12,7 @@ npm run build
 npm start            # http://localhost:3000
 ```
 
-While working: `npm run dev` for the server and `npm run dev:client` for the site with live reload. `npm test` runs the server tests.
+While working: `npm run dev` for the server and `npm run dev:client` for the site with live reload. `npm test` runs the tests. Those that need a database run only when one is given, and use their own database that is deleted afterwards: `TEST_MONGODB_URI=mongodb://localhost:27017 npm test`.
 
 ## Keys
 
@@ -41,11 +41,20 @@ People sign in with Firebase (email or Google). The server checks each sign-in a
 
 Deleting an account removes it from Firebase and from our database (`deleteUser` in `server/users.js`). Any new collection that holds personal data must be removed there too.
 
+## Content and admins
+
+Everything in Browse is written on the site itself, under You > Admin: audio with slides, readings, practices and sets of rules. Each item is open to all or only to confirmed groups. Private items are counted for others, never named.
+
+- `ADMIN_EMAILS` names the first admins, separated by commas. The email has to be confirmed. They can add other admins on the site.
+- Uploads are kept in `MEDIA_DIR`, by default `~/trikalay-media`, outside the deployed folder so that a new deploy never removes them. Links to them are signed and expire.
+- A person's own recordings and music are kept there too, up to 500 MB each. Only that person can list, play or delete them, and they go when the account goes.
+- A small first library is added once, to an empty database.
+- Private text, such as the rules of Samay, never goes in this repository. It is brought in through Admin > New rules > Fill from a file.
+
 ## Phases
 
 1. Skeleton live
 2. Account: email and Google sign-in, switch and delete account
-3. Gyan, Yog and Charya
-4. Onboarding and You
-5. Admin: verification requests, uploads, import from Tri
-6. Polish, then Android
+3. The whole website: Home, Gyan, Yog, Charya, You, Admin
+4. Android app, with alarms
+5. Desktop app

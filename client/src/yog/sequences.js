@@ -1,0 +1,117 @@
+// A person's own practices. In the saved plan they are `sequences`, each with blocks that hold its parts.
+import { BLOCKS, bedOf, blockOf, guideOf, long, minutesOf, practicesIn, setsOf } from '../../../shared/breath.js';
+import { DAY, basePlan, livePlan, onDay } from '../../../shared/day.js';
+import { usingOf } from '../../../shared/plans.js';
+import { toast } from '../ui/bits.jsx';
+import { newId } from '../lib/marks.js';
+import { changePlan, getSession } from '../lib/session.js';
+
+export const BEDS = [
+  { id: 'drone', name: 'Soft drone' },
+  { id: 'tanpura', name: 'Tanpura' },
+  { id: 'hum', name: 'Deep hum' },
+  { id: 'wind', name: 'Soft wind' },
+  { id: 'own', name: 'My music' },
+  { id: 'silence', name: 'Silence' },
+];
+export const CALM = ['Nadi Shodhan', 'Matrika-baddha'];
+
+// A new part can be sat with as it is. Every question already has a gentle answer.
+const START = {
+  pranayam: { name: 'Nadi Shodhan', breath: { ratio: [4, 4, 8], rounds: 12, matra: 1, alternate: true, sets: 1, rest: 30 } },
+  dhyan: { name: 'Meditation', sec: 1200 },
+  yoga: { name: 'Surya Namaskar', rounds: { n: 12, sec: 50, rest: 0 } },
+  ritual: { name: 'Ritual', sec: 600 },
+  bhajan: { name: 'Bhakti', sec: 900 },
+  timer: { name: 'Timed task', sec: 600 },
+};
+export const newPart = (kind) => ({ id: newId(), kind, ...structuredClone(START[kind]) });
+export const startOf = (kind) => START[kind];
+export const blockWith = (part) => ({ id: newId(), kind: blockOf(part.kind).id, steps: [part] });
+
+// One practice from the library as a part the person can make their own.
+export const stepOf = (x) => ({
+  id: newId(), name: x.title, kind: x.kind, from: x.id,
+  ...(x.breath ? { breath: { ...x.breath, matra: 1, sets: 1, rest: 30 } } : { sec: x.sec || 600 }),
+  ...(x.hasAudio && { item: x.id }),
+});
+export const seqLength = (seq, settle) => (practicesIn(seq).length ? minutesOf(seq, settle) : 1);
+export const newSequence = (name, parts) => ({ id: newId(), name, blocks: parts.map(blockWith) });
+
+// The person's own practice that holds only this one from the library.
+export const madeFrom = (plan, item) => plan.sequences.find((q) => {
+  const parts = practicesIn(q);
+  return parts.length === 1 && parts[0].from === item;
+});
+
+// One line that says what the part is, in the person's own terms.
+export function aboutPart(st) {
+  const by = guideOf(st);
+  const out = [];
+  if (by) out.push(by === 'voice' ? 'your recording' : 'guided');
+  else if (st.fast) out.push(`${st.fast.rounds} × ${st.fast.reps} breaths`);
+  else if (st.breath) {
+    const { rounds, sets = 1, ratio } = st.breath;
+    out.push(`${rounds * sets} ${ratio[1] > 0 ? 'kumbhaks' : 'breaths'}`);
+    if (sets > 1) out.push(`${sets} sets of ${rounds}`);
+  } else if (st.rounds) out.push(st.rounds.n === 1 ? '1 round' : `${st.rounds.n} rounds`);
+  else if (setsOf(st) > 1) out.push(`${st.sets} sets of ${long(st.sec / st.sets)}`);
+  const bed = bedOf(st);
+  if (!['drone', 'silence'].includes(bed)) out.push(bed === 'own' ? 'your music' : BEDS.find((b) => b.id === bed).name.toLowerCase());
+  return out.join(', ');
+}
+export const blockName = (b) => b.name || BLOCKS.find((x) => x.id === b.kind)?.name || 'Group';
+
+const withSequence = (p, seq) => {
+  const has = p.sequences.some((s) => s.id === seq.id);
+  const dur = seqLength(seq, p.settle);
+  return {
+    ...p,
+    sequences: has ? p.sequences.map((s) => (s.id === seq.id ? seq : s)) : [...p.sequences, seq],
+    yog: p.yog.map((x) => (x.seq === seq.id ? { ...x, name: seq.name, dur } : x)),
+  };
+};
+export const saveSequence = (seq) => changePlan((p) => withSequence(p, seq));
+// A locked practice refuses every change until it is unlocked.
+export const editSequence = (id, fn) => changePlan((p) => {
+  const q = p.sequences.find((s) => s.id === id);
+  return !q || q.lock ? p : withSequence(p, fn(q));
+});
+export const lockSequence = (id, lock) => changePlan((p) => ({ ...p, sequences: p.sequences.map((s) => (s.id === id ? { ...s, lock } : s)) }));
+export function copySequence(q) {
+  const { lock, ...rest } = structuredClone(q);
+  const copy = { ...rest, id: newId(), name: `${q.name.slice(0, 50)}, copy`, blocks: rest.blocks.map((b) => ({ ...b, id: newId(), steps: b.steps.map((s) => ({ ...s, id: newId() })) })) };
+  saveSequence(copy);
+  return copy;
+}
+// The same count for every calm pranayam in every practice that is not locked. Gives back how to undo it.
+export function spreadCount({ ratio, matra, ideal }) {
+  const before = getSession().plan.sequences;
+  const all = (q) => (q.lock ? q : { ...q, blocks: q.blocks.map((b) => ({ ...b, steps: b.steps.map((s) => (s.breath && s.breath.ratio[1] > 0 ? { ...s, breath: { ...s.breath, ratio, matra, ideal } } : s)) })) });
+  changePlan((p) => p.sequences.map(all).reduce(withSequence, p));
+  return () => changePlan((p) => before.reduce(withSequence, p));
+}
+// Is the day open to changes? A locked plan says so instead.
+export function dayOpen() {
+  const now = usingOf(getSession().plan);
+  if (now.lock) toast(`${now.name} is locked. Unlock it in Customise to change it.`);
+  return !now.lock;
+}
+// Every change to the day comes through here: a locked plan refuses it, and Undo brings back the whole moment before it.
+export function changeDayPlan(fn, text, evenLocked) {
+  const { yog, starts, sleep, plans, using } = getSession().plan;
+  changePlan(evenLocked ? fn : (p) => (usingOf(p).lock && usingOf(fn(p)).id === usingOf(p).id ? p : fn(p)));
+  if (text) toast(text, () => changePlan((p) => ({ ...p, yog, starts, sleep, plans, using })));
+}
+export const addToDay = (entry) => changePlan((p) => ({ ...p, yog: [...p.yog, { id: newId(), ...entry }] }));
+
+// The day as it stands now, with today's delays in it. A practice that has no parts yet waits outside the day.
+export function dayNow(plan, day, min) {
+  const ready = plan.yog.filter((x) => !x.seq || plan.sequences.some((q) => q.id === x.seq && practicesIn(q).length));
+  const base = basePlan(ready, plan.starts);
+  const end = onDay(plan.starts[0], plan.starts) + DAY;
+  // Marked in Track without being begun here: it happened in its own time, so nothing moves it.
+  const changes = { ...day.live };
+  for (const x of base) if (day.yog?.[x.id] != null && changes[x.id]?.f == null) changes[x.id] = { s: x.start, ...changes[x.id], f: x.end };
+  return { base, end, live: livePlan(base, changes, end, min) };
+}
