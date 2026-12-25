@@ -9,6 +9,8 @@ import { useSession, useToday } from '../lib/session.js';
 import Yesterday from '../ui/Yesterday.jsx';
 import { Empty, Head, Levels, Waiting } from '../ui/bits.jsx';
 import { sleepOf } from '../../../shared/shape.js';
+import { plansIn, usingOf } from '../../../shared/plans.js';
+import { PlansDialog } from './Plans.jsx';
 import { dayNow } from './sequences.js';
 
 const isDone = (x, day) => x.done || day.yog?.[x.id] != null;
@@ -47,12 +49,20 @@ export default function YogAbhyas() {
   const { plan } = s;
   const { key, min, day } = useToday();
   const [open, setOpen] = useState(null);
+  const [plans, setPlans] = useState(false);
+  const many = plansIn(plan).length > 1;
+  const choose = many && <button className="plan-pick" onClick={() => setPlans(true)}>{usingOf(plan).name}<Icon name="down" /></button>;
+  const chooser = plans && <PlansDialog make={false} onClose={() => setPlans(false)} />;
   if (s.auth === 'starting' || (s.auth === 'in' && !s.ready && !s.problem)) return <Waiting />;
   if (!plan.yog.length) {
     return (
-      <Empty title="Give your sadhana a place in the day" to="/yog/browse" act="Find a practice">
-        Choose one practice and one part of the day. A few minutes that you truly keep is a real beginning.
-      </Empty>
+      <>
+        {many && <div className="desk wide">{choose}</div>}
+        <Empty title="Give your sadhana a place in the day" to="/yog/browse" act="Find a practice">
+          Choose one practice and one part of the day. A few minutes that you truly keep is a real beginning.
+        </Empty>
+        {chooser}
+      </>
     );
   }
   const { base, live } = dayNow(plan, day);
@@ -68,6 +78,7 @@ export default function YogAbhyas() {
 
   return (
     <div className="desk wide">
+      {choose}
       <Yesterday path="yog" />
       {next ? (
         <section className="nextup">
@@ -124,6 +135,7 @@ export default function YogAbhyas() {
       {skipped.length > 0 && (
         <p className="mut skipped">Left out today: {skipped.map((x) => <button key={x.id} className="text" onClick={() => shiftToday(key, x.id, { skip: null })}>{x.name}, bring back</button>)}</p>
       )}
+      {chooser}
       {opened && <Change x={opened} min={min} day={day} dayKey={key} live={live} onClose={() => setOpen(null)} />}
     </div>
   );

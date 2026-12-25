@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react';
 import { DAY, PRAHARS, clock, hhmm, lasting, onDay, praharsFit, toMin } from '../../../shared/day.js';
 import { beginAll } from '../../../shared/shape.js';
-import { changePlan, useNow, useSession, whenIn } from '../lib/session.js';
-import { toast } from '../ui/bits.jsx';
+import { changeDayPlan, dayOpen } from '../yog/sequences.js';
+import { useNow, useSession, whenIn } from '../lib/session.js';
 
 // The whole day as one ring, midnight at the bottom and noon at the top. Drag a point and that part of the day begins there.
 const C = 200;
@@ -42,8 +42,7 @@ export default function DayRing() {
   };
   const [nx, ny] = at(now.getHours() * 60 + now.getMinutes(), R - 30);
   const use = () => whenIn(() => {
-    changePlan((p) => beginAll(p, mine));
-    toast('Your prahars are set');
+    if (dayOpen()) changeDayPlan((p) => beginAll(p, mine), 'Your prahars are set');
   }, 'Sign in to keep your three parts');
 
   return (

@@ -1,6 +1,8 @@
 // A person's own practices. In the saved plan they are `sequences`, each with blocks that hold its parts.
 import { BLOCKS, bedOf, blockOf, guideOf, long, minutesOf, practicesIn, setsOf } from '../../../shared/breath.js';
 import { DAY, basePlan, livePlan, onDay } from '../../../shared/day.js';
+import { usingOf } from '../../../shared/plans.js';
+import { toast } from '../ui/bits.jsx';
 import { newId } from '../lib/marks.js';
 import { changePlan, getSession } from '../lib/session.js';
 
@@ -88,6 +90,18 @@ export function spreadCount({ ratio, matra, ideal }) {
   const all = (q) => (q.lock ? q : { ...q, blocks: q.blocks.map((b) => ({ ...b, steps: b.steps.map((s) => (s.breath && s.breath.ratio[1] > 0 ? { ...s, breath: { ...s.breath, ratio, matra, ideal } } : s)) })) });
   changePlan((p) => p.sequences.map(all).reduce(withSequence, p));
   return () => changePlan((p) => before.reduce(withSequence, p));
+}
+// Is the day open to changes? A locked plan says so instead.
+export function dayOpen() {
+  const now = usingOf(getSession().plan);
+  if (now.lock) toast(`${now.name} is locked. Unlock it in Customise to change it.`);
+  return !now.lock;
+}
+// Every change to the day comes through here: a locked plan refuses it, and Undo brings back the whole moment before it.
+export function changeDayPlan(fn, text, evenLocked) {
+  const { yog, starts, sleep, plans, using } = getSession().plan;
+  changePlan(evenLocked ? fn : (p) => (usingOf(p).lock && usingOf(fn(p)).id === usingOf(p).id ? p : fn(p)));
+  if (text) toast(text, () => changePlan((p) => ({ ...p, yog, starts, sleep, plans, using })));
 }
 export const addToDay = (entry) => changePlan((p) => ({ ...p, yog: [...p.yog, { id: newId(), ...entry }] }));
 

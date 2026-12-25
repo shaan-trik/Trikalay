@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { BLOCKS, blockSec, long, practiceSec, practicesIn } from '../../../shared/breath.js';
 import { PRAHARS, basePlan, clock, lasting } from '../../../shared/day.js';
+import { plansIn, usingOf } from '../../../shared/plans.js';
 import { Dialog } from '../account/ui.jsx';
 import Icon from '../Icon.jsx';
 import { useLibrary } from '../lib/library.js';
@@ -10,7 +11,7 @@ import Sortable, { moved } from '../ui/Sortable.jsx';
 import { Back, Waiting, toast } from '../ui/bits.jsx';
 import { PraharDialog } from './Browse.jsx';
 import { GroupPanel, PartPanel } from './Part.jsx';
-import { aboutPart, addToDay, blockName, blockWith, copySequence, editSequence, lockSequence, newPart, saveSequence, seqLength, stepOf } from './sequences.js';
+import { aboutPart, addToDay, blockName, blockWith, copySequence, dayOpen, editSequence, lockSequence, newPart, saveSequence, seqLength, stepOf } from './sequences.js';
 
 export function AddPart({ title, onAdd, onClose }) {
   const { data } = useLibrary();
@@ -86,10 +87,16 @@ export default function Practice({ id }) {
     toast(`${name} removed`, () => saveSequence(before));
   };
   const remove = () => {
-    const kept = { sequences: plan.sequences, yog: plan.yog };
+    const holds = plansIn(plan).find((x) => x.lock && (x.id === usingOf(plan).id ? plan : x.day).yog.some((y) => y.seq === id));
+    if (holds) {
+      setMenu(false);
+      return toast(`${holds.name} is locked, and this practice is in it`);
+    }
+    const { sequences, yog, starts, sleep, plans, using } = plan;
+    const kept = { sequences, yog, starts, sleep, plans, using };
     changePlan((p) => ({ ...p, sequences: p.sequences.filter((x) => x.id !== id), yog: p.yog.filter((x) => x.seq !== id) }));
     toast(`${seq.name} deleted`, () => changePlan((p) => ({ ...p, ...kept })));
-    go('/yog/customise');
+    return go('/yog/customise');
   };
   const places = basePlan(plan.yog, plan.starts).filter((x) => x.seq === id).map((x) => `${PRAHARS[x.prahar].name}, ${clock(x.start)}`);
   const bead = (st, b) => (
@@ -141,7 +148,7 @@ export default function Practice({ id }) {
           <>
             {!lock && <button type="button" className="btn add" onClick={() => setAdding(true)}><Icon name="plus" />Add another part</button>}
             <div className="act">
-              {places.length ? <Link className="btn main" to={`/sit/seq-${id}`}><Icon name="play" />Sit now</Link> : <button type="button" className="btn main" onClick={() => setPick(true)}>Add to my day</button>}
+              {places.length ? <Link className="btn main" to={`/sit/seq-${id}`}><Icon name="play" />Sit now</Link> : <button type="button" className="btn main" onClick={() => dayOpen() && setPick(true)}>Add to my day</button>}
               <Link className="btn" to={`/sit/try-${id}`}>Try it</Link>
             </div>
           </>
@@ -166,7 +173,7 @@ export default function Practice({ id }) {
         <Dialog title={seq.name} onClose={() => setMenu(false)}>
           <div className="stack">
             {parts.length > 0 && <Link className="btn" to={`/sit/seq-${id}`}>Sit now</Link>}
-            {parts.length > 0 && <button type="button" className="btn" onClick={() => { setMenu(false); setPick(true); }}>{places.length ? 'Add it to another time' : 'Add to my day'}</button>}
+            {parts.length > 0 && <button type="button" className="btn" onClick={() => { setMenu(false); if (dayOpen()) setPick(true); }}>{places.length ? 'Add it to another time' : 'Add to my day'}</button>}
             <button type="button" className="btn" onClick={() => { const c = copySequence(seq); setMenu(false); go(`/yog/customise/${c.id}`); toast('This is your copy'); }}>Make a copy</button>
             <button type="button" className="btn" onClick={() => { lockSequence(id, !lock); setMenu(false); toast(lock ? 'Unlocked. You can change it again.' : 'Locked. It stays as it is until you unlock it.'); }}>{lock ? 'Unlock it' : 'Lock it as it is'}</button>
           </div>

@@ -386,6 +386,26 @@ summary::after { content: ''; margin-left: auto; width: 9px; height: 9px; border
 .kinds small { font-size: 14.5px; color: var(--muted); }
 .kinds.first li { border-top: 1px solid var(--line); }
 
+.maker-head h1 { flex: 1; min-width: 0; }
+.plan-name { display: inline-flex; align-items: center; gap: 10px; max-width: 100%; font: inherit; letter-spacing: inherit; text-align: left; overflow-wrap: anywhere; }
+.plan-name .icon { width: 26px; height: 26px; margin-top: 6px; color: var(--muted); }
+.plan-name:hover .icon { color: #fff; }
+.plan-pick { justify-self: start; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-bottom: -28px; font-weight: 600; color: var(--soft); }
+.plan-pick .icon { width: 18px; }
+.plans { margin-bottom: 14px; }
+.plans button { justify-content: flex-start; }
+.plans .icon { width: 18px; }
+.plans small { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.plans [aria-pressed='true'] :is(b, small) { color: var(--accent); }
+.hours { margin: 8px 0 14px; }
+.hours li { display: grid; grid-template-columns: 1fr auto; gap: 7px 14px; padding: 10px 0; }
+.hours span { font-weight: 600; color: var(--soft); }
+.hours b { font-variant-numeric: tabular-nums; }
+.hours i { grid-column: 1 / -1; height: 6px; border-radius: 0 4px 4px 0; width: max(3px, calc(var(--w) * 100%)); background: #5d6370; }
+.hours .sadhana i { background: var(--accent); box-shadow: 0 0 16px #ff8a4c66; }
+.hours .sadhana span { color: #fff; }
+.hours .open i { background: none; box-shadow: inset 0 0 0 1px #5d6370; }
+
 /* The whole day as one thread: practices are the lit beads, the rest stays quiet */
 .daythread { margin-top: 0 !important; }
 .daythread::before { left: 104px !important; top: 40px !important; bottom: 30px !important; }

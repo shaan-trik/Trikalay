@@ -9,7 +9,7 @@ import { changePlan, useSession, useToday, whenIn } from '../lib/session.js';
 import Cover from '../ui/Cover.jsx';
 import { Locked, PrivateShelf } from '../ui/Private.jsx';
 import { Back, Broken, Empty, Waiting, toast } from '../ui/bits.jsx';
-import { addToDay, madeFrom, newSequence, saveSequence, seqLength, stepOf } from './sequences.js';
+import { addToDay, dayOpen, madeFrom, newSequence, saveSequence, seqLength, stepOf } from './sequences.js';
 
 const kindName = (id) => KINDS.find((k) => k.id === id)?.name;
 
@@ -114,7 +114,7 @@ export function YogItem({ id }) {
           {x.summary && <p className="sub">{x.summary}</p>}
           <div className="act">
             <Link className="btn main" to={`/sit/item-${x.id}`}><Icon name="play" />Sit now</Link>
-            <button className="btn" onClick={() => whenIn(() => setPick(true), 'Sign in to add it to your day')}>Add to my day</button>
+            <button className="btn" onClick={() => whenIn(() => dayOpen() && setPick(true), 'Sign in to add it to your day')}>Add to my day</button>
             <button className="btn" onClick={() => whenIn(adjust, 'Sign in to make it yours')}>{body.breath ? 'Set my own ratio' : 'Make it mine'}</button>
           </div>
         </div>
