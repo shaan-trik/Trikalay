@@ -120,15 +120,46 @@ function remember(slot, uid, { name, email }) {
 }
 
 /* ---- our own server ---- */
-async function api(auth, method, { body, refresh = false } = {}) {
+async function send(auth, path, method, { body, raw, type, refresh = false } = {}) {
   const token = await auth.currentUser.getIdToken(refresh);
-  const res = await fetch('/api/me', {
+  const res = await fetch(`/api${path}`, {
     method,
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    body: body && JSON.stringify(body),
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': type || 'application/json' },
+    body: raw || (body && JSON.stringify(body)),
   });
-  if (!res.ok) throw Object.assign(new Error('Server said no'), { code: `server/${res.status}` });
-  return res.status === 204 ? null : res.json();
+  const data = res.status === 204 ? null : await res.json().catch(() => null);
+  if (!res.ok) throw Object.assign(new Error(data?.error || 'Server said no'), { code: `server/${res.status}`, status: res.status, data });
+  return data;
+}
+const api = (auth, method, opts) => send(auth, '/me', method, opts);
+
+// Any other request in the name of the person who is signed in.
+export function ask(path, method = 'GET', opts) {
+  if (!active) return Promise.reject(Object.assign(new Error('Please sign in'), { status: 401 }));
+  return send(active.auth, path, method, opts);
+}
+// A large file, with its progress. XMLHttpRequest is the only way to see an upload move.
+export async function upload(file, onProgress) {
+  const token = await active.auth.currentUser.getIdToken();
+  return new Promise((done, fail) => {
+    const x = new XMLHttpRequest();
+    x.open('PUT', '/api/admin/files');
+    x.setRequestHeader('Authorization', `Bearer ${token}`);
+    x.setRequestHeader('Content-Type', 'application/octet-stream');
+    x.upload.onprogress = (e) => e.lengthComputable && onProgress?.(e.loaded / e.total);
+    x.onerror = () => fail(new Error('The upload stopped. Check your internet and try again.'));
+    x.onload = () => {
+      let data = null;
+      try {
+        data = JSON.parse(x.responseText);
+      } catch {
+        /* the message below covers it */
+      }
+      if (x.status === 201) done(data);
+      else fail(new Error(data?.error || 'The upload did not work. Please try again.'));
+    };
+    x.send(file);
+  });
 }
 
 export async function sync(name) {

@@ -16,7 +16,7 @@ const conduct = (title, topic, summary, rules) => ({
 const CARE = 'Keep the breath soft. If you feel dizzy, strained or short of breath, let the count go and breathe normally. If you are pregnant, or live with a heart, lung, blood pressure or other health condition, ask your doctor or teacher first, and leave out the hold.';
 
 export const STARTER = [
-  reading('What is Trika?', 'त्रिक', 'First steps', 'Three words that hold the whole path, in five minutes.', 'Whatever I meet today is not outside consciousness.', [
+  reading('What is Trika?', 'त्रिक', 'First steps', 'One word that holds the whole path.', 'Whatever I meet today is not outside consciousness.', [
     ['Three, and one', 'Trika means threefold. It is a name for a stream of Shaiva teaching that flowered in Kashmir about a thousand years ago.\n\nThe three are often named Shiva, Shakti and Nara: the still awareness, its living power, and the person who feels small and separate. Trika says these are not three things. They are one consciousness, seen from three places.'],
     ['Why this matters on an ordinary day', 'If consciousness is only in the temple, then the rest of your day is a waste of time. If it is everywhere, then the queue, the argument and the cup of tea are all doors.\n\nSo the path does not ask you to leave your life. It asks you to stop sleepwalking through it.'],
     ['How it is lived', 'Gyan is seeing it. Yog is returning to it, again and again. Charya is letting it show in what you do.\n\nOne without the others stays thin. You can know every verse and still shout at your mother. You can sit for an hour and never ask who is sitting. Take a little of all three.'],

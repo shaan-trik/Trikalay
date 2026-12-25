@@ -1,11 +1,28 @@
 import { Suspense, lazy, useEffect } from 'react';
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useParams } from 'react-router';
-import { MODES, PAGES, TABS } from './content.js';
-import Figure from './Figure.jsx';
+import { MODES, TABS } from './content.js';
 import Icon from './Icon.jsx';
 import Logo from './Logo.jsx';
+import Home from './home/Home.jsx';
+import { startSession, useSession } from './lib/session.js';
+import { usePlayer } from './lib/player.js';
+import PlayerBar from './ui/PlayerBar.jsx';
+import { Toasts, Waiting } from './ui/bits.jsx';
+import { GyanAbhyas, GyanCustomise } from './gyan/Gyan.jsx';
+import GyanBrowse from './gyan/Browse.jsx';
+import GyanItem from './gyan/Item.jsx';
+import YogAbhyas from './yog/Abhyas.jsx';
+import { YogBrowse, YogItem } from './yog/Browse.jsx';
+import { CharyaAbhyas, CharyaCustomise } from './charya/Charya.jsx';
+import { CharyaBrowse, CharyaItem } from './charya/Browse.jsx';
+import Track from './track/Track.jsx';
 
+const YogCustomise = lazy(() => import('./yog/Customise.jsx'));
+const Sequence = lazy(() => import('./yog/Sequence.jsx'));
+const Sit = lazy(() => import('./yog/Sit.jsx'));
 const You = lazy(() => import('./account/You.jsx')); // brings Firebase, so it loads only when needed
+const Gate = lazy(() => import('./ui/Gate.jsx'));
+const Admin = lazy(() => import('./admin/Admin.jsx'));
 
 const MAIN = [...TABS, { id: 'you', name: 'You' }];
 
@@ -22,20 +39,22 @@ function MainNav({ className, icons }) {
   );
 }
 
-function Layout({ tab, title, children }) {
+function Layout({ tab, title, modes, children }) {
   const { pathname } = useLocation();
+  const { item } = usePlayer();
+  const { saving, problem, auth } = useSession();
   useEffect(() => {
-    document.title = `${title} · Trikalay`;
+    document.title = tab === 'home' ? 'Trikalay · Gyan, Yog, Charya' : `${title} · Trikalay`;
     window.scrollTo(0, 0);
-  }, [pathname, title]);
+  }, [pathname, title, tab]);
   return (
-    <div className={`app t-${tab}`}>
+    <div className={`app t-${tab}${item ? ' has-player' : ''}`}>
       <header className="top">
         <div className="bar">
           <Link to="/" className="logo"><Logo /></Link>
           <MainNav className="topnav" />
         </div>
-        {PAGES[tab] && (
+        {modes && (
           <nav className="modes" aria-label={title}>
             {MODES.map((m) => (
               <NavLink key={m.id} to={`/${tab}/${m.id}`}>
@@ -46,55 +65,57 @@ function Layout({ tab, title, children }) {
           </nav>
         )}
       </header>
-      <main className={PAGES[tab] ? 'has-modes' : ''}>{children}</main>
+      <main className={modes ? 'has-modes' : ''}>
+        {saving === 'offline' && <p className="strip" role="status">No connection. Your changes are kept on this device and will be saved when it returns.</p>}
+        {auth === 'in' && problem && <p className="strip" role="alert">We can’t reach your saved sadhana right now, so what you see here is not yours yet.</p>}
+        <Suspense fallback={<Waiting />}>{children}</Suspense>
+      </main>
+      <PlayerBar />
       <MainNav className="bottomnav" icons />
     </div>
   );
 }
 
-function Stage({ tab, sa, tag, heading, text, soon }) {
-  return (
-    <div className="stage">
-      <section className="hero">
-        {sa && <p className="sa" lang="sa">{sa}</p>}
-        <p className="tag">{tag}</p>
-        <h1>{heading}</h1>
-        <p className="sub">{text}</p>
-      </section>
-      <p className="soon">{soon}</p>
-      <Figure key={tab} name={tab} />
-    </div>
-  );
-}
+const PAGES = {
+  gyan: { abhyas: GyanAbhyas, customise: GyanCustomise, browse: GyanBrowse, item: GyanItem },
+  yog: { abhyas: YogAbhyas, customise: YogCustomise, browse: YogBrowse, item: YogItem },
+  charya: { abhyas: CharyaAbhyas, customise: CharyaCustomise, browse: CharyaBrowse, item: CharyaItem },
+};
 
-function PracticePage() {
-  const { tab, mode } = useParams();
-  const t = TABS.find((x) => x.id === tab);
-  if (!t) return <Navigate to="/" replace />;
-  const m = MODES.find((x) => x.id === mode);
-  if (!m) return <Navigate to={`/${tab}/follow`} replace />;
-  const [heading, text] = PAGES[tab][mode];
+function PathPage({ t }) {
+  const { mode, id } = useParams();
+  const tab = t.id;
+  const { auth, ready, problem, plan } = useSession();
+  if (mode === 'follow') return <Navigate to={`/${tab}/abhyas`} replace />;
+  if (!MODES.some((m) => m.id === mode)) {
+    // Someone with a sadhana lands on today. Everyone else lands where there is something to find.
+    if (auth === 'starting' || (auth === 'in' && !ready && !problem)) return <Layout tab={tab} title={t.name} modes><Waiting /></Layout>;
+    return <Navigate to={`/${tab}/${plan[tab].length ? 'abhyas' : 'browse'}`} replace />;
+  }
+  if (id && mode !== 'browse' && !(tab === 'yog' && mode === 'customise')) return <Navigate to={`/${tab}/${mode}`} replace />;
+  const Page = mode === 'track' ? Track : id ? (mode === 'browse' ? PAGES[tab].item : Sequence) : PAGES[tab][mode];
   return (
-    <Layout tab={tab} title={t.name}>
-      <Stage tab={tab} sa={t.sa} tag={`${t.name} · ${m.name}`} heading={heading} text={text} soon="This page is being built and will open here soon." />
-    </Layout>
-  );
-}
-
-function YouPage() {
-  return (
-    <Layout tab="you" title="You">
-      <Suspense fallback={null}><You /></Suspense>
+    <Layout tab={tab} title={t.name} modes>
+      <Page key={id || mode} tab={tab} id={id} />
     </Layout>
   );
 }
 
 export default function App() {
+  useEffect(startSession, []);
+  const { gate } = useSession();
   return (
-    <Routes>
-      <Route path="/you" element={<YouPage />} />
-      <Route path="/:tab/:mode?" element={<PracticePage />} />
-      <Route path="*" element={<Navigate to="/yog/follow" replace />} />
-    </Routes>
+    <>
+      <Routes>
+        <Route path="/" element={<Layout tab="home" title="Trikalay"><Home /></Layout>} />
+        <Route path="/you" element={<Layout tab="you" title="You"><You /></Layout>} />
+        <Route path="/admin/*" element={<Layout tab="you" title="Admin"><Admin /></Layout>} />
+        <Route path="/sit/:what" element={<Suspense fallback={<Waiting />}><Sit /></Suspense>} />
+        {TABS.map((t) => <Route key={t.id} path={`/${t.id}/:mode?/:id?`} element={<PathPage t={t} />} />)}
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+      <Toasts />
+      {gate && <Suspense fallback={null}><Gate key={gate.why} /></Suspense>}
+    </>
   );
 }
