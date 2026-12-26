@@ -17,7 +17,7 @@ const arc = (from, to, r = R) => {
 const gap = (p) => Math.min(9, (p.to - p.from) / 4); // a breath between one part of the day and the next
 const INSIDE = R - 31; // where the symbols stand
 
-export default function DayCircle({ parts, live, kept, front, min, children }) {
+export default function DayCircle({ parts, live, kept, front, min, still, children }) {
   const first = parts[0].from;
   const sits = parts.reduce((a, p) => a + p.sits, 0);
   const whole = sits > 0 && parts.every((p) => !p.sits || p.lit);
@@ -29,7 +29,7 @@ export default function DayCircle({ parts, live, kept, front, min, children }) {
       <div className="circle-lines"><Lines look={look} /></div>
       <svg viewBox="0 0 400 400" aria-hidden="true">
         {parts.map((p, i) => <path key={i} className="track" d={arc(p.from + gap(p), p.to - gap(p))} />)}
-        {parts.map((p, i) => min > p.from + gap(p) && <path key={i} className="gone" d={arc(p.from + gap(p), Math.min(min, p.to - gap(p)))} />)}
+        {!still && parts.map((p, i) => min > p.from + gap(p) && <path key={i} className="gone" d={arc(p.from + gap(p), Math.min(min, p.to - gap(p)))} />)}
         {live.filter((x) => !x.seq).map((x) => <path key={x.id} className={`task${kept(x) ? ' kept' : ''}`} d={arc(x.start, Math.min(x.end, first + DAY - 2))} />)}
         {live.filter((x) => x.seq).map((x) => {
           const [bx, by] = at(x.start + 6);

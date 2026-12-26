@@ -5,7 +5,8 @@ import { dayScore } from '../../../shared/track.js';
 import { TABS } from '../content.js';
 import { useLibrary } from '../lib/library.js';
 import { changeDay, changePlan, openAccounts, useSession, useToday } from '../lib/session.js';
-import { Streaks, dayName } from '../track/Track.jsx';
+import { Standings, dayName } from '../track/Track.jsx';
+import { stands } from '../sankalp/bits.jsx';
 import { GroupLine } from '../ui/Private.jsx';
 import { Note } from '../ui/bits.jsx';
 import Account, { AccountList } from './Account.jsx';
@@ -31,7 +32,7 @@ function Out({ accounts }) {
 // Three arcs around one centre: how fully each path was lived today.
 function Tracker() {
   const { plan } = useSession();
-  const { day } = useToday();
+  const { day, key } = useToday();
   return (
     <section className="tracker">
       <svg viewBox="0 0 200 200" aria-hidden="true">
@@ -49,7 +50,7 @@ function Tracker() {
       <ul>
         {TABS.map((t) => {
           const v = dayScore(day, t.id);
-          return <li key={t.id} className={`t-${t.id}`}><Link to={plan[t.id].length ? `/${t.id}/track` : `/${t.id}`}><b>{t.name}</b><span>{v == null ? (plan[t.id].length ? 'Not marked yet' : 'Nothing chosen yet') : `${v}%`}</span></Link></li>;
+          return <li key={t.id} className={`t-${t.id}`}><Link to={plan[t.id].length ? `/${t.id}/track` : `/${t.id}`}><b>{t.name}</b><span>{v == null ? (plan[t.id].length ? stands(plan, t.id, key) || 'Not marked yet' : 'Nothing chosen yet') : `${v}%`}</span></Link></li>;
         })}
       </ul>
     </section>
@@ -91,7 +92,7 @@ function Inside({ user, synced, accounts }) {
       {ready && (
         <>
           <Tracker />
-          <Streaks />
+          <Standings />
           <section>
             <h2>Why I do this</h2>
             <Note rows={3} label="In your own words. You will need it on the days you don’t feel like it." hint="I want my children to grow up with a calm father." value={plan.why} onSave={(why) => changePlan((p) => ({ ...p, why }))} />
@@ -126,7 +127,7 @@ export default function You() {
       <header className="head">
         <div>
           <h1>{inside ? user.name : 'Enter your sadhana'}</h1>
-          <p className="sub">{inside ? (since ? `With Trikalay since ${since}` : user.email) : 'Sign in to keep your practice, your streak and your journal together on every device.'}</p>
+          <p className="sub">{inside ? (since ? `With Trikalay since ${since}` : user.email) : 'Sign in to keep your practice, your sankalp and your journal together on every device.'}</p>
         </div>
       </header>
       {status === 'loading' && <p className="mut" role="status">Opening…</p>}

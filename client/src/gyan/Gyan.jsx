@@ -4,6 +4,7 @@ import Icon from '../Icon.jsx';
 import { mark, newId } from '../lib/marks.js';
 import { useLibrary } from '../lib/library.js';
 import { changePlan, useSession, useToday, whenIn } from '../lib/session.js';
+import { DayLine, Gate, useSankalp } from '../sankalp/bits.jsx';
 import Yesterday from '../ui/Yesterday.jsx';
 import { Empty, Head, Levels, Waiting, toast } from '../ui/bits.jsx';
 
@@ -15,6 +16,7 @@ const useOpening = () => {
 export function GyanAbhyas() {
   const { plan } = useSession();
   const { key, day } = useToday();
+  const s = useSankalp('gyan');
   if (useOpening()) return <Waiting />;
   if (!plan.gyan.length) {
     return (
@@ -23,20 +25,20 @@ export function GyanAbhyas() {
       </Empty>
     );
   }
+  const on = s.state === 'on';
   return (
     <div className="desk">
-      <Head title="How often did you remember?" />
-      <Yesterday path="gyan" />
+      {on ? <><DayLine path="gyan" /><Head title="How often did you remember?" /><Yesterday path="gyan" /></> : <Gate path="gyan" s={s} ready="Your lines are ready" />}
       <ul className="vows">
         {plan.gyan.map((x) => (
           <li key={x.id}>
             <blockquote>{x.name}</blockquote>
             {x.from && <Link className="from" to={`/gyan/browse/${x.id}`}>From {x.from}</Link>}
-            <Levels big label={x.name} value={day.gyan?.[x.id]} onChange={(v) => mark(key, 'gyan', x.id, v)} />
+            {on && <Levels big label={x.name} value={day.gyan?.[x.id]} onChange={(v) => mark(key, 'gyan', x.id, v)} />}
           </li>
         ))}
       </ul>
-      <Link className="btn end" to="/gyan/track">Close the day with a note</Link>
+      {on && <Link className="btn end" to="/gyan/track">Close the day with a note</Link>}
     </div>
   );
 }

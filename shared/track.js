@@ -1,4 +1,4 @@
-// Levels, streaks and "better than yesterday". Pure logic.
+// Levels and "better than yesterday". Pure logic.
 import { addDays } from './day.js';
 
 export const LEVELS = [
@@ -25,24 +25,6 @@ export function wholeScore(day) {
 
 // A day counts when the person showed up: anything above Slipped. It asks for presence, not perfection.
 export const showedUp = (day, path) => Object.values(day?.[path] || {}).some((v) => v > 0);
-export function streak(days, key, paths, from) {
-  const met = (k) => (!from || k >= from) && paths.every((p) => showedUp(days[k], p));
-  let n = 0;
-  for (let k = met(key) ? key : addDays(key, -1); met(k); k = addDays(k, -1)) n++;
-  return n;
-}
-export function bestStreak(days, paths, from) {
-  let best = 0;
-  let run = 0;
-  let prev = null;
-  for (const k of Object.keys(days).sort()) {
-    if ((from && k < from) || !paths.every((p) => showedUp(days[k], p))) continue;
-    run = prev && addDays(prev, 1) === k ? run + 1 : 1;
-    best = Math.max(best, run);
-    prev = k;
-  }
-  return best;
-}
 // Today beside the last day that was marked.
 export function growth(days, key, score) {
   const now = score(days[key]);

@@ -1,15 +1,17 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { practicesIn } from '../../../shared/breath.js';
-import { PRAHARS, basePlan, clock, lasting, praharAt } from '../../../shared/day.js';
+import { PRAHARS, basePlan, clock, lasting, onDay, praharAt } from '../../../shared/day.js';
 import { arcs, finish, inFront, isDoing, isDone, wayOut } from '../../../shared/follow.js';
 import { plansIn, usingOf } from '../../../shared/plans.js';
 import { sleepOf, typeOf } from '../../../shared/shape.js';
 import { LEVELS } from '../../../shared/track.js';
 import Icon from '../Icon.jsx';
 import { setToday, shiftToday } from '../lib/marks.js';
+import { beforeBegan } from '../../../shared/sankalp.js';
 import { savedSitting } from '../lib/paused.js';
 import { changeDay, useSession, useToday } from '../lib/session.js';
+import { DayLine, WaitingActs, useSankalp, waitingWords } from '../sankalp/bits.jsx';
 import Yesterday from '../ui/Yesterday.jsx';
 import { Empty, Note, Waiting } from '../ui/bits.jsx';
 import DayCircle from './DayCircle.jsx';
@@ -122,12 +124,49 @@ function Rest({ day, dayKey, tomorrow, kept, sits, open, onOpen }) {
   );
 }
 
+// The day as it was made, before its sankalp begins: nothing in it is late, and any practice can still be sat.
+function Ahead({ s, choose }) {
+  const { plan, day, min } = s;
+  const { base } = dayNow(plan, {}, min);
+  const [when, title, text] = waitingWords(s);
+  const face = (x) => (x.seq ? plan.sequences.find((q) => q.id === x.seq)?.blocks[0]?.kind || 'dhyan' : typeOf(x));
+  const sleep = sleepOf(plan);
+  const row = (x) => {
+    const level = day.yog?.[x.id];
+    const inside = <><time>{clock(x.start)}</time><i><Icon name={face(x)} /></i><span><b>{x.name}</b><small>{lasting(x.dur)}{level != null && `, sat today: ${LEVELS[level].name}`}</small></span></>;
+    return <li key={x.id} className="row">{x.seq ? <Link className="bead at" to={`/sit/day-${x.id}`}>{inside}<Icon name="play" /></Link> : <p className="bead at still">{inside}</p>}</li>;
+  };
+  return (
+    <div className="desk abhyas">
+      <section className="present" aria-label="Your sankalp">
+        <DayCircle parts={arcs(plan, base, {})} live={base} kept={() => false} min={min} still>
+          <p>{when}</p>
+          <h1 className={title.length > 11 ? 'long' : ''}>{title}</h1>
+          <small>{text}</small>
+        </DayCircle>
+        <div className="act"><WaitingActs path="yog" s={s} /></div>
+      </section>
+      <section className="thread" aria-label="Your day">
+        <header><h2>Your day</h2>{choose}</header>
+        <ol className="beads daythread">
+          {PRAHARS.flatMap((p, i) => [
+            <li key={p.id} className="prahar"><p className="prahar-name"><time>{clock(onDay(plan.starts[i], plan.starts))}</time><Icon name={p.id} /><b>{p.name}</b></p></li>,
+            ...base.filter((x) => x.prahar === i).map(row),
+          ])}
+          {sleep && <li className="row"><p className="bead at still"><time>{clock(sleep.start)}</time><i><Icon name="moon" /></i><span><b>Sleep</b><small>{lasting(sleep.end - sleep.start)}</small></span></p></li>}
+        </ol>
+      </section>
+    </div>
+  );
+}
+
 export default function YogAbhyas() {
   const s = useSession();
   const { plan } = s;
   const { key, min, day } = useToday();
   const [sheet, setSheet] = useState(null);
   const [plans, setPlans] = useState(false);
+  const vow = useSankalp('yog');
   const many = plansIn(plan).length > 1;
   const choose = many && <button className="plan-pick" onClick={() => setPlans(true)}>{usingOf(plan).name}<Icon name="down" /></button>;
   const chooser = plans && <PlansDialog make={false} onClose={() => setPlans(false)} />;
@@ -143,7 +182,11 @@ export default function YogAbhyas() {
       </>
     );
   }
-  const { base, end, live } = dayNow(plan, day, min);
+  if (vow.state !== 'on') return <><Ahead s={vow} choose={choose} />{chooser}</>;
+  const { base, end, live: whole } = dayNow(plan, day, min);
+  // On a first day begun in the middle, what came before is left out, unless it was lived anyway.
+  const before = base.filter((y) => beforeBegan(vow.v, key, y) && !isDone(y, day) && !isDoing(y, day, min));
+  const live = whole.filter((y) => !before.some((z) => z.id === y.id));
   const now = { key, min, day, live };
   const changes = day.live || {};
   const sleep = sleepOf(plan);
@@ -159,7 +202,7 @@ export default function YogAbhyas() {
   const blocks = x?.seq ? plan.sequences.find((q) => q.id === x.seq).blocks : [];
   const [when, length] = x ? telling(front, now) : [];
   const out = wayOut(base, changes, end, min);
-  const away = base.filter((y) => !live.some((z) => z.id === y.id));
+  const away = base.filter((y) => !whole.some((z) => z.id === y.id));
   const shifted = Object.values(changes).some((c) => (c.at != null || c.more || c.skip) && c.f == null);
   const asPlanned = () => setToday(key, Object.fromEntries(Object.entries(changes).filter(([, c]) => c.s != null).map(([id, c]) => [id, { s: c.s, ...(c.f != null && { f: c.f }) }])), 'Today is as you planned it');
   const opened = sheet && live.find((y) => y.id === sheet.x.id);
@@ -168,11 +211,12 @@ export default function YogAbhyas() {
   return (
     <div className="desk abhyas">
       <section className="present" aria-label="Now">
+        <DayLine path="yog" />
         <DayCircle parts={parts} live={live} kept={(y) => (y.seq ? day.yog?.[y.id] > 0 : isDone(y, day))} front={x} min={min}>
           {x ? (
             <>
               <p>{when}</p>
-              <h1 className={x.name.length > 22 ? 'long' : ''}>{x.name}</h1>
+              <h1 className={x.name.length > 13 ? 'long' : ''}>{x.name}</h1>
               <small>{length}</small>
             </>
           ) : (
@@ -214,6 +258,7 @@ export default function YogAbhyas() {
             return <Prahar key={i} i={i} part={part} items={live.filter((y) => y.prahar === i)} now={now} front={x} here={here} sleep={slept} onOpen={open} />;
           })}
         </ol>
+        {before.length > 0 && <p className="mut">{new Intl.ListFormat('en-GB').format(before.map((y) => y.name))} came before you began, so {before.length > 1 ? 'they join' : 'it joins'} tomorrow.</p>}
         {(away.length > 0 || shifted) && (
           <div className="today-foot">
             {away.map((y) => <p key={y.id} className="mut">{y.name} is left out today. <button className="text" onClick={() => shiftToday(key, y.id, { skip: null, flex: null })}>Bring it back</button></p>)}

@@ -2,11 +2,12 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { withBlocks } from '../../../shared/breath.js';
 import { addDays, startsOf, today } from '../../../shared/day.js';
+import { reach } from '../../../shared/sankalp.js';
 
 const LIST = 'trikalay.accounts';
 const HOLD = 'trikalay.unsaved';
 const DAYS_BACK = 120;
-const EMPTY_PLAN = { starts: startsOf(), settle: 10, gyan: [], yog: [], sequences: [], charya: [], streak: null, sleep: null };
+const EMPTY_PLAN = { starts: startsOf(), settle: 10, gyan: [], yog: [], sequences: [], charya: [], sankalps: [], sleep: null };
 
 const whole = (data) => ({ ...EMPTY_PLAN, ...data, sequences: (data?.sequences || []).map(withBlocks) });
 
@@ -103,6 +104,10 @@ export async function pull() {
   const { key } = today(new Date(), state.plan.starts);
   try {
     const got = await call(`/keep?from=${addDays(key, -DAYS_BACK)}&to=${addDays(key, 2)}`);
+    if (state.user?.uid !== uid) return;
+    // A long sankalp may have begun before that: its first days are needed to count it.
+    const first = reach(got.plan.data || {});
+    if (first && first < addDays(key, -DAYS_BACK)) Object.assign(got.days, (await call(`/keep?from=${first}&to=${addDays(key, -DAYS_BACK - 1)}`)).days);
     if (state.user?.uid !== uid) return;
     const rows = { plan: got.plan, ...got.days };
     for (const k of new Set(['plan', key, addDays(key, -1), ...Object.keys(rows)])) {
