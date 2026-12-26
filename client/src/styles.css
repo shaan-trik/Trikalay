@@ -587,6 +587,27 @@ dialog .room { margin: 16px 0 4px; font-size: 14.5px; }
 .sit-foot > div { display: flex; gap: 12px; }
 .sit-foot p { font-variant-numeric: tabular-nums; }
 .sit-hint { position: fixed; inset: auto 0 calc(38px + var(--sb)); text-align: center; color: var(--soft); font-size: 15px; pointer-events: none; animation: hint 9s both; }
+.ball { animation: dissolve 1.2s ease; }
+.ball-top { position: fixed; inset: 0 0 auto; display: flex; justify-content: space-between; gap: 20px; max-width: 760px; margin: auto; padding: calc(18px + var(--st)) var(--gutter) 0; font-size: 15px; color: var(--soft); font-variant-numeric: tabular-nums; }
+.ball-top p:last-child { text-align: right; }
+.ball-top b { display: block; color: #fff; }
+.ball-count { position: fixed; left: var(--ball-x); top: var(--ball-y); transform: translate(-50%, -50%); font-size: clamp(44px, calc(var(--ball-r) * .44), 80px); line-height: 1; font-variant-numeric: tabular-nums; text-shadow: 0 0 18px #000a; pointer-events: none; }
+.ball-word { position: fixed; inset: calc(var(--ball-y) + var(--ball-r) * 1.25 + 20px) 0 auto; padding: 0 var(--gutter); display: grid; justify-items: center; gap: 14px; text-align: center; pointer-events: none; }
+.ball-word > div:first-child { animation: dissolve .6s ease; }
+.ball-word p { font-size: clamp(30px, 8vw, 44px); font-weight: 600; letter-spacing: -0.03em; line-height: 1.15; }
+.ball-word small { display: block; min-height: 26px; font-size: 17px; color: var(--soft); }
+.beads { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; max-width: 340px; }
+.beads i { width: 9px; height: 9px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px #6b5a50; transition: background .6s, box-shadow .6s; }
+.beads .done { background: var(--yog); box-shadow: none; }
+.beads .here { background: #fff; box-shadow: 0 0 10px var(--yog); }
+.ball-foot { position: fixed; inset: auto 0 0; padding: 0 var(--gutter) calc(30px + var(--sb)); display: grid; justify-items: center; gap: 14px; text-align: center; }
+.ball-foot > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.ball-foot .loud { width: min(320px, 100%); }
+.eyes { position: fixed; inset: 0; z-index: 2; display: grid; place-items: end center; width: 100%; padding-bottom: calc(44px + var(--sb)); border-radius: 0; background: #000; color: #5f6066; animation: dissolve 1s ease; }
+@media (orientation: landscape) and (max-height: 560px) {
+  .ball-word { inset: 0 0 60px 50%; align-content: center; }
+  .ball-foot { left: 50%; padding-bottom: 14px; }
+}
 
 /* Charya */
 .core > p:first-child { color: var(--accent); font-weight: 700; }

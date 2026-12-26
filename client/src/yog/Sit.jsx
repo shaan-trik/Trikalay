@@ -14,6 +14,7 @@ import { createSitting } from '../lib/sitting.js';
 import Lines from '../ui/Lines.jsx';
 import { Broken, Levels, Waiting, toast } from '../ui/bits.jsx';
 import { Pick } from '../ui/numbers.jsx';
+import Breath from './Breath.jsx';
 import { dayNow, stepOf } from './sequences.js';
 
 const MINUTE = { name: 'One minute of breath', steps: [{ name: 'Even breath', kind: 'pranayam', breath: { ratio: [4, 0, 4], rounds: 6, matra: 1, alternate: false, sets: 1 } }] };
@@ -26,7 +27,9 @@ const beat = (into, s) => {
 const SIDE = { left: 'Left nostril', right: 'Right nostril' };
 const SOUND = 'trikalay.sound';
 const FEEL = [{ id: 'easy', name: 'Easy' }, { id: 'effort', name: 'Some effort' }, { id: 'strained', name: 'Strained' }];
-const QUIET = { cues: true, tick: false, tone: true, vol: 1 };
+const GUIDES = [{ id: 'full', name: 'Full guide' }, { id: 'soft', name: 'Breath only' }, { id: 'bells', name: 'Bells only' }];
+const QUIET = { cues: true, breath: 'full', tick: false, tone: true, vol: 1 };
+const BEADS = 27; // more breaths than this are only counted
 const readSound = () => {
   try {
     return { ...QUIET, ...JSON.parse(localStorage.getItem(SOUND)) };
@@ -35,9 +38,11 @@ const readSound = () => {
   }
 };
 
-// What is happening now, in a word and a line under it.
-function telling(s) {
-  if (s.k === 'settle') return ['Settle', s.name];
+// What is happening now, in a word and a line under it. `one` is the breath of this practice, if it is counted.
+function telling(s, one) {
+  if (s.k === 'settle') return ['Settle', one ? `${s.name}, ${one.of} breaths of ${one.parts.map((p) => p.sec).join('-')}` : s.name];
+  if (one && s.k === 'hold') return ['Hold', 'Only as long as it is easy'];
+  if (one && s.k === 'rest') return ['Rest', 'Breathe as you like'];
   if (WORDS[s.k]) return [WORDS[s.k], SIDE[s.side] || ''];
   return [s.name, s.k === 'fast' ? `${s.reps} breaths` : ''];
 }
@@ -54,6 +59,7 @@ function Sitting({ seq, entry, care, settle, back, trial }) {
   const [phase, setPhase] = useState('before'); // before | on | paused | after
   const [now, setNow] = useState(null);
   const [bare, setBare] = useState(true); // the counts stay hidden until a tap asks for them
+  const [shut, setShut] = useState(false); // eyes closed: a dark screen, and the sound goes on
   const [level, setLevel] = useState(null);
   const [feel, setFeel] = useState(null);
   const [sound, setSound] = useState(readSound);
@@ -63,12 +69,20 @@ function Sitting({ seq, entry, care, settle, back, trial }) {
   const began = useRef(min);
   const ended = useRef(null);
   const steps = useMemo(() => stepsOf(seq, settle), [seq, settle]);
+  // For each practice of counted breath: how many, and the parts of one breath.
+  const breaths = useMemo(() => {
+    const out = {};
+    for (const x of steps) if (x.k === 'in') out[x.step] ||= { of: x.of, parts: steps.filter((y) => y.step === x.step && y.n === 1 && ['in', 'hold', 'out'].includes(y.k)) };
+    return out;
+  }, [steps]);
+  const ball = useRef({ k: 'idle', f: 0 });
   const files = useRef({});
   const total = seconds(steps);
   const [left] = useState(() => {
     const p = entry && savedSitting(key, entry.id);
     return p && p.total === total && p.at > 20 && p.at < total - 10 ? p : null;
   });
+  const counted = steps.some((x) => x.k === 'in');
   const breath = steps.some((x) => x.k === 'hold' || x.k === 'fast');
   const strained = entry && breath && Object.keys(days).sort().reverse().flatMap((k) => (days[k].sat || []).toReversed()).find((x) => x.seq === seq.id && x.feel)?.feel === 'strained';
   const [loaded, setLoaded] = useState(!steps.some((s) => s.voice || s.music));
@@ -113,13 +127,14 @@ function Sitting({ seq, entry, care, settle, back, trial }) {
       const n = run.current.now();
       const { step: s, into } = n;
       const f = Math.min(1, into / s.sec);
+      Object.assign(ball.current, { k: s.k, f, side: s.side, ring: breaths[s.step]?.parts });
       const e = f * f * (3 - 2 * f);
       look.current.open = s.k === 'in' ? e : s.k === 'hold' ? 1 : s.k === 'out' ? 1 - e : s.k === 'pause' ? 0 : s.k === 'fast' ? beat(into, s) : 0.75 + 0.2 * Math.sin(n.t * 0.5);
       look.current.glow = s.k === 'hold' ? 1 : 0.55 + look.current.open * 0.4;
       const tag = `${n.i}:${Math.ceil(n.left)}`;
       if (tag !== shown) {
         shown = tag;
-        setNow({ step: s, left: Math.ceil(n.left), t: n.t });
+        setNow({ step: s, left: Math.ceil(n.left), t: n.t, breath: s.n ?? steps.slice(0, n.i).findLast((x) => x.step === s.step && x.n)?.n });
       }
       id = requestAnimationFrame(loop);
     };
@@ -142,6 +157,8 @@ function Sitting({ seq, entry, care, settle, back, trial }) {
     ended.current = clockNow.current;
     if (entry) saveSitting(null);
     look.current = Object.assign(look.current, { open: 1, glow: 1 });
+    ball.current.k = 'idle';
+    setShut(false);
     setPhase('after');
   };
   const begin = async (place) => {
@@ -150,7 +167,7 @@ function Sitting({ seq, entry, care, settle, back, trial }) {
     } catch {
       /* it lasts for this sitting */
     }
-    run.current = createSitting(steps, { ...sound, files: files.current, onEnd: finish });
+    run.current = createSitting(steps, { ...sound, cues: sound.cues || counted, files: files.current, onEnd: finish });
     began.current = (place && day.live?.[entry.id]?.s) || min;
     try {
       await run.current.begin(place);
@@ -204,6 +221,7 @@ function Sitting({ seq, entry, care, settle, back, trial }) {
   const loud = <label className="loud"><span>Volume</span><input type="range" min="0" max="1" step="0.05" value={sound.vol} onChange={(e) => volume(Number(e.target.value))} /></label>;
   const many = new Set(steps.map((s) => s.step)).size;
   const s = now?.step;
+  const one = breaths[s ? s.step : 0];
   // Will it fit, if it begins now? And while it is paused, how much time is there?
   const tight = entry && phase === 'before' && !left && (() => {
     const { base, end, live } = dayNow(plan, day, min);
@@ -215,9 +233,10 @@ function Sitting({ seq, entry, care, settle, back, trial }) {
     const r = roomAfter(live, entry.id, end);
     return r.wall && r.room < 180 ? r : null;
   })();
+  const roomWords = room && (room.room > 0 ? `There is room for ${lasting(room.room)} before ${room.wall.name} at ${clock(room.wall.start)}` : `${room.wall.name} is at ${clock(room.wall.start)}`);
   return (
-    <div className={`sit t-yog is-${phase}`} onClick={(e) => (phase === 'on' && !e.target.closest('button, label') ? setBare(!bare) : null)}>
-      <Lines look={look} />
+    <div className={`sit t-yog is-${phase}${one ? ' breathing' : ''}`} onClick={(e) => (phase === 'on' && !one && !e.target.closest('button, label') ? setBare(!bare) : null)}>
+      {one ? <Breath look={ball} /> : <Lines look={look} />}
       {phase === 'before' && (
         <div className="sit-card">
           <h1>{seq.name}</h1>
@@ -225,9 +244,10 @@ function Sitting({ seq, entry, care, settle, back, trial }) {
           {care && <p className="care-line">{care}</p>}
           {strained && <p className="care-line">Last time this was a strain. Make the hold shorter today, or breathe normally whenever you need to.</p>}
           {tight && <p className="care-line">Begun now, it moves your day {lasting(tight.over)} into {tight.wall.name} at {clock(tight.wall.at)}.</p>}
+          {counted && <Pick label="What guides your breath" value={sound.breath} options={GUIDES} onPick={(b) => setSound({ ...sound, breath: b })} />}
           <div className="sounds" role="group" aria-label="Sound">
-            {steps.some((x) => x.k === 'in' || x.k === 'fast') && <button aria-pressed={sound.cues} onClick={() => setSound({ ...sound, cues: !sound.cues })}>Bells</button>}
-            {steps.some((x) => x.k === 'in') && <button aria-pressed={sound.tick} onClick={() => setSound({ ...sound, tick: !sound.tick })}>Count each second</button>}
+            {!counted && steps.some((x) => x.k === 'fast') && <button aria-pressed={sound.cues} onClick={() => setSound({ ...sound, cues: !sound.cues })}>Bells</button>}
+            {counted && <button aria-pressed={sound.tick} onClick={() => setSound({ ...sound, tick: !sound.tick })}>Count each second</button>}
             {steps.some((x) => x.bed === 'drone') && <button aria-pressed={sound.tone} onClick={() => setSound({ ...sound, tone: !sound.tone })}>Soft drone</button>}
           </div>
           {loud}
@@ -239,7 +259,35 @@ function Sitting({ seq, entry, care, settle, back, trial }) {
           </div>
         </div>
       )}
-      {(phase === 'on' || phase === 'paused') && s && (
+      {(phase === 'on' || phase === 'paused') && s && one && (
+        <>
+          <div className="ball-top">
+            <p><b>{s.name}</b>{s.of ? `Breath ${s.n} of ${s.of}` : ''}</p>
+            <p>{many > 1 && <b>Part {s.step + 1} of {many}</b>}{time(Math.max(0, Math.ceil(total - now.t)))} left</p>
+          </div>
+          {!['pause', 'rest'].includes(s.k) && <p className="ball-count" aria-hidden="true">{now.left}</p>}
+          <div className="ball-word">
+            <div key={`${s.k}${s.n || ''}`}>
+              <p>{phase === 'paused' ? 'Paused' : telling(s, one)[0]}</p>
+              <small>{phase === 'on' && telling(s, one)[1]}</small>
+            </div>
+            {one.of <= BEADS && s.k !== 'settle' && <div className="beads" aria-hidden="true">{Array.from({ length: one.of }, (_, i) => <i key={i} className={i + 1 < now.breath ? 'done' : i + 1 === now.breath ? (s.k === 'rest' ? 'done' : 'here') : ''} />)}</div>}
+          </div>
+          <div className="ball-foot">
+            <div>
+              {phase === 'on' ? <button className="btn" onClick={stop}><Icon name="pause" />Pause</button> : <button className="btn main" onClick={on}>Continue</button>}
+              {phase === 'on' && s.k === 'settle' && <button className="btn" onClick={() => run.current.skip()}>Begin now</button>}
+              {phase === 'on' && s.k !== 'settle' && <button className="btn" onClick={() => setShut(true)}>Close my eyes</button>}
+              {phase === 'paused' && s.step < many - 1 && <button className="btn" onClick={() => on().then(() => run.current.skip())}>Next part</button>}
+              {phase === 'paused' && <button className="btn" onClick={leave}>End here</button>}
+            </div>
+            {room && <p className="mut">{roomWords}</p>}
+            {phase === 'paused' && loud}
+          </div>
+        </>
+      )}
+      {shut && phase === 'on' && <button className="eyes" onClick={() => setShut(false)}>Tap to open your eyes</button>}
+      {(phase === 'on' || phase === 'paused') && s && !one && (
         <>
           <div className="sit-word" key={`${s.k}${s.n || ''}${s.step}`}>
             <p>{phase === 'paused' ? 'Paused' : telling(s)[0]}</p>
@@ -252,7 +300,7 @@ function Sitting({ seq, entry, care, settle, back, trial }) {
               {phase === 'on' && (s.k === 'settle' || s.step < many - 1) && <button className="btn" onClick={() => run.current.skip()}>{s.k === 'settle' ? 'Begin now' : 'Next part'}</button>}
               {phase === 'paused' && <button className="btn" onClick={leave}>End here</button>}
             </div>
-            {room && <p className="mut">{room.room > 0 ? `There is room for ${lasting(room.room)} before ${room.wall.name} at ${clock(room.wall.start)}` : `${room.wall.name} is at ${clock(room.wall.start)}`}</p>}
+            {room && <p className="mut">{roomWords}</p>}
             {loud}
           </div>
           {bare && phase === 'on' && now.t < 9 && <p className="sit-hint">Tap anywhere for pause and count</p>}

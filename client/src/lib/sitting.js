@@ -6,8 +6,11 @@ const AHEAD = 10;
 const BED = 0.42;
 const UNDER = 0.16; // behind a recording
 const DRONE = 0.11;
+const SIDE = { left: -0.75, right: 0.75 }; // where the breath is heard, with earphones
+const BREATH = ['in', 'hold', 'out', 'pause'];
 
-export function createSitting(steps, { cues, tick, tone, vol = 1, files = {}, onEnd }) {
+// `breath` is what guides a counted breath: 'full' (its air, bells and the end of a hold), 'soft' (its air alone) or 'bells'.
+export function createSitting(steps, { cues, breath = 'full', tick, tone, vol = 1, files = {}, onEnd }) {
   const starts = [];
   let total = 0;
   for (const s of steps) {
@@ -36,6 +39,7 @@ export function createSitting(steps, { cues, tick, tone, vol = 1, files = {}, on
   let ended = false;
   let paused = true;
   let voice = null;
+  let noise = null;
   let voiceStep = -1;
 
   function ring(at, freq, vol, len) {
@@ -66,6 +70,72 @@ export function createSitting(steps, { cues, tick, tone, vol = 1, files = {}, on
     nodes.push(o);
     o.onended = () => (nodes = nodes.filter((x) => x !== o));
   }
+  // The breath as air: rising as it comes in, falling as it goes out, for exactly as long as it lasts.
+  function air(at, len, up, side, vol) {
+    if (!noise) {
+      noise = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate);
+      const d = noise.getChannelData(0);
+      let b = 0;
+      for (let n = 0; n < d.length; n++) {
+        const white = Math.random() * 2 - 1;
+        b = (b + 0.03 * white) / 1.03;
+        d[n] = b * 3 + white * 0.4;
+      }
+    }
+    const pan = ctx.createStereoPanner();
+    pan.pan.value = SIDE[side] || 0;
+    pan.connect(out);
+    const end = at + len;
+    const wind = ctx.createBufferSource();
+    const band = ctx.createBiquadFilter();
+    const g = ctx.createGain();
+    wind.buffer = noise;
+    wind.loop = true;
+    band.type = 'bandpass';
+    band.Q.value = 1.3;
+    band.frequency.setValueAtTime(up ? 320 : 1250, at);
+    band.frequency.exponentialRampToValueAtTime(up ? 1350 : 260, end);
+    g.gain.setValueAtTime(0.0001, at);
+    if (up) {
+      g.gain.linearRampToValueAtTime(0.34 * vol, at + len * 0.3);
+      g.gain.linearRampToValueAtTime(0.5 * vol, at + len * 0.88);
+    } else {
+      g.gain.linearRampToValueAtTime(0.5 * vol, at + Math.min(0.35, len * 0.3));
+      g.gain.linearRampToValueAtTime(0.07 * vol, at + len * 0.9);
+    }
+    g.gain.linearRampToValueAtTime(0.0001, end);
+    wind.connect(band).connect(g).connect(pan);
+    const hum = ctx.createOscillator();
+    const h = ctx.createGain();
+    hum.frequency.setValueAtTime(up ? 130.81 : 196.22, at);
+    hum.frequency.exponentialRampToValueAtTime(up ? 196.22 : 130.81, end);
+    h.gain.setValueAtTime(0.0001, at);
+    h.gain.linearRampToValueAtTime(0.055 * vol, at + len * 0.5);
+    h.gain.linearRampToValueAtTime(0.0001, end);
+    hum.connect(h).connect(pan);
+    for (const o of [wind, hum]) {
+      o.start(at);
+      o.stop(end + 0.05);
+      nodes.push(o);
+      o.onended = () => (nodes = nodes.filter((x) => x !== o));
+    }
+  }
+  function breathe(s, at) {
+    if (breath !== 'bells' && (s.k === 'in' || s.k === 'out')) air(at, s.sec, s.k === 'in', s.side, breath === 'soft' ? 0.55 : 1);
+    if (breath === 'bells') {
+      if (s.k === 'in') ring(at, 392, 0.2, 2.2);
+      if (s.k === 'hold') ring(at, 523.25, 0.13, 1.8);
+      if (s.k === 'out') ring(at, 293.66, 0.2, 2.6);
+    }
+    if (breath !== 'full') return;
+    // Two notes up, one held, two notes down. The last three seconds of a hold are counted.
+    if (s.k === 'in') ring(at, 392, 0.12, 1.6);
+    if (s.k === 'in') ring(at + 0.13, 523.25, 0.1, 1.6);
+    if (s.k === 'hold') ring(at, 523.25, 0.12, 2.4);
+    if (s.k === 'hold' && s.sec > 5) for (let n = 3; n; n--) ring(at + s.sec - n, 784, 0.035, 0.3);
+    if (s.k === 'out') ring(at, 523.25, 0.1, 1.6);
+    if (s.k === 'out') ring(at + 0.13, 349.23, 0.12, 2);
+  }
   function soundsOf(i) {
     const s = steps[i];
     const at = zero + starts[i];
@@ -74,10 +144,8 @@ export function createSitting(steps, { cues, tick, tone, vol = 1, files = {}, on
     if (first) ring(at, 174.6, 0.3, 6);
     else if (s.k === 'sit' || (s.k === 'round' && s.n === 1)) ring(at, 220, 0.24, 5);
     else if (s.k === 'round') ring(at, 523.25, 0.1, 1.6);
+    breathe(s, at);
     if (cues) {
-      if (s.k === 'in') ring(at, 392, 0.2, 2.2);
-      if (s.k === 'hold') ring(at, 523.25, 0.13, 1.8);
-      if (s.k === 'out') ring(at, 293.66, 0.2, 2.6);
       if (s.k === 'rest') ring(at, 220, 0.18, 4);
       if (s.k === 'fast') {
         ring(at, 392, 0.2, 2.2);
@@ -210,6 +278,12 @@ export function createSitting(steps, { cues, tick, tone, vol = 1, files = {}, on
       }
       behind.step = -2;
       await ctx.resume();
+      // A breath is never joined in its middle.
+      if (from) {
+        let i = indexAt(from);
+        while (BREATH.includes(steps[i].k) && steps[i].k !== 'in') i -= 1;
+        if (steps[i].k === 'in') from = starts[i];
+      }
       zero = ctx.currentTime + 0.15 - from;
       next = Math.max(0, starts.findIndex((x) => x >= from));
       paused = false;
@@ -218,7 +292,8 @@ export function createSitting(steps, { cues, tick, tone, vol = 1, files = {}, on
     },
     at: elapsed,
     now() {
-      const t = elapsed();
+      // What is seen waits for what is heard, as wireless earphones play a little late.
+      const t = Math.max(0, elapsed() - Math.min(0.5, ctx?.outputLatency || 0));
       const i = indexAt(t);
       return { i, step: steps[i], into: t - starts[i], left: starts[i] + steps[i].sec - t, t };
     },

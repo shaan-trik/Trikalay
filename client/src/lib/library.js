@@ -28,14 +28,15 @@ export function useGet(path) {
   const [, again] = useState(0);
   const [err, setErr] = useState(null);
   const entry = !waiting && path && !err ? load(path, key) : null;
+  const data = entry?.data; // what this drawing shows; it can arrive before the effect below runs
   useEffect(() => setErr(null), [path, key]);
   useEffect(() => {
-    if (!entry || entry.data) return undefined;
+    if (!entry || data) return undefined;
     let on = true;
     entry.promise.then(() => on && again((n) => n + 1), (e) => on && setErr(e));
     return () => (on = false);
   }, [entry]);
-  return { data: entry?.data, error: err, retry: () => setErr(null) };
+  return { data, error: err, retry: () => setErr(null) };
 }
 export const useLibrary = () => useGet('/library');
 export const useItem = (id) => useGet(id && `/library/${id}`);
