@@ -17,7 +17,7 @@ import { Empty, Note, Waiting } from '../ui/bits.jsx';
 import DayCircle from './DayCircle.jsx';
 import { PlansDialog } from './Plans.jsx';
 import { TodaySheet, begin, done } from './Today.jsx';
-import { blockName, dayNow } from './sequences.js';
+import { blockName, dayNow, faceOf } from './sequences.js';
 
 const SLIGHT = 5; // minutes of overlap that are not worth a word
 const SOON = 10; // minutes before its time, when Begin becomes the main thing to do
@@ -66,7 +66,7 @@ function Prahar({ i, part, items, now, front, here, sleep, onOpen }) {
   const [open, setOpen] = useState(null);
   const shown = open ?? (!past || items.some((x) => x.seq && !isDone(x, day)));
   const p = PRAHARS[i];
-  const face = (x) => (x.seq ? plan.sequences.find((q) => q.id === x.seq)?.blocks[0]?.kind || 'dhyan' : typeOf(x));
+  const face = (x) => (x.seq ? faceOf(plan.sequences.find((q) => q.id === x.seq)) : typeOf(x));
   const nextUp = items.findIndex((x) => x.start > min);
   const count = items.filter((x) => isDone(x, day)).length;
   const line = here === i && front && !(front?.start <= min && front.end > min) && <li key="now" className="nowline"><time>{clock(min)}</time><i /><span>Now</span></li>;
@@ -129,7 +129,7 @@ function Ahead({ s, choose }) {
   const { plan, day, min } = s;
   const { base } = dayNow(plan, {}, min);
   const [when, title, text] = waitingWords(s);
-  const face = (x) => (x.seq ? plan.sequences.find((q) => q.id === x.seq)?.blocks[0]?.kind || 'dhyan' : typeOf(x));
+  const face = (x) => (x.seq ? faceOf(plan.sequences.find((q) => q.id === x.seq)) : typeOf(x));
   const sleep = sleepOf(plan);
   const row = (x) => {
     const level = day.yog?.[x.id];
@@ -199,7 +199,7 @@ export default function YogAbhyas() {
   const kept = parts.reduce((a, p) => a + p.kept, 0);
   const complete = sits > 0 && kept === sits;
   const saved = x && savedSitting(key, x.id);
-  const blocks = x?.seq ? plan.sequences.find((q) => q.id === x.seq).blocks : [];
+  const blocks = x?.seq ? plan.sequences.find((q) => q.id === x.seq).blocks.filter((b) => b.steps.length) : [];
   const [when, length] = x ? telling(front, now) : [];
   const out = wayOut(base, changes, end, min);
   const away = base.filter((y) => !whole.some((z) => z.id === y.id));

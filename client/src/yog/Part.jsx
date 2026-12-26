@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { FAST, GRADES, IDEAL, bedOf, blockOf, guideOf, long, ownWay, partsOf, practiceSec, ratioText, setsOf } from '../../../shared/breath.js';
+import { isGroup } from '../../../shared/groups.js';
 import Icon from '../Icon.jsx';
 import { hush, listen } from '../lib/beds.js';
 import { bring, leaveOpen, useBringing } from '../lib/bringing.js';
@@ -174,12 +175,12 @@ function Fine({ locked, st, set, block, setBlock, settle }) {
     const undo = spreadCount({ ratio: b.ratio, matra: b.matra, ideal: isIdeal(b) });
     toast(`${b.ratio.join('-')} is now used in all your practices`, undo);
   };
-  if (!b && block.steps.length > 1) return null;
+  if (!b && isGroup(block)) return null;
   return (
     <details className="fine">
       <summary>Fine details</summary>
       <fieldset disabled={locked}>
-        {block.steps.length === 1 && <Quiet label="Quiet before it begins" value={block.ready} usual={settle} onChange={(ready) => setBlock({ ready })} />}
+        {!isGroup(block) && <Quiet label="Quiet before it begins" value={block.ready} usual={settle} onChange={(ready) => setBlock({ ready })} />}
         {b && (
           <>
             <Num label="One count, seconds" value={b.matra} min={0.5} max={3} step={0.1} whole={false} onChange={(matra) => to({ matra })} />
@@ -284,7 +285,7 @@ export function Panel({ title, sub, onClose, children }) {
   );
 }
 
-export function PartPanel({ st, block, settle, locked, fresh, set, setBlock, onAnother, onRemove, onClose }) {
+export function PartPanel({ st, block, settle, locked, fresh, set, setBlock, groups, onAnother, onMove, onRemove, onClose }) {
   const [open, setOpen] = useState(fresh ? 'what' : 'long');
   const flip = (id) => () => {
     hush();
@@ -292,14 +293,16 @@ export function PartPanel({ st, block, settle, locked, fresh, set, setBlock, onA
   };
   const total = long(practiceSec(st));
   return (
-    <Panel title={st.name || 'Unnamed'} sub={`${blockOf(block.kind).name}, ${total}`} onClose={onClose}>
+    <Panel title={st.name || 'Unnamed'} sub={`${blockOf(st.kind).name}, ${total}`} onClose={onClose}>
       <Ask q="What is it?" answer={st.name || 'Give it a name'} open={open === 'what'} onOpen={flip('what')} locked={locked}><What st={st} set={set} /></Ask>
       <Ask q="How long?" answer={[total, guideOf(st) ? '' : aboutPart({ ...st, bed: 'drone' })].filter(Boolean).join(', ')} open={open === 'long'} onOpen={flip('long')} locked={locked}><HowLong st={st} set={set} /></Ask>
       <Ask q="What do you hear?" answer={heard(st)} open={open === 'hear'} onOpen={flip('hear')} locked={locked}><Hear st={st} set={set} /></Ask>
       <Fine locked={locked} st={st} set={set} block={block} setBlock={setBlock} settle={settle} />
       {!locked && (
         <footer>
-          <button type="button" className="quiet" onClick={onAnother}>Add another {blockOf(block.kind).name.toLowerCase()} after it</button>
+          <button type="button" className="quiet" onClick={onAnother}>Add another {blockOf(st.kind).name.toLowerCase()} after it</button>
+          {isGroup(block) && <button type="button" className="quiet" onClick={() => onMove(null)}>Take it out of {blockName(block)}</button>}
+          {groups.filter((g) => g.id !== block.id).map((g) => <button key={g.id} type="button" className="quiet" onClick={() => onMove(g.id)}>Move it into {blockName(g)}</button>)}
           <button type="button" className="quiet red" onClick={onRemove}>Remove this part</button>
         </footer>
       )}
@@ -307,9 +310,19 @@ export function PartPanel({ st, block, settle, locked, fresh, set, setBlock, onA
   );
 }
 
-export function GroupPanel({ block, settle, locked, setBlock, onAnother, onRemove, onClose }) {
+export const countOf = (b) => (b.steps.length ? `${b.steps.length} ${b.steps.length === 1 ? 'part' : 'parts together'}` : 'Empty, for now');
+
+export function GroupPanel({ block, settle, locked, setBlock, onOpen, onAdd, onUngroup, onRemove, onClose }) {
   return (
-    <Panel title={blockName(block)} sub={`${block.steps.length} parts together`} onClose={onClose}>
+    <Panel title={blockName(block)} sub={countOf(block)} onClose={onClose}>
+      <section className="inside">
+        {block.steps.length > 0 && (
+          <ul className="picklist">
+            {block.steps.map((x) => <li key={x.id}><button type="button" onClick={() => onOpen(x.id)}><Icon name={blockOf(x.kind).id} /><b>{x.name || 'Unnamed'}</b><small>{long(practiceSec(x))}</small></button></li>)}
+          </ul>
+        )}
+        {!locked && <button type="button" className={`btn${block.steps.length ? '' : ' main'}`} onClick={onAdd}><Icon name="plus" />Add to this group</button>}
+      </section>
       <fieldset disabled={locked} className="plain">
         <label className="field"><span>Name of this group</span><input value={block.name ?? blockName(block)} maxLength={60} onChange={(e) => setBlock({ name: e.target.value })} /></label>
         <Quiet label="Quiet before it begins" value={block.ready} usual={settle} onChange={(ready) => setBlock({ ready })} />
@@ -317,8 +330,8 @@ export function GroupPanel({ block, settle, locked, setBlock, onAnother, onRemov
       </fieldset>
       {!locked && (
         <footer>
-          <button type="button" className="quiet" onClick={onAnother}>Add another {blockOf(block.kind).name.toLowerCase()}</button>
-          <button type="button" className="quiet red" onClick={onRemove}>Remove this group</button>
+          {block.steps.length > 0 && <button type="button" className="quiet" onClick={onUngroup}>Ungroup, and keep its parts</button>}
+          <button type="button" className="quiet red" onClick={onRemove}>{block.steps.length ? 'Remove this group and its parts' : 'Remove this group'}</button>
         </footer>
       )}
     </Panel>
