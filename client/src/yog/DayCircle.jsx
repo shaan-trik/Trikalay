@@ -45,6 +45,7 @@ export default function DayCircle({ parts, live, kept, front, min, children }) {
         <circle className="here" cx={nx} cy={ny} r="6.500" />
       </svg>
       {parts.map((p, i) => {
+        if (p.to - p.from < 75) return null; // too short for a symbol; the list beside it still names it
         const [x, y] = at(p.from + 20, INSIDE);
         return <span key={i} className={`circle-symbol${p.lit ? ' lit' : ''}`} style={{ left: `${x / 4}%`, top: `${y / 4}%` }}><Icon name={PRAHARS[i].id} /></span>;
       })}
