@@ -648,6 +648,7 @@ dialog .room { margin: 16px 0 4px; font-size: 14.5px; }
 .ball-top p:last-child { text-align: right; }
 .ball-top b { display: block; color: #fff; }
 .ball-count { position: fixed; left: var(--ball-x); top: var(--ball-y); transform: translate(-50%, -50%); font-size: clamp(44px, calc(var(--ball-r) * .44), 80px); line-height: 1; font-variant-numeric: tabular-nums; text-shadow: 0 0 18px #000a; pointer-events: none; animation: soften .5s ease; }
+.sit:not(.breathing) .ball-count { padding: .55em .7em; background: radial-gradient(closest-side, #07080af2 45%, transparent); }
 .ball-word { position: fixed; inset: calc(var(--ball-y) + var(--ball-r) * 1.25 + 20px) 0 auto; padding: 0 var(--gutter); display: grid; justify-items: center; gap: 14px; text-align: center; pointer-events: none; }
 .ball-word > div:first-child { animation: dissolve .6s ease; }
 .ball-word p { font-size: clamp(30px, 8vw, 44px); font-weight: 600; letter-spacing: -0.03em; line-height: 1.15; }

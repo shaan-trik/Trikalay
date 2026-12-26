@@ -80,14 +80,14 @@ test('skipping leaves a task out, and real times win', () => {
 test('breath steps last exactly as counted', () => {
   const q = { steps: [{ name: 'Nadi Shodhan', kind: 'pranayam', breath: { ratio: [4, 16, 8], rounds: 10 } }] };
   assert.equal(seconds(stepsOf(q, 10)), 10 + 10 * 30);
-  assert.deepEqual(stepsOf(q, 0).slice(0, 4).map((s) => [s.k, s.sec, s.side]), [['in', 4, 'left'], ['hold', 16, undefined], ['out', 8, 'right'], ['pause', 2, undefined]]);
+  assert.deepEqual(stepsOf(q, 0).slice(0, 4).map((s) => [s.k, s.sec, s.side]), [['in', 4, 'left'], ['hold', 16, undefined], ['out', 8, 'right'], ['empty', 2, undefined]]);
   assert.equal(stepsOf(q, 0)[4].side, 'right');
   assert.equal(minutesOf(q, 10), 5);
   assert.equal(ratioText([4, 8, 6]), '1 : 2 : 1.5');
 });
 test('sets have a rest between them, not after the last', () => {
   const q = { steps: [{ name: 'x', kind: 'pranayam', breath: { ratio: [4, 0, 4], rounds: 2, sets: 2, rest: 30 } }] };
-  assert.deepEqual(stepsOf(q, 0).map((s) => s.k).join(), 'in,out,pause,in,out,pause,rest,in,out,pause,in,out,pause');
+  assert.deepEqual(stepsOf(q, 0).map((s) => s.k).join(), 'in,out,empty,in,out,empty,rest,in,out,empty,in,out,empty');
 });
 test('a block sets its own quiet time before it and between its practices', () => {
   const st = (name) => ({ name, kind: 'dhyan', sec: 60 });

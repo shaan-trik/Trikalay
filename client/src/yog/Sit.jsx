@@ -19,7 +19,7 @@ import Breath from './Breath.jsx';
 import { dayNow, stepOf } from './sequences.js';
 
 const MINUTE = { name: 'One minute of breath', steps: [{ name: 'Even breath', kind: 'pranayam', breath: { ratio: [4, 0, 4], rounds: 6, matra: 1, alternate: false, sets: 1 } }] };
-const WORDS = { settle: 'Settle', in: 'Breathe in', hold: 'Hold', out: 'Breathe out', pause: 'Rest', rest: 'Rest' };
+const WORDS = { settle: 'Settle', in: 'Breathe in', hold: 'Hold', out: 'Breathe out', empty: 'Hold empty', rest: 'Rest' };
 // A fast breath opens and closes the light once.
 const beat = (into, s) => {
   const t = into % (s.in + s.out);
@@ -43,14 +43,18 @@ const readSound = () => {
 function telling(s, one) {
   if (s.k === 'settle') return ['Settle', one ? `${s.name}, ${one.of} breaths of ${one.parts.map((p) => p.sec).join('-')}` : s.name];
   if (one && s.k === 'hold') return ['Hold', 'Only as long as it is easy'];
-  if (one && s.k === 'rest') return ['Rest', 'Breathe as you like'];
+  if (s.k === 'empty') return [WORDS.empty, 'Stay with the breath out'];
+  if (s.k === 'rest') return ['Rest', 'Breathe as you like'];
   if (WORDS[s.k]) return [WORDS[s.k], SIDE[s.side] || ''];
   return [s.name, s.k === 'fast' ? `${s.reps} breaths` : ''];
 }
+// The seconds that are left, or minutes and seconds in a long rest.
+const count = (sec) => (sec < 60 ? sec : `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`);
 // Where they are, in one calm line. Minutes, not running seconds: it informs and never hurries.
 const mins = (sec) => (sec >= 60 ? `${Math.ceil(sec / 60 - 0.05)} min` : 'under a minute');
 function placeIn(s, steps, n, of, done, left) {
-  const word = s.k === 'fast' || s.k === 'round' ? 'Round' : steps.some((x) => x.step === s.step && x.k === 'sit') ? 'Set' : steps.some((x) => x.step === s.step && x.k === 'hold') ? 'Kumbhak' : 'Breath';
+  const has = (...kinds) => steps.some((x) => x.step === s.step && kinds.includes(x.k));
+  const word = has('fast', 'round') ? 'Round' : has('sit') ? 'Set' : has('hold') ? 'Kumbhak' : 'Breath';
   return [of > 1 ? `${word} ${n || 1} of ${of}` : done >= 60 && `${Math.floor(done / 60)} min done`, `${mins(left)} left`].filter(Boolean).join(', ');
 }
 const SHOWN = 7000; // how long the controls stay after the last touch
@@ -140,7 +144,7 @@ function Sitting({ seq, entry, care, settle, back, trial }) {
       const f = Math.min(1, into / s.sec);
       Object.assign(ball.current, { k: s.k, f, side: s.side, ring: breaths[s.step]?.parts });
       const e = f * f * (3 - 2 * f);
-      look.current.open = s.k === 'in' ? e : s.k === 'hold' ? 1 : s.k === 'out' ? 1 - e : s.k === 'pause' ? 0 : s.k === 'fast' ? beat(into, s) : 0.75 + 0.2 * Math.sin(n.t * 0.5);
+      look.current.open = s.k === 'in' ? e : s.k === 'hold' ? 1 : s.k === 'out' ? 1 - e : s.k === 'empty' ? 0 : s.k === 'fast' ? beat(into, s) : 0.75 + 0.2 * Math.sin(n.t * 0.5);
       look.current.glow = s.k === 'hold' ? 1 : 0.55 + look.current.open * 0.4;
       parts.forEach((p, i) => line.current[i] && (line.current[i].style.transform = `scaleX(${Math.min(1, Math.max(0, (n.t - p.from) / p.sec))})`));
       const tag = `${n.i}:${Math.ceil(n.left)}:${n.waiting}`;
@@ -305,7 +309,7 @@ function Sitting({ seq, entry, care, settle, back, trial }) {
               <p><b>{mins(total - now.t)} left</b>{phase === 'on' && `Ends at ${ends}`}</p>
             </div>
           </div>
-          {one && !['pause', 'rest'].includes(s.k) && <p className="ball-count" aria-hidden="true" key={now.left}>{now.left}</p>}
+          {(one || ['settle', 'rest'].includes(s.k)) && <p className="ball-count" aria-hidden="true" key={now.left}>{count(now.left)}</p>}
           <div className="ball-word">
             <div key={`${s.k}${s.n || ''}${s.step}${phase === 'paused'}`}>
               <p>{phase === 'paused' ? 'Paused' : telling(s, one)[0]}</p>
