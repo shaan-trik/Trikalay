@@ -10,10 +10,18 @@ export function useDrag({ list, first = 0, onDrop }) {
   const live = useRef(null);
   const swallow = useRef(false); // the tap that ends a drag must not open the row
   useEffect(() => () => live.current?.(), []);
+  const landed = useRef(onDrop); // the list may have changed since the row was lifted
+  useEffect(() => {
+    landed.current = onDrop;
+  });
 
   const lift = (e, i, units) => {
-    const each = [...list.current.children].map((el) => ({ top: el.offsetTop, h: el.offsetHeight }));
-    const rows = units ? units.map(([a, b]) => ({ top: each[a].top, h: each[b].top + each[b].h - each[a].top })) : each;
+    const measure = () => {
+      const each = [...list.current.children].map((el) => ({ top: el.offsetTop, h: el.offsetHeight }));
+      return units ? units.map(([a, b]) => ({ top: each[a].top, h: each[b].top + each[b].h - each[a].top })) : each;
+    };
+    let rows = measure();
+    const own = list.current.children[i];
     const from = { y: e.clientY, scroll: window.scrollY };
     let last = e.clientY;
     let to = i;
@@ -24,6 +32,16 @@ export function useDrag({ list, first = 0, onDrop }) {
       to = Math.max(first, rows.reduce((n, r, k) => (k !== i && mid > r.top + r.h / 2 ? n + 1 : n), 0));
       setDrag({ i, to, dy, h: rows[i].h, units });
     };
+    // Rows came or went meanwhile, such as a part of the day that opened under the finger: measure again, and hold on.
+    const watch = new MutationObserver(() => {
+      if (units || !own?.isConnected) return;
+      const was = rows[i].top;
+      i = [...list.current.children].indexOf(own);
+      rows = measure();
+      from.y += rows[i].top - was;
+      show();
+    });
+    watch.observe(list.current, { childList: true });
     const roll = () => {
       const step = last < 110 ? -9 : last > window.innerHeight - 110 ? 9 : 0;
       if (step) {
@@ -40,6 +58,7 @@ export function useDrag({ list, first = 0, onDrop }) {
     const still = (ev) => ev.cancelable && ev.preventDefault(); // the page stays put under the finger
     const stop = () => {
       cancelAnimationFrame(frame);
+      watch.disconnect();
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', drop);
       window.removeEventListener('pointercancel', cancel);
@@ -55,7 +74,7 @@ export function useDrag({ list, first = 0, onDrop }) {
       cancel();
       swallow.current = true;
       setTimeout(() => (swallow.current = false), 50);
-      if (to !== i) onDrop(i, to, units);
+      if (to !== i) landed.current(i, to, units);
     };
     live.current = stop;
     window.addEventListener('pointermove', move);

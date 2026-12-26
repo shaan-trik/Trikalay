@@ -448,6 +448,23 @@ summary::after { content: ''; margin-left: auto; width: 9px; height: 9px; border
 .prahar-name .icon { width: 30px; height: 30px; padding: 3px; margin: 0 8px 0 7px; color: var(--accent); background: var(--bg); }
 .prahar h2 { margin: 0; font-size: 21px; }
 .prahar time { flex: none; width: 68px; font-size: 14.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.bead time small, .prahar-name time small { display: block; text-align: left; font-size: 13.5px; font-weight: 500; line-height: 1.45; color: #747983; }
+.bead.at time { color: var(--soft); }
+.fold { flex-wrap: wrap; margin: 6px 0; padding: 0; }
+.fold:first-child { padding: 0; }
+.fold .prahar-name { min-height: 74px; padding: 9px 0; }
+.fold:not(.open)::after { content: ''; position: absolute; inset: 0 -10px; z-index: -1; border-radius: 16px; background: #ffffff0a; transition: background .2s; }
+.fold.into::after { background: #ff8a4c33 !important; }
+.fold-words { flex: 1; min-width: 0; }
+.fold-words > span { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.fold-words b { display: block; font-size: 15.5px; font-weight: 600; line-height: 1.4; color: var(--soft); overflow-wrap: anywhere; }
+.fold-words small { display: block; flex: none; text-align: left !important; font-size: 14.5px; font-weight: 400 !important; color: var(--muted) !important; }
+.prahar-name em { flex: none; font-style: normal; font-size: 14.5px; font-weight: 600; color: var(--muted); }
+.fold.lit em { color: var(--accent); }
+.fold .prahar-name > .icon:last-child { width: 18px; height: 18px; padding: 0; margin: 0 4px 0 0; background: none; color: var(--muted); filter: none; box-shadow: none; }
+.fold-below { flex: 0 0 100%; }
+.fold:not(.open) .prahar-name > .icon:not(:last-child) { border-radius: 50%; background: #121316; }
+.prahar-set { margin: -8px 0 6px 141px; font-size: 14.5px; color: var(--muted); }
 .prahar-name:hover h2, .prahar-name[aria-current] h2 { color: var(--accent); }
 .prahar .btn { min-height: 44px; padding: 8px 16px; }
 .trouble { position: relative; margin: 2px 0 12px 141px; padding: 11px 14px; border-radius: 14px; background: #2a1712; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; font-size: 15px; color: #ffcdb8; }
