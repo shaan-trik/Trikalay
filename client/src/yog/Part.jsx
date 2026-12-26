@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { COUNTS, FAST, GRADES, LEAST, REST, bedOf, blockOf, byCount, guideOf, isByCount, long, ownWay, partsOf, practiceSec, setsOf } from '../../../shared/breath.js';
+import { COUNTS, EMPTY, FAST, GRADES, LEAST, bedOf, blockOf, byCount, guideOf, isByCount, long, ownWay, partsOf, practiceSec, setsOf } from '../../../shared/breath.js';
 import { isGroup } from '../../../shared/groups.js';
 import Icon from '../Icon.jsx';
 import { hush, listen } from '../lib/beds.js';
@@ -115,7 +115,7 @@ function HowLong({ st, set }) {
           </div>
         )}
         <Bar ratio={b.ratio.map((n) => n * (b.matra || 1))} />
-        <p className="mut">One breath takes {long(b.ratio.reduce((a, n) => a + n, 0) * (b.matra || 1) + REST)}, with a short rest at its end.</p>
+        <p className="mut">One breath takes {long(b.ratio.reduce((a, n) => a + n, 0) * (b.matra || 1) + EMPTY)}. After every breath out, hold empty for {EMPTY} seconds. That is not part of the ratio.</p>
         {b.ratio[1] > 0 && <p className="mut">Let the hold grow slowly, with your teacher.</p>}
         <Num label={`${word} in all`} value={total} min={1} max={400} onChange={count} />
         {partsOf(total, 12).length > 1 && <Pick label="Split it" value={b.sets} options={splits(total, 12, (d) => total / d)} onPick={(sets) => to({ sets, rounds: total / sets })} />}

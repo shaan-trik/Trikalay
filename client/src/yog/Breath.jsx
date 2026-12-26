@@ -74,7 +74,7 @@ export default function Breath({ look }) {
       g.arc(X, y, r, from, to);
       g.stroke();
     };
-    // Nothing in the ring is ever switched on or off. The light of a breath fades in its pause, the wait before the
+    // Nothing in the ring is ever switched on or off. The light of a breath fades while it is held out, the wait before the
     // first breath melts into it, and the point of light glides over the gaps.
     let lit = 0;
     let wait = 0;
@@ -121,7 +121,7 @@ export default function Breath({ look }) {
       const near = (rate) => 1 - Math.exp(-dt * rate); // the same speed on every screen
       const to = k === 'in' ? mix(EMPTY, 1, ease(f)) : k === 'hold' ? 1 : k === 'out' ? mix(1, EMPTY, ease(f)) : k === 'idle' ? 0.8 + 0.08 * Math.sin(time * 0.9) : EMPTY;
       size = mix(size, to, near(k === 'in' || k === 'out' ? 14 : 3));
-      cold = mix(cold, k === 'hold' ? 1 : 0, near(2.2));
+      cold = mix(cold, k === 'hold' || k === 'empty' ? 1 : 0, near(2.2));
       up = mix(up, k === 'idle' ? 1 : 0, near(2.6));
       turn += dt * mix(0.16, 0.02, cold);
       flow += dt * 0.42;

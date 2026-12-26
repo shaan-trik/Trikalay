@@ -18,7 +18,7 @@ export const COUNTS = [4, 5, 6, 8, 10, 12];
 export const LEAST = 4;
 export const byCount = (n) => [n, n * 4, n * 2];
 export const isByCount = ([a, b, c]) => b === a * 4 && c === a * 2;
-export const REST = 2; // seconds of rest after every exhale
+export const EMPTY = 2; // after every breath out it is held out for this long. It is not counted in the ratio
 
 export const ratioText = ([a, b, c]) => {
   const r = (n) => String(Math.round((n / a) * 10) / 10);
@@ -81,7 +81,7 @@ function practiceSteps(st, base) {
       out.push({ ...at, k: 'in', sec: ratio[0] * matra, side });
       if (ratio[1] > 0) out.push({ ...at, k: 'hold', sec: ratio[1] * matra });
       out.push({ ...at, k: 'out', sec: ratio[2] * matra, side: other });
-      out.push({ ...at, k: 'pause', sec: REST });
+      out.push({ ...at, k: 'empty', sec: EMPTY });
       if (n % rounds === 0 && n < total) rest(gap);
     }
   } else if (st.rounds) {

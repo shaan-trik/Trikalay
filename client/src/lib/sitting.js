@@ -11,7 +11,7 @@ const BED = 0.42;
 const UNDER = 0.16; // behind a recording
 const DRONE = 0.11;
 const SIDE = { left: -0.75, right: 0.75 }; // where the breath is heard, with earphones
-const BREATH = ['in', 'hold', 'out', 'pause'];
+const BREATH = ['in', 'hold', 'out', 'empty'];
 
 // `breath` is what guides a counted breath: 'full' (its air, bells and the end of a hold), 'soft' (its air alone) or 'bells'.
 export function createSitting(steps, { cues, breath = 'full', tick, tone, vol = 1, files = {}, onEnd }) {
@@ -28,6 +28,7 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone, vol = 
     if (s.k !== 'settle' && u.from == null) u.from = starts[i];
     u.to = starts[i] + s.sec;
   });
+  const airOnly = breath === 'soft' && steps.some((s) => s.k === 'in');
   let ctx = null;
   let master = null;
   let out = null;
@@ -126,15 +127,17 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone, vol = 
       if (s.k === 'in') ring(at, 392, 0.2, 2.2);
       if (s.k === 'hold') ring(at, 523.25, 0.13, 1.8);
       if (s.k === 'out') ring(at, 293.66, 0.2, 2.6);
+      if (s.k === 'empty') ring(at, 261.63, 0.12, 1.6);
     }
     if (breath !== 'full') return;
-    // Two notes up, one held, two notes down. The last three seconds of a hold are counted.
+    // Two notes up, one held, two notes down, and one low for the hold after it. The last three seconds of a hold are counted.
     if (s.k === 'in') ring(at, 392, 0.12, 1.6);
     if (s.k === 'in') ring(at + 0.13, 523.25, 0.1, 1.6);
     if (s.k === 'hold') ring(at, 523.25, 0.12, 2.4);
     if (s.k === 'hold' && s.sec > 5) for (let n = 3; n; n--) ring(at + s.sec - n, 784, 0.035, 0.3);
     if (s.k === 'out') ring(at, 523.25, 0.1, 1.6);
     if (s.k === 'out') ring(at + 0.13, 349.23, 0.12, 2);
+    if (s.k === 'empty') ring(at, 261.63, 0.1, 1.6);
   }
   function soundsOf(i) {
     const s = steps[i];
@@ -145,6 +148,8 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone, vol = 
     else if (s.k === 'sit' || (s.k === 'round' && s.n === 1)) ring(at, 220, 0.24, 5);
     else if (s.k === 'round') ring(at, 523.25, 0.1, 1.6);
     breathe(s, at);
+    // With closed eyes too, one hears that a quiet time is about to end.
+    if (['settle', 'rest'].includes(s.k) && s.sec > 5 && !airOnly) for (let n = 3; n; n--) ring(at + s.sec - n, 784, 0.035, 0.3);
     if (cues) {
       if (s.k === 'rest') ring(at, 220, 0.18, 4);
       if (s.k === 'fast') {
@@ -156,7 +161,7 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone, vol = 
         }
       }
     }
-    if (tick && ['in', 'hold', 'out'].includes(s.k)) for (let n = 1; n < s.sec; n++) ring(at + n, 880, 0.022, 0.12);
+    if (tick && BREATH.includes(s.k)) for (let n = 1; n < s.sec; n++) ring(at + n, 880, 0.022, 0.12);
     if (i === steps.length - 1) [0, 3, 6].forEach((d) => ring(at + s.sec + d, 174.6, 0.32, 8));
   }
   const elapsed = () => (ctx ? Math.min(total, Math.max(0, ctx.currentTime - zero)) : 0);
@@ -287,7 +292,7 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone, vol = 
     // Made while the person still reads the card, so nothing has to be worked out in the middle of a breath.
     prepare() {
       airy();
-      for (const [f, len] of [[174.6, 6], [174.6, 8], [220, 5], [392, 1.6], [523.25, 1.6], [523.25, 2.4], [784, 0.3], [349.23, 2]]) bell(f, len);
+      for (const [f, len] of [[174.6, 6], [174.6, 8], [220, 5], [392, 1.6], [523.25, 1.6], [523.25, 2.4], [784, 0.3], [349.23, 2], [261.63, 1.6]]) bell(f, len);
       for (const u of units) if (!u.music) readyBed(u.bed);
     },
     // `from`: seconds into the sitting, when someone comes back to one they had left.
