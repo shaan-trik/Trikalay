@@ -74,26 +74,43 @@ export default function Breath({ look }) {
       g.arc(X, y, r, from, to);
       g.stroke();
     };
-    const ring = (y, { k, f, ring: parts = [] }) => {
+    // Nothing in the ring is ever switched on or off. The light of a breath fades in its pause, the wait before the
+    // first breath melts into it, and the point of light glides over the gaps.
+    let lit = 0;
+    let wait = 0;
+    let waited = 0;
+    let point = -TAU / 4;
+    const wide = [3, 3, 3];
+    const ring = (y, { k, f, ring: parts = [] }, near) => {
       const r = R * 1.22;
-      if (k === 'settle' || k === 'rest') {
-        arc(y, r, 0, TAU, '#ffffff1f', 3);
-        arc(y, r, -TAU / 4, -TAU / 4 + TAU * f, rgba(WARM, 1), 3);
-        return;
-      }
+      const waiting = k === 'settle' || k === 'rest';
       const at = parts.findIndex((p) => p.k === k);
-      if (at < 0 && k !== 'pause') return;
+      wait = mix(wait, waiting ? 1 : 0, near(waiting ? 2.4 : 3.4));
+      lit = mix(lit, at >= 0 ? 1 : 0, near(at >= 0 ? 3.4 : 2.8));
+      if (waiting) waited = f;
+      if (wait > 0.01) {
+        arc(y, r, 0, TAU, `rgba(255,255,255,${0.12 * wait})`, 3);
+        arc(y, r, -TAU / 4, -TAU / 4 + TAU * waited, rgba(WARM, wait), 3);
+      }
+      const there = k === 'idle' ? 0 : 1 - wait;
+      if (there < 0.01 || !parts.length) return;
       const gap = 0.09;
       const whole = parts.reduce((a, p) => a + p.sec, 0);
       let from = -TAU / 4 + gap / 2;
       parts.forEach((p, i) => {
         const len = Math.max(0.02, (TAU * p.sec) / whole - gap);
-        const done = k === 'pause' || i < at ? 1 : i === at ? f : 0;
-        arc(y, r, from, from + len, '#ffffff1f', 3);
-        if (done > 0.004) arc(y, r, from, from + len * done, p.k === 'hold' ? '#5cc4f5' : rgba(WARM, 1), i === at ? 4.5 : 3);
-        if (i === at) glow(X + Math.cos(from + len * f) * r, y + Math.sin(from + len * f) * r, 16, k === 'hold' ? ICE : LIGHT, 0.9);
+        const done = at < 0 || i < at ? 1 : i === at ? f : 0;
+        wide[i] = mix(wide[i], i === at ? 4.6 : 3, near(4));
+        arc(y, r, from, from + len, `rgba(255,255,255,${0.12 * there})`, 3);
+        if (done > 0.002) arc(y, r, from, from + len * done, rgba(p.k === 'hold' ? [92, 196, 245] : WARM, lit * there), wide[i]);
+        if (i === at) {
+          const to = from + len * f;
+          const way = ((((to - point + TAU / 2) % TAU) + TAU) % TAU) - TAU / 2; // the short way round
+          point += way * near(9);
+        }
         from += len + gap;
       });
+      glow(X + Math.cos(point) * r, y + Math.sin(point) * r, 16, blend(LIGHT, ICE, cold), 0.9 * lit * there);
     };
     const draw = (now) => {
       if (last) keep(now - last);
@@ -114,7 +131,7 @@ export default function Breath({ look }) {
       const share = detail().share;
       g.clearRect(0, 0, w, h);
       g.lineCap = 'round';
-      ring(y, look.current);
+      ring(y, look.current, near);
       glow(X, y, r * 1.55, c, 0.34 + cold * 0.2);
       glow(X, y, r * 1.02, c, 0.5 + cold * 0.3);
       const cos = Math.cos(turn);

@@ -47,11 +47,13 @@ function telling(s, one) {
   if (WORDS[s.k]) return [WORDS[s.k], SIDE[s.side] || ''];
   return [s.name, s.k === 'fast' ? `${s.reps} breaths` : ''];
 }
-function placeIn(s, steps) {
-  if (!s.of || s.of === 1) return s.name;
-  const word = s.k === 'fast' || s.k === 'round' ? 'Round' : s.k === 'sit' ? 'Set' : steps.some((x) => x.step === s.step && x.k === 'hold') ? 'Kumbhak' : 'Breath';
-  return `${word} ${s.n} of ${s.of}`;
+// Where they are, in one calm line. Minutes, not running seconds: it informs and never hurries.
+const mins = (sec) => (sec >= 60 ? `${Math.ceil(sec / 60 - 0.05)} min` : 'under a minute');
+function placeIn(s, steps, n, of, done, left) {
+  const word = s.k === 'fast' || s.k === 'round' ? 'Round' : steps.some((x) => x.step === s.step && x.k === 'sit') ? 'Set' : steps.some((x) => x.step === s.step && x.k === 'hold') ? 'Kumbhak' : 'Breath';
+  return [of > 1 ? `${word} ${n || 1} of ${of}` : done >= 60 && `${Math.floor(done / 60)} min done`, `${mins(left)} left`].filter(Boolean).join(', ');
 }
+const SHOWN = 7000; // how long the controls stay after the last touch
 
 function Sitting({ seq, entry, care, settle, back, trial }) {
   const go = useNavigate();
@@ -59,7 +61,7 @@ function Sitting({ seq, entry, care, settle, back, trial }) {
   const { plan, days } = useSession();
   const [phase, setPhase] = useState('before'); // before | on | paused | after
   const [now, setNow] = useState(null);
-  const [bare, setBare] = useState(true); // the counts stay hidden until a tap asks for them
+  const [tools, setTools] = useState(0); // what can be changed stays behind a tap. A new number keeps it open longer
   const [shut, setShut] = useState(false); // eyes closed: a dark screen, and the sound goes on
   const [level, setLevel] = useState(null);
   const [feel, setFeel] = useState(null);
@@ -76,6 +78,20 @@ function Sitting({ seq, entry, care, settle, back, trial }) {
     for (const x of steps) if (x.k === 'in') out[x.step] ||= { of: x.of, parts: steps.filter((y) => y.step === x.step && y.n === 1 && ['in', 'hold', 'out'].includes(y.k)) };
     return out;
   }, [steps]);
+  // The parts of this sitting: how long each one is, and how often something in it repeats.
+  const parts = useMemo(() => {
+    const out = [];
+    let at = 0;
+    for (const x of steps) {
+      const p = (out[x.step] ||= { name: x.name, from: at, sec: 0, of: 1, quiet: 0 });
+      p.sec += x.sec;
+      if (x.k === 'settle') p.quiet = x.sec;
+      if (x.of) p.of = x.of;
+      at += x.sec;
+    }
+    return out;
+  }, [steps]);
+  const line = useRef([]);
   const ball = useRef({ k: 'idle', f: 0 });
   const files = useRef({});
   const total = seconds(steps);
@@ -126,6 +142,7 @@ function Sitting({ seq, entry, care, settle, back, trial }) {
       const e = f * f * (3 - 2 * f);
       look.current.open = s.k === 'in' ? e : s.k === 'hold' ? 1 : s.k === 'out' ? 1 - e : s.k === 'pause' ? 0 : s.k === 'fast' ? beat(into, s) : 0.75 + 0.2 * Math.sin(n.t * 0.5);
       look.current.glow = s.k === 'hold' ? 1 : 0.55 + look.current.open * 0.4;
+      parts.forEach((p, i) => line.current[i] && (line.current[i].style.transform = `scaleX(${Math.min(1, Math.max(0, (n.t - p.from) / p.sec))})`));
       const tag = `${n.i}:${Math.ceil(n.left)}:${n.waiting}`;
       if (tag !== shown) {
         shown = tag;
@@ -135,6 +152,24 @@ function Sitting({ seq, entry, care, settle, back, trial }) {
     };
     loop();
     return () => cancelAnimationFrame(id);
+  }, [phase]);
+
+  useEffect(() => {
+    if (!tools) return undefined;
+    const t = setTimeout(() => setTools(0), SHOWN);
+    return () => clearTimeout(t);
+  }, [tools]);
+  // On a keyboard: space pauses, and any other key brings the controls.
+  useEffect(() => {
+    if (!['on', 'paused'].includes(phase)) return undefined;
+    const key = (e) => {
+      if (e.key === ' ' && !e.target.closest('button, input')) {
+        e.preventDefault();
+        (phase === 'on' ? stop : on)();
+      } else setTools(Date.now());
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
   }, [phase]);
 
   // The place is kept every few seconds, so a call or a closed page never costs a sitting.
@@ -153,6 +188,7 @@ function Sitting({ seq, entry, care, settle, back, trial }) {
     if (entry) saveSitting(null);
     look.current = Object.assign(look.current, { open: 1, glow: 1 });
     ball.current.k = 'idle';
+    setTools(0);
     setShut(false);
     setPhase('after');
   };
@@ -217,9 +253,12 @@ function Sitting({ seq, entry, care, settle, back, trial }) {
     run.current?.loud(vol);
   };
   const loud = <label className="loud"><span>Volume</span><input type="range" min="0" max="1" step="0.05" value={sound.vol} onChange={(e) => volume(Number(e.target.value))} /></label>;
-  const many = new Set(steps.map((s) => s.step)).size;
+  const many = parts.length;
   const s = now?.step;
   const one = breaths[s ? s.step : 0];
+  const part = s && parts[s.step];
+  const next = s && parts[s.step + 1];
+  const ends = now && clock((((min + Math.round((total - now.t) / 60)) % 1440) + 1440) % 1440);
   // Will it fit, if it begins now? And while it is paused, how much time is there?
   const tight = entry && phase === 'before' && !left && (() => {
     const { base, end, live } = dayNow(plan, day, min);
@@ -233,7 +272,7 @@ function Sitting({ seq, entry, care, settle, back, trial }) {
   })();
   const roomWords = room && (room.room > 0 ? `There is room for ${lasting(room.room)} before ${room.wall.name} at ${clock(room.wall.start)}` : `${room.wall.name} is at ${clock(room.wall.start)}`);
   return (
-    <div className={`sit t-yog is-${phase}${one ? ' breathing' : ''}`} onClick={(e) => (phase === 'on' && !one && !e.target.closest('button, label') ? setBare(!bare) : null)}>
+    <div className={`sit t-yog is-${phase}${one ? ' breathing' : ''}`} onClick={(e) => phase === 'on' && setTools(tools && !e.target.closest('button, label') ? 0 : Date.now())}>
       {one ? <Breath look={ball} /> : <Lines look={look} />}
       {phase === 'before' && (
         <div className="sit-card">
@@ -257,53 +296,42 @@ function Sitting({ seq, entry, care, settle, back, trial }) {
           </div>
         </div>
       )}
-      {(phase === 'on' || phase === 'paused') && s && one && (
+      {(phase === 'on' || phase === 'paused') && s && (
         <>
-          <div className="ball-top">
-            <p><b>{s.name}</b>{s.of ? `Breath ${s.n} of ${s.of}` : ''}</p>
-            <p>{many > 1 && <b>Part {s.step + 1} of {many}</b>}{time(Math.max(0, Math.ceil(total - now.t)))} left</p>
-          </div>
-          {!['pause', 'rest'].includes(s.k) && <p className="ball-count" aria-hidden="true">{now.left}</p>}
-          <div className="ball-word">
-            <div key={`${s.k}${s.n || ''}`}>
-              <p>{phase === 'paused' ? 'Paused' : telling(s, one)[0]}</p>
-              <small>{phase === 'on' && telling(s, one)[1]}</small>
+          <div className="sit-top">
+            <div className="way" role="img" aria-label={`Part ${s.step + 1} of ${many}`}>{parts.map((p, i) => <i key={i} style={{ flexGrow: p.sec }}><b ref={(el) => (line.current[i] = el)} /></i>)}</div>
+            <div className="ball-top">
+              <p><b>{one ? s.name : seq.name}</b>{many > 1 && `Part ${s.step + 1} of ${many}`}</p>
+              <p><b>{mins(total - now.t)} left</b>{phase === 'on' && `Ends at ${ends}`}</p>
             </div>
-            {one.of <= BEADS && s.k !== 'settle' && <div className="breathbeads" aria-hidden="true">{Array.from({ length: one.of }, (_, i) => <i key={i} className={i + 1 < now.breath ? 'done' : i + 1 === now.breath ? (s.k === 'rest' ? 'done' : 'here') : ''} />)}</div>}
+          </div>
+          {one && !['pause', 'rest'].includes(s.k) && <p className="ball-count" aria-hidden="true" key={now.left}>{now.left}</p>}
+          <div className="ball-word">
+            <div key={`${s.k}${s.n || ''}${s.step}${phase === 'paused'}`}>
+              <p>{phase === 'paused' ? 'Paused' : telling(s, one)[0]}</p>
+              <small>{phase === 'on' && (now.waiting ? 'The recording is still loading' : telling(s, one)[1])}</small>
+            </div>
+            {part.of > 1 && part.of <= BEADS && s.k !== 'settle' && <div className="breathbeads" aria-hidden="true">{Array.from({ length: part.of }, (_, i) => <i key={i} className={i + 1 < now.breath ? 'done' : i + 1 === now.breath ? (s.k === 'rest' ? 'done' : 'here') : ''} />)}</div>}
+            {s.k !== 'settle' && <p className="place">{placeIn(s, steps, now.breath, part.of, now.t - part.from - part.quiet, part.from + part.sec - now.t)}</p>}
           </div>
           <div className="ball-foot">
-            <div>
-              {phase === 'on' ? <button className="btn" onClick={stop}><Icon name="pause" />Pause</button> : <button className="btn main" onClick={on}>Continue</button>}
-              {phase === 'on' && s.k === 'settle' && <button className="btn" onClick={() => run.current.skip()}>Begin now</button>}
-              {phase === 'on' && s.k !== 'settle' && <button className="btn" onClick={() => setShut(true)}>Close my eyes</button>}
-              {phase === 'paused' && s.step < many - 1 && <button className="btn" onClick={() => on().then(() => run.current.skip())}>Next part</button>}
-              {phase === 'paused' && <button className="btn" onClick={leave}>End here</button>}
-            </div>
-            {room && <p className="mut">{roomWords}</p>}
-            {phase === 'paused' && loud}
+            {phase === 'on' && !tools && (now.t < 9 ? <p className="sit-hint">Tap anywhere for pause and sound</p> : many > 1 && <p className="then">{next ? <>Next: <b>{next.name}</b>, {long(next.sec - next.quiet)}</> : 'This is the last part'}</p>)}
+            {(tools > 0 || phase === 'paused') && (
+              <div className="tools">
+                <div>
+                  {phase === 'on' ? <button className="btn" onClick={stop}><Icon name="pause" />Pause</button> : <button className="btn main" onClick={on}>Continue</button>}
+                  {(s.k === 'settle' || next) && <button className="btn" onClick={() => (phase === 'on' ? run.current.skip() : on().then(() => run.current.skip()))}>{s.k === 'settle' ? 'Begin now' : 'Next part'}</button>}
+                  {phase === 'on' && <button className="btn" onClick={() => setShut(true)}>Close my eyes</button>}
+                  {phase === 'paused' && <button className="btn" onClick={leave}>End here</button>}
+                </div>
+                {room && <p className="mut">{roomWords}</p>}
+                {loud}
+              </div>
+            )}
           </div>
         </>
       )}
       {shut && phase === 'on' && <button className="eyes" onClick={() => setShut(false)}>Tap to open your eyes</button>}
-      {(phase === 'on' || phase === 'paused') && s && !one && (
-        <>
-          <div className="sit-word" key={`${s.k}${s.n || ''}${s.step}`}>
-            <p>{phase === 'paused' ? 'Paused' : telling(s)[0]}</p>
-            <small>{phase === 'on' && (now.waiting ? 'The recording is still loading' : telling(s)[1])}</small>
-          </div>
-          <div className={`sit-foot${bare && phase === 'on' ? ' bare' : ''}`}>
-            <p>{placeIn(s, steps)}{', '}{now.left > 59 ? `${time(now.left)} left` : `${now.left} s`}</p>
-            <div>
-              {phase === 'on' ? <button className="btn" onClick={stop}><Icon name="pause" />Pause</button> : <button className="btn main" onClick={on}>Continue</button>}
-              {phase === 'on' && (s.k === 'settle' || s.step < many - 1) && <button className="btn" onClick={() => run.current.skip()}>{s.k === 'settle' ? 'Begin now' : 'Next part'}</button>}
-              {phase === 'paused' && <button className="btn" onClick={leave}>End here</button>}
-            </div>
-            {room && <p className="mut">{roomWords}</p>}
-            {loud}
-          </div>
-          {bare && phase === 'on' && now.t < 9 && <p className="sit-hint">Tap anywhere for pause and count</p>}
-        </>
-      )}
       {phase === 'after' && (
         <div className="sit-card">
           <h1>{trial ? 'That is how it will flow' : sec >= run.current.total - 2 ? 'Stay a moment' : 'You sat. That counts.'}</h1>
