@@ -109,7 +109,7 @@ export function Toasts() {
   }, [t]);
   return (
     <div className="toasts" role="status">
-      {t && (
+      {t?.text && (
         <div className="toast" key={t.n}>
           <span>{t.text}</span>
           {t.undo && <button onClick={() => { t.undo(); setT(null); }}>Undo</button>}
