@@ -196,9 +196,9 @@ export default function Home() {
           <p className="sub">Write down where you slipped. Tomorrow it is waiting for you before the day begins, so you don’t fall in the same place twice. New mistakes are welcome.</p>
         </div>
         <ol>
-          <li><span>Tuesday night</span><p>I argued because I was hungry and tired.</p></li>
-          <li><span>Wednesday morning</span><p>Yesterday you argued when you were hungry. Eat first.</p></li>
-          <li><span>Wednesday night</span><p>Same talk, softer voice. Slept well.</p></li>
+          <li><span>Tuesday night</span><p>I woke up late, so I skipped my sadhana and studies. “I’ll start fresh tomorrow,” I said. </p></li>
+          <li><span>Wednesday morning</span><p>Yesterday I lost the whole day because it began late. Today, if not all, then some. If not some, then a little. </p></li>
+          <li><span>Wednesday night</span><p>Same distractions, same problems. Still, I did far more than nothing.</p></li>
         </ol>
       </section>
 
