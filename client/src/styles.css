@@ -33,6 +33,7 @@ button, input, textarea { font: inherit; color: inherit; }
 button { background: none; border: 0; cursor: pointer; touch-action: manipulation; }
 button:disabled { cursor: default; }
 img, svg, canvas { display: block; }
+img.cover { background: radial-gradient(circle at 35% 40%, var(--glow), #0b0d11 75%); } /* seen until the picture arrives */
 :focus-visible { outline: 2px solid var(--text); outline-offset: 2px; border-radius: 6px; }
 [hidden] { display: none !important; }
 
@@ -143,7 +144,11 @@ body:has(.sit) .toasts { inset: calc(var(--st) + 14px) 0 auto; }
 .head { display: flex; justify-content: space-between; gap: 24px; }
 .head.pad { padding: 36px var(--gutter) 8px; }
 .desk h2 { margin-bottom: 8px; }
-.waiting { padding: 30vh var(--gutter); text-align: center; color: var(--muted); }
+.waiting { padding: 28vh var(--gutter) 30vh; display: grid; justify-items: center; gap: 18px; color: var(--muted); animation: dissolve .6s ease .25s backwards; }
+.waiting .mark { width: 44px; height: 46px; color: var(--accent); }
+.waiting .mark path { animation: lamp 2.4s ease-in-out infinite; }
+.waiting .mark g path:nth-child(2) { animation-delay: -.4s; }
+.waiting .mark > path { animation-delay: -.8s; }
 .empty { min-height: 60vh; padding: 48px var(--gutter); display: grid; align-content: center; justify-items: start; gap: 14px; max-width: 620px; }
 .empty h2 { font-size: clamp(30px, 8vw, 44px); font-weight: 600; letter-spacing: -0.03em; line-height: 1.1; text-wrap: balance; }
 .empty p { color: var(--soft); max-width: 48ch; margin-bottom: 12px; }
@@ -508,7 +513,6 @@ dialog .picklist .icon { width: 18px; color: var(--muted); }
 dialog .act + .quiet { margin-top: 10px; }
 .foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 14px; }
 .sit-card .pick { margin-top: 16px; }
-@media (prefers-reduced-motion: reduce) { .circle .halo, .circle .lit { animation: none; } }
 
 .panel { outline: none; position: fixed; inset: 0; z-index: 16; overflow-y: auto; overscroll-behavior: contain; background: var(--bg); padding: 0 var(--gutter) calc(60px + var(--sb)); }
 .desk > .panel { animation: rise .35s var(--ease); }
@@ -879,12 +883,9 @@ footer { padding: 30px var(--gutter); border-top: 1px solid var(--line); font-si
   .last h2 { font-size: 64px; }
 }
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+@keyframes lamp { 0%, 100% { opacity: .2; } 50% { opacity: 1; } }
 @keyframes dissolve { from { opacity: 0; } }
 @keyframes drift { to { transform: scale(1.1) translate(1.5%, -1.5%); } }
 @keyframes pan { from { transform: scale(1.02); } to { transform: scale(1.12) translate(-1.5%, 1%); } }
 @keyframes hint { 0%, 100% { opacity: 0; } 15%, 75% { opacity: 1; } }
 @keyframes sweep { from { stroke-dasharray: 0 999; } }
-@media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior: auto; }
-  *, *::before { animation: none !important; transition: none !important; }
-}

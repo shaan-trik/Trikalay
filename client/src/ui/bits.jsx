@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { LEVELS } from '../../../shared/track.js';
 import Icon from '../Icon.jsx';
+import { Mark } from '../Logo.jsx';
 
 export function Head({ title, children, action }) {
   return (
@@ -30,7 +31,7 @@ export function Levels({ value, onChange, label, big }) {
 }
 
 export function Waiting() {
-  return <p className="waiting" role="status">Opening…</p>;
+  return <p className="waiting" role="status"><Mark />Opening…</p>;
 }
 export function Broken({ error, retry }) {
   return (

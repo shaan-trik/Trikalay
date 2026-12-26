@@ -8,9 +8,26 @@
     <meta name="description" content="Gyan, Yog and Charya: a home for daily sadhana. Listen, practise and live it, a little every day." />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <title>Trikalay</title>
+    <style>
+      /* Seen while the site itself is still on its way. */
+      body { background: #07080a; }
+      .opening { position: fixed; inset: 0; display: grid; place-items: center; animation: opening .6s ease .25s backwards; }
+      .opening path { animation: opening-lamp 2.4s ease-in-out infinite; }
+      .opening g path:nth-child(2) { animation-delay: -.4s; }
+      .opening svg > path { animation-delay: -.8s; }
+      @keyframes opening { from { opacity: 0; } }
+      @keyframes opening-lamp { 0%, 100% { opacity: .2; } 50% { opacity: 1; } }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="opening" role="status" aria-label="Opening Trikalay">
+        <svg width="52" height="55" viewBox="0 0 40 42" aria-hidden="true">
+          <g fill="none" stroke="#eeeae4" stroke-width="2.2"><path d="M2 41V20a18 18 0 0 1 36 0v21" /><path d="M9 41V20a11 11 0 0 1 22 0v21" /></g>
+          <path d="M15.500 41V20a4.500 4.500 0 0 1 9 0v21z" fill="#eeeae4" />
+        </svg>
+      </div>
+    </div>
     <noscript>Trikalay needs JavaScript to run.</noscript>
     <script type="module" src="/src/main.jsx"></script>
   </body>

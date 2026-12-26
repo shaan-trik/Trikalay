@@ -17,11 +17,21 @@ import { CharyaAbhyas, CharyaCustomise } from './charya/Charya.jsx';
 import { CharyaBrowse, CharyaItem } from './charya/Browse.jsx';
 import Track from './track/Track.jsx';
 
-const YogCustomise = lazy(() => import('./yog/Customise.jsx'));
-const Practice = lazy(() => import('./yog/Practice.jsx'));
-const Sit = lazy(() => import('./yog/Sit.jsx'));
-const You = lazy(() => import('./account/You.jsx')); // brings Firebase, so it loads only when needed
-const Gate = lazy(() => import('./ui/Gate.jsx'));
+// These pages come after the first one is on the screen, one by one, so opening them later never waits for the internet.
+const pages = [];
+const page = (get) => {
+  pages.push(get);
+  return lazy(get);
+};
+async function fetchPages() {
+  for (const get of pages) await get().catch(() => {}); // a page that failed is asked for again when it is opened
+}
+
+const YogCustomise = page(() => import('./yog/Customise.jsx'));
+const Practice = page(() => import('./yog/Practice.jsx'));
+const Sit = page(() => import('./yog/Sit.jsx'));
+const You = page(() => import('./account/You.jsx')); // brings Firebase, so it loads only when needed
+const Gate = page(() => import('./ui/Gate.jsx'));
 const Admin = lazy(() => import('./admin/Admin.jsx'));
 
 const MAIN = [...TABS, { id: 'you', name: 'You' }];
@@ -103,6 +113,10 @@ function PathPage({ t }) {
 
 export default function App() {
   useEffect(startSession, []);
+  useEffect(() => {
+    const t = setTimeout(fetchPages, 2500);
+    return () => clearTimeout(t);
+  }, []);
   const { gate } = useSession();
   return (
     <>

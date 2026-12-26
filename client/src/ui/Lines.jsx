@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { detail, steady } from './steady.js';
 
 // The living figure of Trikalay: one set of lines that becomes an eye (Gyan), a circle (Yog) or a triangle (Charya).
 // `look` is a ref the page writes to: { shape: 0..2, open: 0..1, glow: 0..1 }. Nothing re-renders while it moves.
@@ -56,27 +57,32 @@ export default function Lines({ look, className = '' }) {
   useEffect(() => {
     const el = ref.current;
     const g = el.getContext('2d');
-    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     let w = 0;
     let h = 0;
     let frame = 0;
     let seen = true;
+    let last = 0;
     const at = { x: 0, y: 0, tx: 0, ty: 0, shape: look.current.shape, open: look.current.open ?? 1 };
     const size = () => {
-      const d = Math.min(2, devicePixelRatio || 1);
+      const d = Math.min(2, devicePixelRatio || 1) * detail().sharp;
       w = el.clientWidth;
       h = el.clientHeight;
       el.width = Math.round(w * d);
       el.height = Math.round(h * d);
       g.setTransform(d, 0, 0, d, 0, 0);
     };
+    const keep = steady(() => size());
     const draw = (now) => {
-      const time = still ? 1 : now / 1000;
+      if (last) keep(now - last);
+      const dt = Math.min(0.1, (now - last) / 1000 || 0.016);
+      last = now;
+      const time = now / 1000;
+      const ease = (rate) => 1 - Math.exp(-dt * rate); // the same speed on every screen
       const { shape, open = 1, glow = 1 } = look.current;
-      at.shape = still ? Math.round(shape) : mix(at.shape, shape, 0.09);
-      at.open = still ? open : mix(at.open, open, 0.16);
-      at.x = mix(at.x, at.tx, 0.05);
-      at.y = mix(at.y, at.ty, 0.05);
+      at.shape = mix(at.shape, shape, ease(5.7));
+      at.open = mix(at.open, open, ease(10.5));
+      at.x = mix(at.x, at.tx, ease(3.1));
+      at.y = mix(at.y, at.ty, ease(3.1));
       const s = Math.min(1.999, Math.max(0, at.shape));
       const from = Math.floor(s);
       const f = s - from;
@@ -96,6 +102,7 @@ export default function Lines({ look, className = '' }) {
       g.fillRect(0, 0, w, h);
       g.lineWidth = 1;
       const pass = ((time * 0.17) % 1.7) - 0.3;
+      const skip = detail().share < 0.3 ? 3 : detail().share < 0.5 ? 2 : 1;
       for (let i = 0; i < N; i++) {
         const k = i / (N - 1);
         const near = Math.exp(-((k - pass) ** 2) / 0.012);
@@ -104,7 +111,7 @@ export default function Lines({ look, className = '' }) {
         const a = A[i];
         const b = B[i];
         g.beginPath();
-        for (let p = 0; p < P; p++) {
+        for (let p = 0; p < P; p += skip) {
           const x = ox + mix(a[p * 2], b[p * 2], t) * R;
           const y = oy + mix(a[p * 2 + 1], b[p * 2 + 1], t) * R;
           if (p) g.lineTo(x, y);
@@ -120,12 +127,13 @@ export default function Lines({ look, className = '' }) {
     const loop = (now) => {
       draw(now);
       frame = seen && !document.hidden ? requestAnimationFrame(loop) : 0;
+      if (!frame) last = 0;
     };
     const wake = () => {
       if (!frame && seen && !document.hidden) frame = requestAnimationFrame(loop);
     };
     const move = (e) => {
-      if (e.pointerType !== 'mouse' || still) return;
+      if (e.pointerType !== 'mouse') return;
       at.tx = (e.clientX / innerWidth) * 2 - 1;
       at.ty = (e.clientY / innerHeight) * 2 - 1;
     };
