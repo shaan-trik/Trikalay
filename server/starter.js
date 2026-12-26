@@ -66,8 +66,18 @@ export const STARTER = [
   ]),
 ];
 
+// The first library had one Nadi Shodhan in 1 : 1 : 2. It is 1 : 4 : 2 now, like every Nadi Shodhan.
+// Only that item is touched, once, and only while it is still as it was planted.
+const FIRST = { addedBy: 'trikalay', title: 'Nadi Shodhan, first ratio', summary: 'Alternate nostril breath with a very short hold.' };
+export async function evenFirstRatio() {
+  const x = await Item.findOne(FIRST).lean();
+  if (x?.body?.breath?.ratio?.join() !== '4,4,8') return;
+  const now = STARTER.find((s) => s.title === 'Nadi Shodhan');
+  await Item.updateOne({ _id: x._id, updatedAt: x.updatedAt }, { $set: { title: now.title, summary: now.summary, 'body.breath.ratio': now.body.breath.ratio } });
+}
+
 export async function plantStarter() {
-  if (await Setting.exists({ _id: 'starter' })) return;
+  if (await Setting.exists({ _id: 'starter' })) return void (await evenFirstRatio());
   // The mark is made first, so two servers starting together cannot plant it twice.
   try {
     await Setting.create({ _id: 'starter', at: new Date() });
