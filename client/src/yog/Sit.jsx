@@ -25,7 +25,6 @@ const beat = (into, s) => {
   const t = into % (s.in + s.out);
   return t < s.in ? t / s.in : 1 - (t - s.in) / s.out;
 };
-const SIDE = { left: 'Left nostril', right: 'Right nostril' };
 const SOUND = 'trikalay.sound';
 const FEEL = [{ id: 'easy', name: 'Easy' }, { id: 'effort', name: 'Some effort' }, { id: 'strained', name: 'Strained' }];
 const GUIDES = [{ id: 'full', name: 'Full guide' }, { id: 'soft', name: 'Breath only' }, { id: 'bells', name: 'Bells only' }];
@@ -45,7 +44,7 @@ function telling(s, one) {
   if (one && s.k === 'hold') return ['Hold', 'Only as long as it is easy'];
   if (s.k === 'empty') return [WORDS.empty, 'Stay with the breath out'];
   if (s.k === 'rest') return ['Rest', 'Breathe as you like'];
-  if (WORDS[s.k]) return [WORDS[s.k], SIDE[s.side] || ''];
+  if (WORDS[s.k]) return [WORDS[s.k], ''];
   return [s.name, s.k === 'fast' ? `${s.reps} breaths` : ''];
 }
 // The seconds that are left, or minutes and seconds in a long rest.
@@ -56,6 +55,23 @@ function placeIn(s, steps, n, of, done, left) {
   const has = (...kinds) => steps.some((x) => x.step === s.step && kinds.includes(x.k));
   const word = has('fast', 'round') ? 'Round' : has('sit') ? 'Set' : has('hold') ? 'Kumbhak' : 'Breath';
   return [of > 1 ? `${word} ${n || 1} of ${of}` : done >= 60 && `${Math.floor(done / 60)} min done`, `${mins(left)} left`].filter(Boolean).join(', ');
+}
+// Which nostril: the moon is left and the sun is right, as in the Hatha Yoga Pradipika. The open one fills and empties
+// with the breath, the other is closed, and the one that comes next is outlined before it is needed.
+function Nostrils({ s, next, soon, fill }) {
+  const open = s.side;
+  const state = (side) => (open === side ? ' open' : !open && next === side ? ` next${soon ? ' soon' : ''}` : '');
+  const say = open ? `${open === 'left' ? 'Left' : 'Right'} nostril` : next ? `Next, the ${next} nostril` : '';
+  return (
+    <div className="nadis" role="img" aria-label={say}>
+      {['left', 'right'].map((side) => (
+        <div key={side} className={`nadi ${side}${state(side)}`}>
+          <b><Icon name={side === 'left' ? 'moon' : 'sun'} />{side === 'left' ? 'Left' : 'Right'}</b>
+          <i><u ref={(el) => (fill.current[side] = el)} /></i>
+        </div>
+      ))}
+    </div>
+  );
 }
 const SHOWN = 7000; // how long the controls stay after the last touch
 
@@ -82,6 +98,20 @@ function Sitting({ seq, entry, care, settle, back, trial }) {
     for (const x of steps) if (x.k === 'in') out[x.step] ||= { of: x.of, parts: steps.filter((y) => y.step === x.step && y.n === 1 && ['in', 'hold', 'out'].includes(y.k)) };
     return out;
   }, [steps]);
+  // For each breath, the sides it comes in and goes out by. For each moment, the side that is used next.
+  const sides = useMemo(() => {
+    let next = null;
+    const out = steps.map(() => ({}));
+    for (let i = steps.length - 1; i >= 0; i--) {
+      out[i].next = next && next.step === steps[i].step ? next.side : null;
+      if (steps[i].side) next = steps[i];
+      const mine = (k) => steps.slice(Math.max(0, i - 3), i + 4).find((x) => x.k === k && x.step === steps[i].step && x.n === steps[i].n)?.side;
+      if (steps[i].n) Object.assign(out[i], { from: mine('in'), to: mine('out') });
+    }
+    return out;
+  }, [steps]);
+  const nostrils = useRef({});
+  const alternate = useMemo(() => Object.fromEntries(steps.filter((x) => x.side === 'left').map((x) => [x.step, true])), [steps]);
   // The parts of this sitting: how long each one is, and how often something in it repeats.
   const parts = useMemo(() => {
     const out = [];
@@ -142,7 +172,8 @@ function Sitting({ seq, entry, care, settle, back, trial }) {
       const n = run.current.now();
       const { step: s, into } = n;
       const f = Math.min(1, into / s.sec);
-      Object.assign(ball.current, { k: s.k, f, side: s.side, ring: breaths[s.step]?.parts });
+      Object.assign(ball.current, { k: s.k, f, side: s.side, ring: breaths[s.step]?.parts, from: sides[n.i].from, to: sides[n.i].to });
+      for (const side of ['left', 'right']) if (nostrils.current[side]) nostrils.current[side].style.transform = `scaleY(${s.side !== side ? 0 : s.k === 'in' ? f : 1 - f})`;
       const e = f * f * (3 - 2 * f);
       look.current.open = s.k === 'in' ? e : s.k === 'hold' ? 1 : s.k === 'out' ? 1 - e : s.k === 'empty' ? 0 : s.k === 'fast' ? beat(into, s) : 0.75 + 0.2 * Math.sin(n.t * 0.5);
       look.current.glow = s.k === 'hold' ? 1 : 0.55 + look.current.open * 0.4;
@@ -150,7 +181,7 @@ function Sitting({ seq, entry, care, settle, back, trial }) {
       const tag = `${n.i}:${Math.ceil(n.left)}:${n.waiting}`;
       if (tag !== shown) {
         shown = tag;
-        setNow({ step: s, left: Math.ceil(n.left), t: n.t, waiting: n.waiting, breath: s.n ?? steps.slice(0, n.i).findLast((x) => x.step === s.step && x.n)?.n });
+        setNow({ step: s, next: sides[n.i].next, left: Math.ceil(n.left), t: n.t, waiting: n.waiting, breath: s.n ?? steps.slice(0, n.i).findLast((x) => x.step === s.step && x.n)?.n });
       }
       id = requestAnimationFrame(loop);
     };
@@ -315,6 +346,7 @@ function Sitting({ seq, entry, care, settle, back, trial }) {
               <p>{phase === 'paused' ? 'Paused' : telling(s, one)[0]}</p>
               <small>{phase === 'on' && (now.waiting ? 'The recording is still loading' : telling(s, one)[1])}</small>
             </div>
+            {alternate[s.step] && <Nostrils s={s} next={now.next} soon={now.left <= 3} fill={nostrils} />}
             {part.of > 1 && part.of <= BEADS && s.k !== 'settle' && <div className="breathbeads" aria-hidden="true">{Array.from({ length: part.of }, (_, i) => <i key={i} className={i + 1 < now.breath ? 'done' : i + 1 === now.breath ? (s.k === 'rest' ? 'done' : 'here') : ''} />)}</div>}
             {s.k !== 'settle' && <p className="place">{placeIn(s, steps, now.breath, part.of, now.t - part.from - part.quiet, part.from + part.sec - now.t)}</p>}
           </div>
