@@ -60,7 +60,13 @@ export function aboutPart(st) {
   if (!['drone', 'silence'].includes(bed)) out.push(bed === 'own' ? 'your music' : BEDS.find((b) => b.id === bed).name.toLowerCase());
   return out.join(', ');
 }
-export const blockName = (b) => b.name || BLOCKS.find((x) => x.id === b.kind)?.name || 'Group';
+export const blockName = (b) => b.name || BLOCKS.find((x) => x.id === b.kind)?.name || 'My group';
+
+// The sign a whole practice is shown by: that of its first part.
+export const faceOf = (q) => {
+  const first = q && practicesIn(q)[0];
+  return first ? blockOf(first.kind).id : 'dhyan';
+};
 
 const withSequence = (p, seq) => {
   const has = p.sequences.some((s) => s.id === seq.id);

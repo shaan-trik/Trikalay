@@ -1,18 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
-import Icon from '../Icon.jsx';
 
 const HOLD = 320; // how long a finger rests before a row lifts
 
 // Dragging a row of a list. While dragging nothing changes place in the page: rows only slide, and the new order is
-// given at the end. A handle lifts at once. A whole row lifts after a short hold, or as soon as a mouse pulls it.
+// given at the end. With `units`, [first, last] rows, several rows move as one piece and places are counted in units.
+// A handle lifts at once. A whole row lifts after a short hold, or as soon as a mouse pulls it.
 export function useDrag({ list, first = 0, onDrop }) {
-  const [drag, setDrag] = useState(null); // { i, to, dy, h }
+  const [drag, setDrag] = useState(null); // { i, to, dy, h, units }
   const live = useRef(null);
   const swallow = useRef(false); // the tap that ends a drag must not open the row
   useEffect(() => () => live.current?.(), []);
 
-  const lift = (e, i) => {
-    const rows = [...list.current.children].map((el) => ({ top: el.offsetTop, h: el.offsetHeight }));
+  const lift = (e, i, units) => {
+    const each = [...list.current.children].map((el) => ({ top: el.offsetTop, h: el.offsetHeight }));
+    const rows = units ? units.map(([a, b]) => ({ top: each[a].top, h: each[b].top + each[b].h - each[a].top })) : each;
     const from = { y: e.clientY, scroll: window.scrollY };
     let last = e.clientY;
     let to = i;
@@ -21,7 +22,7 @@ export function useDrag({ list, first = 0, onDrop }) {
       const dy = last - from.y + window.scrollY - from.scroll;
       const mid = rows[i].top + rows[i].h / 2 + dy;
       to = Math.max(first, rows.reduce((n, r, k) => (k !== i && mid > r.top + r.h / 2 ? n + 1 : n), 0));
-      setDrag({ i, to, dy, h: rows[i].h });
+      setDrag({ i, to, dy, h: rows[i].h, units });
     };
     const roll = () => {
       const step = last < 110 ? -9 : last > window.innerHeight - 110 ? 9 : 0;
@@ -54,7 +55,7 @@ export function useDrag({ list, first = 0, onDrop }) {
       cancel();
       swallow.current = true;
       setTimeout(() => (swallow.current = false), 50);
-      if (to !== i) onDrop(i, to);
+      if (to !== i) onDrop(i, to, units);
     };
     live.current = stop;
     window.addEventListener('pointermove', move);
@@ -64,11 +65,11 @@ export function useDrag({ list, first = 0, onDrop }) {
     frame = requestAnimationFrame(roll);
     show();
   };
-  const grab = (e, i) => {
+  const grab = (e, i, units) => {
     if (e.button) return;
     e.preventDefault();
     e.stopPropagation();
-    lift(e, i);
+    lift(e, i, units);
   };
   const press = (e, i) => {
     if (e.button || live.current) return;
@@ -97,8 +98,10 @@ export function useDrag({ list, first = 0, onDrop }) {
     window.addEventListener('pointerup', end);
     window.addEventListener('pointercancel', end);
   };
-  const slide = (i) => {
+  const unit = (row) => (drag?.units ? drag.units.findIndex(([a, b]) => row >= a && row <= b) : row);
+  const slide = (row) => {
     if (!drag) return undefined;
+    const i = unit(row);
     if (i === drag.i) return { transform: `translateY(${drag.dy}px)`, transition: 'none' };
     const by = i > drag.i && i <= drag.to ? -drag.h : i < drag.i && i >= drag.to ? drag.h : 0;
     return { transform: `translateY(${by}px)` };
@@ -108,31 +111,6 @@ export function useDrag({ list, first = 0, onDrop }) {
     e.preventDefault();
     e.stopPropagation();
   };
-  return { drag, grab, press, slide, click };
+  const held = (row) => !!drag && unit(row) === drag.i;
+  return { drag, grab, press, slide, click, held };
 }
-
-// A list the person can put in order: drag the handle, or focus it and use the arrow keys.
-export default function Sortable({ items, onMove, locked, className, children }) {
-  const list = useRef(null);
-  const { drag, grab, slide } = useDrag({ list, onDrop: onMove });
-  const press = (e, i) => {
-    const to = i + (e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0);
-    if (to === i || to < 0 || to >= items.length) return;
-    e.preventDefault();
-    const { id } = e.currentTarget;
-    onMove(i, to);
-    setTimeout(() => document.getElementById(id)?.focus(), 30);
-  };
-  return (
-    <ol className={`${className || ''}${drag ? ' sorting' : ''}`} ref={list}>
-      {items.map((x, i) => (
-        <li key={x.id} style={slide(i)} className={drag?.i === i ? 'held' : ''}>
-          {children(x, i, !locked && items.length > 1 && (
-            <button type="button" className="grip" id={`grip-${x.id}`} aria-label={`Move ${x.label}. Drag it, or use the arrow keys.`} onPointerDown={(e) => grab(e, i)} onKeyDown={(e) => press(e, i)}><Icon name="drag" /></button>
-          ))}
-        </li>
-      ))}
-    </ol>
-  );
-}
-export const moved = (list, from, to) => list.toSpliced(from, 1).toSpliced(to, 0, list[from]);

@@ -14,7 +14,7 @@ import { Waiting, toast } from '../ui/bits.jsx';
 import { Length } from '../ui/numbers.jsx';
 import { ItemPanel, PraharPanel, SleepPanel } from './Item.jsx';
 import { DayMenu, PlansDialog } from './Plans.jsx';
-import { addToDay, changeDayPlan as change, madeFrom, newSequence, saveSequence, seqLength, stepOf } from './sequences.js';
+import { addToDay, changeDayPlan as change, madeFrom, newSequence, saveSequence, seqLength, stepOf, faceOf } from './sequences.js';
 
 const aboutPractice = (q, settle) => {
   const n = practicesIn(q).length;
@@ -115,7 +115,7 @@ export default function YogCustomise() {
     if (prahar != null) addToDay({ name: seq.name, seq: seq.id, prahar, dur: 1 });
     go(`/yog/customise/${seq.id}`);
   };
-  const face = (x) => (x.seq ? plan.sequences.find((q) => q.id === x.seq)?.blocks[0]?.kind || 'dhyan' : typeOf(x));
+  const face = (x) => (x.seq ? faceOf(plan.sequences.find((q) => q.id === x.seq)) : typeOf(x));
 
   let end = -Infinity;
   const row = (r, i) => {
