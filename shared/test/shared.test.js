@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { basePlan, clashes, fits, livePlan, praharAt, praharsFit, roomAfter, today, toMin } from '../day.js';
+import { basePlan, beginAt, clashes, fits, livePlan, praharAt, praharsFit, roomAfter, today, toMin } from '../day.js';
 import { bedOf, guideOf, long, minutesOf, partsOf, practiceSec, ratioText, seconds, stepsOf, withBlocks } from '../breath.js';
 import { bestStreak, dayScore, growth, streak, wholeScore } from '../track.js';
 
@@ -23,6 +23,23 @@ test('three prahars: midnight still belongs to Ratri of the same day', () => {
   assert.equal(praharsFit(S), true);
   assert.equal(praharsFit(['20:00', '02:00', '10:00']), true, 'a night person can begin in the evening');
   assert.equal(praharsFit(['08:00', '18:00', '12:00']), false);
+});
+test('each prahar can be any length, and the others give way', () => {
+  const D = ['05:00', '12:00', '18:00'];
+  assert.deepEqual(beginAt(['08:00', '12:00', '18:00'], 1, '10:00'), ['08:00', '10:00', '18:00']);
+  assert.deepEqual(beginAt(['08:00', '12:00', '18:00'], 1, '16:00'), ['08:00', '16:00', '18:00']);
+  assert.deepEqual(beginAt(D, 1, '19:00'), ['05:00', '19:00', '19:15'], 'Ratri moves on');
+  assert.deepEqual(beginAt(D, 0, '13:00'), ['13:00', '13:15', '18:00'], 'Madhyan moves on');
+  assert.deepEqual(beginAt(D, 2, '11:00'), ['05:00', '10:45', '11:00'], 'Madhyan moves back');
+  for (const s of [D, ['20:00', '02:00', '10:00'], ['23:50', '00:05', '00:10']]) {
+    for (let i = 0; i < 3; i++) {
+      for (let m = 0; m < 1440; m += 5) {
+        const t = `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+        const n = beginAt(s, i, t);
+        assert.ok(praharsFit(n) && n[i] === t, `${s} ${i} ${t} gave ${n}`);
+      }
+    }
+  }
 });
 test('an item without a time follows the one before it', () => {
   assert.equal(at(plan, 'feed').start, toMin('10:15'));

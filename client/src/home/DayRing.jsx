@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { DAY, PRAHARS, clock, hhmm, lasting, onDay, praharsFit, toMin } from '../../../shared/day.js';
+import { DAY, PRAHARS, beginAt, clock, hhmm, lasting, onDay, toMin } from '../../../shared/day.js';
 import { beginAll } from '../../../shared/shape.js';
 import { changeDayPlan, dayOpen } from '../yog/sequences.js';
 import { useNow, useSession, whenIn } from '../lib/session.js';
@@ -22,12 +22,8 @@ export default function DayRing() {
   const ends = [mins[1], mins[2], mins[0] + DAY];
   const changed = mine && mine.join() !== plan.starts.join();
 
-  // Every part keeps at least one hour.
-  const move = (i, min) => {
-    const next = starts.with(i, hhmm(Math.round(min / 15) * 15));
-    const m = next.map((t) => onDay(t, next));
-    if (praharsFit(next) && m[1] - m[0] >= 60 && m[2] - m[1] >= 60 && m[0] + DAY - m[2] >= 60) setMine(next);
-  };
+  // Any part can be as long or as short as the person likes. A point that meets another takes it along.
+  const move = (i, min) => setMine(beginAt(starts, i, hhmm(Math.round(min / 15) * 15)));
   const drag = (e) => {
     if (held == null) return;
     const b = svg.current.getBoundingClientRect();
@@ -82,7 +78,7 @@ export default function DayRing() {
             </li>
           ))}
         </ol>
-        {changed ? <button className="btn main" onClick={use}>Make this my day</button> : <p className="under">Drag the three points. If a day runs late, your plan moves with you, and one sitting is still a complete day.</p>}
+        {changed ? <button className="btn main" onClick={use}>Make this my day</button> : <p className="under">Drag the three points. Each part can be as long as you like. If a day runs late, your plan moves with you, and one sitting is still a complete day.</p>}
       </div>
     </div>
   );

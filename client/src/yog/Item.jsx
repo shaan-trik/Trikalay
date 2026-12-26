@@ -1,22 +1,22 @@
 // The one thing in the day that is open: an item, a prahar, or sleep.
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { DAY, PRAHARS, clock, hhmm, isTime, lasting, onDay, praharsFit } from '../../../shared/day.js';
+import { DAY, PRAHARS, beginAt, clock, hhmm, isTime, lasting, onDay, toMin } from '../../../shared/day.js';
 import { SHORTEST_SLEEP, TYPES, begin, moveTo, placeAt, sleepFrom, takeOut, typeOf } from '../../../shared/shape.js';
-import { Problem } from '../account/ui.jsx';
 import Icon from '../Icon.jsx';
 import { usingOf } from '../../../shared/plans.js';
 import { useSession } from '../lib/session.js';
 import { Length, Pick } from '../ui/numbers.jsx';
+import { toast } from '../ui/bits.jsx';
 import { Ask, Panel } from './Part.jsx';
 
-function Time({ label, value, onChange }) {
+function Time({ label, value, onChange, onLeave }) {
   // A time field gives nothing back while it is half typed, so it keeps its own text until it is whole.
   const [text, setText] = useState(null);
   return (
     <label className="field time">
       <span>{label}</span>
-      <input type="time" value={text ?? value} onChange={(e) => { setText(e.target.value); if (isTime(e.target.value)) onChange(e.target.value); }} onBlur={() => setText(null)} />
+      <input type="time" value={text ?? value} onChange={(e) => { setText(e.target.value); if (isTime(e.target.value)) onChange(e.target.value); }} onBlur={() => { setText(null); onLeave?.(); }} />
     </label>
   );
 }
@@ -111,20 +111,20 @@ export function ItemPanel({ x, line, fresh, trouble, change, onClose }) {
   );
 }
 
+// Where one prahar begins, which is also where the one before it ends. If another has to give way, it says so and can be undone.
 function Begins({ i, label, change }) {
   const { plan } = useSession();
-  const [wrong, setWrong] = useState(false);
+  const before = useRef(null); // the day as it was before typing, so a half typed time moves nothing for good
   const to = (t) => {
-    const fits = praharsFit(plan.starts.with(i, t));
-    setWrong(!fits);
-    if (fits) change((p) => begin(p, i, t));
+    before.current ??= { starts: plan.starts, yog: plan.yog };
+    const { starts, yog } = before.current;
+    const next = beginAt(starts, i, t);
+    const moved = PRAHARS.flatMap((p, n) => (n !== i && next[n] !== starts[n] ? [`${p.name} now begins at ${clock(toMin(next[n]))}`] : []));
+    toast('');
+    change((p) => ({ ...p, starts, yog }));
+    change((p) => begin(p, i, t), moved.join('. '));
   };
-  return (
-    <>
-      <Time label={label} value={plan.starts[i]} onChange={to} />
-      {wrong && <Problem>Pratah, Madhyan and Ratri have to follow one another. Choose a time {i === 2 ? 'after Madhyan begins' : i ? 'between the other two' : 'before Madhyan begins'}.</Problem>}
-    </>
-  );
+  return <Time label={label} value={plan.starts[i]} onChange={to} onLeave={() => { before.current = null; }} />;
 }
 
 export function PraharPanel({ i, change, onAdd, onClose }) {
@@ -139,6 +139,7 @@ export function PraharPanel({ i, change, onAdd, onClose }) {
       <fieldset className="plain" disabled={lock}>
         <p className="sa" lang="sa">{p.sa}</p>
         <Begins i={i} label={i ? 'It begins at' : 'It begins, and you wake, at'} change={change} />
+        <Begins i={(i + 1) % 3} label={i < 2 ? `It ends, and ${PRAHARS[i + 1].name} begins, at` : 'It ends, and Pratah begins, at'} change={change} />
         <button type="button" className="btn" onClick={onAdd}><Icon name="plus" />Add to {p.name}</button>
       </fieldset>
       {inside.length > 0 && !lock && <footer><button type="button" className="quiet red" onClick={() => { onClose(); change((q) => ({ ...q, yog: q.yog.filter((x) => x.prahar !== i) }), `${p.name} is empty now`); }}>Empty {p.name}</button></footer>}

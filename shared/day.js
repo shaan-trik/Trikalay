@@ -37,6 +37,21 @@ export function praharsFit(starts) {
   const [a, b, c] = starts.map((t) => onDay(t, starts));
   return a < b && b < c;
 }
+// Begin one prahar at any time. If that runs into another prahar, the other gives way instead of stopping it,
+// in whichever direction moves the rest of the day least.
+const LEAST = 15;
+export function beginAt(starts, i, t) {
+  const next = starts.with(i, t);
+  if (praharsFit(next)) return next;
+  const at = toMin(t);
+  const others = [(i + 1) % 3, (i + 2) % 3];
+  const [a, b] = others.map((k) => wrap(toMin(starts[k]) - at));
+  const later = [LEAST, Math.max(b, 2 * LEAST)];
+  const earlier = [Math.min(a || DAY, DAY - 2 * LEAST), DAY - LEAST];
+  const moved = (to) => [a, b].reduce((sum, x, n) => sum + Math.min(wrap(to[n] - x), wrap(x - to[n])), 0);
+  const to = moved(later) <= moved(earlier) ? later : earlier;
+  return others.reduce((s, k, n) => s.with(k, hhmm(at + to[n])), next);
+}
 export function praharAt(min, starts) {
   const [, b, c] = starts.map((t) => onDay(t, starts));
   return min >= c ? 2 : min >= b ? 1 : 0;

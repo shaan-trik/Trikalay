@@ -2,7 +2,7 @@
 //
 // One rule runs through all of it: a change moves only what the person moved. Items that simply follow one another
 // close up around it, and anything else keeps the time it had.
-import { DAY, PRAHARS, basePlan, clashes, clock, hhmm, isTime, lasting, onDay, praharAt } from './day.js';
+import { DAY, PRAHARS, basePlan, beginAt, clashes, clock, hhmm, isTime, lasting, onDay, praharAt } from './day.js';
 
 // What an item is for. Practices are sadhana by themselves; the rest is chosen by what the person adds.
 export const TYPES = [
@@ -72,7 +72,7 @@ export function placeAt(items, starts, id, at, pin) {
 
 // When a prahar begins at another time, what opens it moves with it. Items with a time of their own keep that time,
 // go to the prahar they now fall in, and take along whatever follows them.
-export const begin = (plan, prahar, at) => beginAll(plan, plan.starts.with(prahar, at));
+export const begin = (plan, prahar, at) => beginAll(plan, beginAt(plan.starts, prahar, at));
 export function beginAll(plan, starts) {
   const runs = [];
   PRAHARS.forEach((_, p) => count(plan.yog, p).forEach((x, i) => {

@@ -14,7 +14,7 @@ const arc = (from, to, r = R) => {
   const [x2, y2] = at(Math.min(to, from + DAY - 1), r);
   return `M${x1.toFixed(2)} ${y1.toFixed(2)}A${r} ${r} 0 ${to - from > DAY / 2 ? 1 : 0} 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`;
 };
-const GAP = 9; // a breath between one part of the day and the next
+const gap = (p) => Math.min(9, (p.to - p.from) / 4); // a breath between one part of the day and the next
 const INSIDE = R - 31; // where the symbols stand
 
 export default function DayCircle({ parts, live, kept, front, min, children }) {
@@ -28,8 +28,8 @@ export default function DayCircle({ parts, live, kept, front, min, children }) {
     <div className={`circle${whole ? ' whole' : ''}`}>
       <div className="circle-lines"><Lines look={look} /></div>
       <svg viewBox="0 0 400 400" aria-hidden="true">
-        {parts.map((p, i) => <path key={i} className="track" d={arc(p.from + GAP, p.to - GAP)} />)}
-        {parts.map((p, i) => min > p.from + GAP && <path key={i} className="gone" d={arc(p.from + GAP, Math.min(min, p.to - GAP))} />)}
+        {parts.map((p, i) => <path key={i} className="track" d={arc(p.from + gap(p), p.to - gap(p))} />)}
+        {parts.map((p, i) => min > p.from + gap(p) && <path key={i} className="gone" d={arc(p.from + gap(p), Math.min(min, p.to - gap(p)))} />)}
         {live.filter((x) => !x.seq).map((x) => <path key={x.id} className={`task${kept(x) ? ' kept' : ''}`} d={arc(x.start, Math.min(x.end, first + DAY - 2))} />)}
         {live.filter((x) => x.seq).map((x) => {
           const [bx, by] = at(x.start + 6);
@@ -40,11 +40,12 @@ export default function DayCircle({ parts, live, kept, front, min, children }) {
             </g>
           );
         })}
-        {parts.map((p, i) => p.lit && <path key={i} className="lit" pathLength="1" d={arc(p.from + 6, p.to - 6, R + 18)} />)}
+        {parts.map((p, i) => p.lit && <path key={i} className="lit" pathLength="1" d={arc(p.from + gap(p) * 0.7, p.to - gap(p) * 0.7, R + 18)} />)}
         <circle className="halo" cx={nx} cy={ny} r="15" />
         <circle className="here" cx={nx} cy={ny} r="6.500" />
       </svg>
       {parts.map((p, i) => {
+        if (p.to - p.from < 75) return null; // too short for a symbol; the list beside it still names it
         const [x, y] = at(p.from + 20, INSIDE);
         return <span key={i} className={`circle-symbol${p.lit ? ' lit' : ''}`} style={{ left: `${x / 4}%`, top: `${y / 4}%` }}><Icon name={PRAHARS[i].id} /></span>;
       })}
