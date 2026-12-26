@@ -3,13 +3,18 @@ import { detail, steady } from '../ui/steady.js';
 
 // The breath as a ball of light. It fills from the nostril in use, turns cool and still in the hold, and empties to the
 // other side. The ring around it is one breath, drawn in the person's own ratio.
-// `look` is a ref the sitting writes to: { k, f, side, ring: [{ k, sec }] }. `f` is how far into this moment, 0 to 1.
+// Left is the moon and right is the sun, so each has a light of its own.
+// `look` is a ref the sitting writes to: { k, f, side, ring: [{ k, sec }], from, to }. `f` is how far into this moment,
+// 0 to 1. `from` and `to` are the sides this breath comes in and goes out by.
 const TAU = Math.PI * 2;
 const WARM = [255, 138, 76];
 const LIGHT = [255, 240, 222];
 const COOL = [40, 172, 245];
 const ICE = [214, 244, 255];
 const ROSE = [236, 104, 158]; // the way from warm to cool, so it never turns gray
+const MOON = [190, 172, 255];
+const SUN = [255, 178, 56];
+const lightOf = (side) => (side === 'left' ? MOON : side === 'right' ? SUN : WARM);
 const EMPTY = 0.36;
 const N = 900;
 const DOTS = Array.from({ length: N }, (_, i) => {
@@ -21,7 +26,7 @@ const mix = (a, b, t) => a + (b - a) * t;
 const blend = (a, b, t) => a.map((v, i) => mix(v, b[i], Math.min(1, t)));
 const rgba = (c, a) => `rgba(${c.map(Math.round)},${a})`;
 const ease = (t) => t * t * (3 - 2 * t);
-const tone = (cold) => (cold < 0.5 ? blend(WARM, ROSE, cold * 2) : blend(ROSE, COOL, cold * 2 - 1));
+const tone = (warm, cold) => (cold < 0.5 ? blend(warm, ROSE, cold * 2) : blend(ROSE, COOL, cold * 2 - 1));
 
 export default function Breath({ look }) {
   const ref = useRef(null);
@@ -40,6 +45,8 @@ export default function Breath({ look }) {
     let up = look.current.k === 'idle' ? 1 : 0; // while the card is open the ball stands higher
     let turn = 0;
     let flow = 0;
+    let warm = WARM; // the light of the side in use
+    const shore = { left: 0, right: 0 }; // the light that stands at each side of the screen
     const fit = () => {
       const d = Math.min(2, devicePixelRatio || 1) * detail().sharp;
       w = el.clientWidth;
@@ -81,7 +88,7 @@ export default function Breath({ look }) {
     let waited = 0;
     let point = -TAU / 4;
     const wide = [3, 3, 3];
-    const ring = (y, { k, f, ring: parts = [] }, near) => {
+    const ring = (y, { k, f, ring: parts = [], from: inBy, to: outBy }, near) => {
       const r = R * 1.22;
       const waiting = k === 'settle' || k === 'rest';
       const at = parts.findIndex((p) => p.k === k);
@@ -102,7 +109,7 @@ export default function Breath({ look }) {
         const done = at < 0 || i < at ? 1 : i === at ? f : 0;
         wide[i] = mix(wide[i], i === at ? 4.6 : 3, near(4));
         arc(y, r, from, from + len, `rgba(255,255,255,${0.12 * there})`, 3);
-        if (done > 0.002) arc(y, r, from, from + len * done, rgba(p.k === 'hold' ? [92, 196, 245] : WARM, lit * there), wide[i]);
+        if (done > 0.002) arc(y, r, from, from + len * done, rgba(p.k === 'hold' ? [92, 196, 245] : lightOf(p.k === 'in' ? inBy : outBy), lit * there), wide[i]);
         if (i === at) {
           const to = from + len * f;
           const way = ((((to - point + TAU / 2) % TAU) + TAU) % TAU) - TAU / 2; // the short way round
@@ -123,14 +130,20 @@ export default function Breath({ look }) {
       size = mix(size, to, near(k === 'in' || k === 'out' ? 14 : 3));
       cold = mix(cold, k === 'hold' || k === 'empty' ? 1 : 0, near(2.2));
       up = mix(up, k === 'idle' ? 1 : 0, near(2.6));
+      if (k !== 'hold' && k !== 'empty') warm = blend(warm, lightOf(side), near(3));
       turn += dt * mix(0.16, 0.02, cold);
       flow += dt * 0.42;
       const y = mix(Y, Math.min(Y, h * 0.27), up);
       const r = R * size;
-      const c = tone(cold);
+      const c = tone(warm, cold);
       const share = detail().share;
       g.clearRect(0, 0, w, h);
       g.lineCap = 'round';
+      for (const [name, x] of [['left', 0], ['right', w]]) {
+        const open = (k === 'in' || k === 'out') && side === name;
+        shore[name] = mix(shore[name], open ? 1 : 0, near(open ? 2.6 : 2));
+        if (shore[name] > 0.01) glow(x, y, Math.min(w * 0.62, R * 2.4), lightOf(name), 0.42 * shore[name]);
+      }
       ring(y, look.current, near);
       glow(X, y, r * 1.55, c, 0.34 + cold * 0.2);
       glow(X, y, r * 1.02, c, 0.5 + cold * 0.3);
@@ -151,13 +164,13 @@ export default function Breath({ look }) {
       if (k === 'in' || k === 'out') {
         const shown = Math.min(1, f * 6) * (1 - ease(Math.min(1, Math.max(0, (f - 0.85) / 0.15))));
         const reach = Math.min(w * 0.5, R * 3);
-        for (let i = 0; i < 150 * share; i++) {
-          const p = DOTS[i * 5];
+        for (let i = 0; i < 260 * share; i++) {
+          const p = DOTS[(i * 7) % N];
           const u = (p.u + flow * (0.7 + p.q * 0.6)) % 1;
           const far = k === 'in' ? 1 - u : u;
           const d = side === 'left' ? -1 : side === 'right' ? 1 : i % 2 ? 1 : -1;
-          const s = 1 + p.q * 1.8;
-          g.fillStyle = rgba(blend(WARM, LIGHT, p.q * 0.6), shown * (1 - far) * 0.8);
+          const s = 1.2 + p.q * 2.4;
+          g.fillStyle = rgba(blend(warm, LIGHT, p.q * 0.6), shown * (1 - far) * 0.8);
           g.fillRect(X + d * (r * 0.55 + far * reach), y + Math.sin(far * 3 + p.q * 5) * 22 * far + (p.q - 0.5) * R * (0.35 + far * 0.9), s, s);
         }
       }

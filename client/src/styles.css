@@ -653,6 +653,20 @@ dialog .room { margin: 16px 0 4px; font-size: 14.5px; }
 .ball-word > div:first-child { animation: dissolve .6s ease; }
 .ball-word p { font-size: clamp(30px, 8vw, 44px); font-weight: 600; letter-spacing: -0.03em; line-height: 1.15; }
 .ball-word small { display: block; min-height: 26px; font-size: 17px; color: var(--soft); }
+.nadis { --moon: #beacff; --sun: #ffb238; display: flex; justify-content: center; gap: 14px; }
+.nadi { --light: var(--moon); display: flex; align-items: center; gap: 14px; color: #8b8d96; transition: color .5s; }
+.nadi.right { --light: var(--sun); flex-direction: row-reverse; }
+.nadi b { display: grid; justify-items: center; gap: 2px; min-width: 3em; font-size: clamp(24px, calc(var(--ball-r) * .21), 34px); font-weight: 600; letter-spacing: -.02em; line-height: 1.2; }
+.nadi .icon { width: 1.1em; height: 1.1em; }
+.nadi i { position: relative; width: calc(var(--ball-r) * .29); height: calc(var(--ball-r) * .49); border: 2px solid #5b5d66; border-radius: 60% 40% 46% 54% / 72% 60% 40% 28%; overflow: hidden; rotate: 10deg; transition: border-color .5s, box-shadow .5s; }
+.nadi.right i { border-radius: 40% 60% 54% 46% / 60% 72% 28% 40%; rotate: -10deg; }
+.nadi u { position: absolute; inset: 0; background: linear-gradient(var(--light), #fff); transform: scaleY(0); transform-origin: bottom; opacity: .92; }
+.nadi:not(.open, .next) i::after { content: ''; position: absolute; left: 50%; top: -20%; width: 2px; height: 140%; background: #5b5d66; rotate: 38deg; }
+.nadi.next i { border-color: var(--light); border-style: dashed; }
+.nadi.soon { color: var(--light); }
+.nadi.soon i { border-style: solid; box-shadow: 0 0 18px var(--light); }
+.nadi.open { color: var(--light); }
+.nadi.open i { border-color: var(--light); box-shadow: 0 0 26px color-mix(in srgb, var(--light), transparent 40%); }
 .breathbeads { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; max-width: 340px; }
 .breathbeads i { width: 9px; height: 9px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px #6b5a50; transition: background .6s, box-shadow .6s; }
 .breathbeads .done { background: var(--yog); box-shadow: none; }
@@ -661,8 +675,21 @@ dialog .room { margin: 16px 0 4px; font-size: 14.5px; }
 .ball-foot .loud { width: min(320px, 100%); }
 .eyes { position: fixed; inset: 0; z-index: 2; display: grid; place-items: end center; width: 100%; padding-bottom: calc(44px + var(--sb)); border-radius: 0; background: #000; color: #5f6066; animation: dissolve 1s ease; }
 @media (orientation: landscape) and (max-height: 560px) {
-  .ball-word { inset: 0 0 60px 50%; align-content: center; }
+  .ball-word { inset: 72px 0 52px 50%; align-content: center; gap: 8px; }
+  .ball-word p { font-size: 30px; }
   .ball-foot { left: 50%; padding-bottom: 14px; }
+}
+
+@media (max-height: 720px) and (orientation: portrait) {
+  .ball-word { gap: 9px; }
+  .nadis ~ .breathbeads { display: none; }
+}
+/* The controls need the room of what stands above them */
+@media (max-height: 980px) {
+  .sit:has(.nadis):has(.tools) :is(.breathbeads, .place) { display: none; }
+}
+@media (max-height: 800px) {
+  .sit:has(.tools) .nadis { display: none; }
 }
 
 /* Charya */
