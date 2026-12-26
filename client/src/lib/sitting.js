@@ -160,6 +160,18 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone, vol = 
     if (i === steps.length - 1) [0, 3, 6].forEach((d) => ring(at + s.sec + d, 174.6, 0.32, 8));
   }
   const elapsed = () => (ctx ? Math.min(total, Math.max(0, ctx.currentTime - zero)) : 0);
+  // The sound clock moves on a buffer at a time, about eight times a second. The eye needs it even, so what is seen
+  // runs on the page's own clock and is drawn gently towards the sound.
+  let seen = 0;
+  let wall = 0;
+  function even() {
+    const w = performance.now() / 1000;
+    const passed = ctx.state === 'running' ? w - wall : 0;
+    wall = w;
+    const off = ctx.currentTime - (seen + passed);
+    seen = Math.abs(off) > 0.35 ? ctx.currentTime : seen + passed + off * Math.min(1, passed * 2);
+    return seen;
+  }
   const indexAt = (t) => {
     let i = starts.findLastIndex((x) => x <= t + 1e-6);
     if (i < 0) i = 0;
@@ -356,7 +368,7 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone, vol = 
     now() {
       // What is seen waits for what is heard, as wireless earphones play a little late.
       late += (Math.min(0.5, ctx?.outputLatency || 0) - late) * 0.03;
-      const t = Math.max(0, elapsed() - late);
+      const t = Math.min(total, Math.max(0, even() - zero - late));
       const i = indexAt(t);
       return { i, step: steps[i], into: t - starts[i], left: starts[i] + steps[i].sec - t, t, waiting: !!stalled };
     },
