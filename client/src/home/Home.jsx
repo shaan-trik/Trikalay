@@ -196,9 +196,9 @@ export default function Home() {
           <p className="sub">Write down where you slipped. Tomorrow it is waiting for you before the day begins, so you don’t fall in the same place twice. New mistakes are welcome.</p>
         </div>
         <ol>
-          <li><span>Tuesday night</span><p>I skipped my sadhana and studies beacuse i woke up late , said its already late ,will start Fresh tommorow a hihgly dicipline life ,today last time. </p></li>
-          <li><span>Wednesday morning</span><p>Yesterday I skipped your entire day just beacuse the starting was late , fell into for "All or Nothing" , Today if not all i do some if not some i do few if not few i do little even if not little i do tiny bit but no matter what i do it as much as i could do </p></li>
-          <li><span>Wednesday night</span><p>Same distractions ,same problems but still did a lot more than "nothing" , satisfaction of doing something insetad of just procastinating</p></li>
+          <li><span>Tuesday night</span><p>I woke up late, so I skipped my sadhana and studies. “I’ll start fresh tomorrow,” I said. </p></li>
+          <li><span>Wednesday morning</span><p>Yesterday I lost the whole day because it began late. Today, if not all, then some. If not some, then a little. </p></li>
+          <li><span>Wednesday night</span><p>Same distractions, same problems. Still, I did far more than nothing.</p></li>
         </ol>
       </section>
 
