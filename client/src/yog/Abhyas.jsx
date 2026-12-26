@@ -258,7 +258,7 @@ export default function YogAbhyas() {
             return <Prahar key={i} i={i} part={part} items={live.filter((y) => y.prahar === i)} now={now} front={x} here={here} sleep={slept} onOpen={open} />;
           })}
         </ol>
-        {before.length > 0 && <p className="mut">{new Intl.ListFormat('en').format(before.map((y) => y.name))} came before you began, so {before.length > 1 ? 'they join' : 'it joins'} tomorrow.</p>}
+        {before.length > 0 && <p className="mut">{new Intl.ListFormat('en-GB').format(before.map((y) => y.name))} came before you began, so {before.length > 1 ? 'they join' : 'it joins'} tomorrow.</p>}
         {(away.length > 0 || shifted) && (
           <div className="today-foot">
             {away.map((y) => <p key={y.id} className="mut">{y.name} is left out today. <button className="text" onClick={() => shiftToday(key, y.id, { skip: null, flex: null })}>Bring it back</button></p>)}

@@ -677,6 +677,7 @@ dialog .room { margin: 16px 0 4px; font-size: 14.5px; }
 .vow-head .lamps i:nth-child(2) { animation-delay: -2s; }
 .vow-head .lamps i:nth-child(3) { animation-delay: -4s; }
 @keyframes glowing { 50% { filter: brightness(1.25); scale: 1.06; } }
+.desk.vow { padding-bottom: 90px; } /* a note at the bottom never covers the last button */
 .desk.vow h2 { margin-bottom: 14px; }
 .vow .count { margin-top: 18px; }
 .vow .date { margin-top: 18px; max-width: 260px; }
@@ -690,6 +691,20 @@ dialog .room { margin: 16px 0 4px; font-size: 14.5px; }
 .steps3 span > small { display: block; font-size: 14.5px; line-height: 1.4; color: var(--muted); }
 .steps3 em { font-style: normal; font-size: 14.5px; font-weight: 600; color: var(--soft); text-align: right; }
 .steps3 em small { display: block; font-size: 14px; color: var(--accent); }
+.steps3 span > .not-yet { color: #ffb59c; }
+.holdings { display: grid; gap: 12px; }
+.holds { padding: 14px 18px 18px; border-radius: 16px; background: #ffffff0a; border-left: 3px solid var(--accent); }
+.holds.empty-path { background: none; border: 1px dashed color-mix(in srgb, var(--accent), transparent 35%); }
+.holds header { margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 48px; }
+.holds h3 { color: var(--accent); font-size: 17px; }
+.holds .plan-pick { margin: 0; }
+.holds small { font-size: 14.5px; color: var(--muted); }
+.holds ul li { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 9px 0; border-top: 1px solid var(--line); }
+.holds ul span { min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.holds ul small { flex: none; font-variant-numeric: tabular-nums; }
+.holds .act { margin-top: 14px; }
+.vow .first { margin: -8px 0 16px; }
+.vow .lines-list p span { display: block; }
 .joinin { display: grid; gap: 14px; justify-items: start; padding: 18px 0; border-block: 1px solid var(--line); }
 .vow-end { display: grid; gap: 14px; justify-items: start; }
 .vow-end .btn { min-height: 56px; padding-inline: 28px; }

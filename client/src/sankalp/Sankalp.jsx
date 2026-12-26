@@ -1,16 +1,20 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { addDays, dateKey } from '../../../shared/day.js';
+import { addDays, basePlan, clock, dateKey, lasting } from '../../../shared/day.js';
 import { LENGTHS, LONGEST, earlier, lastDay, lastOfMonths, lengthOf, litDays, sankalpOf, stateOf } from '../../../shared/sankalp.js';
 import { PATHS } from '../../../shared/track.js';
+import { plansIn, usingOf } from '../../../shared/plans.js';
 import { TABS } from '../content.js';
+import Icon from '../Icon.jsx';
 import { beginToday, bringIn, changeDates, draft, dropIt, endIt, takeIt } from '../lib/sankalp.js';
 import { useSession, whenIn } from '../lib/session.js';
 import { Back, Waiting } from '../ui/bits.jsx';
+import { PlansDialog } from '../yog/Plans.jsx';
 import { Num, Pick } from '../ui/numbers.jsx';
 import { Lights, daysWord, fullDate, pathsName, shortDate, useSankalp, whenWord } from './bits.jsx';
 
 const nameOf = (id) => TABS.find((t) => t.id === id).name;
+const named = (paths) => new Intl.ListFormat('en-GB').format(paths.map(nameOf));
 const ALL = PATHS;
 // Each level holds the one before it. The words say what the step up brings.
 const levelsFor = (path) =>
@@ -24,6 +28,52 @@ const same = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
 
 function Lamps({ paths }) {
   return <span className="lamps" aria-hidden="true">{PATHS.map((p) => <i key={p} className={`t-${p}${paths.includes(p) ? ' on' : ''}`} />)}</span>;
+}
+
+// What exactly each path holds: the practices of the day, the lines carried, the rules lived by.
+function holds(plan, p) {
+  if (p === 'gyan') return plan.gyan.map((x) => ({ id: x.id, name: x.name }));
+  if (p === 'charya') return plan.charya.toSorted((a, b) => !!b.core - !!a.core).map((x) => ({ id: x.id, name: x.name, note: x.core && 'Core' }));
+  return basePlan(plan.yog, plan.starts).filter((x) => x.seq).map((x) => ({ id: x.id, name: x.name, note: `${clock(x.start)}, ${lasting(x.dur)}` }));
+}
+const inShort = (list) => `${list.slice(0, 2).map((x) => x.name).join(', ')}${list.length > 2 ? `, and ${list.length - 2} more` : ''}`;
+const FEW = 5;
+const WORDS = {
+  gyan: { what: 'The lines you carry', none: 'Choose at least one line to carry through the day.', make: 'Write or choose a line' },
+  yog: { what: 'Your sadhana, every day', none: 'Put at least one practice in your day.', make: 'Make my routine' },
+  charya: { what: 'The rules you live by', none: 'Choose at least one rule to live by.', make: 'Write or choose a rule' },
+};
+function Holds({ path, plan, onGo }) {
+  const [all, setAll] = useState(false);
+  const [plans, setPlans] = useState(false);
+  const list = holds(plan, path);
+  const w = WORDS[path];
+  const others = path === 'yog' ? plan.yog.length - list.length : 0;
+  return (
+    <li className={`holds t-${path}${list.length ? '' : ' empty-path'}`}>
+      <header>
+        <div><h3>{nameOf(path)}</h3><small>{list.length ? w.what : 'Not chosen yet'}</small></div>
+        {list.length > 0 && <Link className="text" to={`/${path}/customise`} onClick={() => onGo()}>Change</Link>}
+      </header>
+      {list.length > 0 ? (
+        <>
+          {path === 'yog' && plansIn(plan).length > 1 && <button className="plan-pick" onClick={() => setPlans(true)}>{usingOf(plan).name}<Icon name="down" /></button>}
+          <ul>{(all ? list : list.slice(0, FEW)).map((x) => <li key={x.id}><span>{x.name}</span>{x.note && <small>{x.note}</small>}</li>)}</ul>
+          {list.length > FEW && <button className="text" onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${list.length}`}</button>}
+          {others > 0 && <p className="mut">And {others} other {others === 1 ? 'thing' : 'things'} in your day, which {others === 1 ? 'is' : 'are'} not counted.</p>}
+        </>
+      ) : (
+        <>
+          <p>{w.none}</p>
+          <div className="act">
+            <Link className="btn main" to={`/${path}/customise`} onClick={() => onGo()}>{w.make}</Link>
+            <Link className="btn" to={`/${path}/browse`} onClick={() => onGo()}>Look in Browse</Link>
+          </div>
+        </>
+      )}
+      {plans && <PlansDialog make={false} onClose={() => setPlans(false)} />}
+    </li>
+  );
 }
 
 // How long: a known number, or one's own in days or months.
@@ -77,7 +127,7 @@ function Take({ path, s }) {
   });
   const [paths, setPaths] = useState(kept?.paths || ALL);
   const [long, setLong] = useState(kept?.long || { n: 21, unit: 'days' });
-  const [when, setWhen] = useState(kept && kept.when.from >= key ? kept.when : { from: addDays(key, 1) });
+  const [when, setWhen] = useState(kept?.when?.from >= key ? kept.when : { from: addDays(key, 1) });
   const from = when.from < key ? key : when.from; // the page stayed open past the end of a day
   const last = lastFrom(from, long);
   const missing = paths.filter((p) => !isMade(plan, p));
@@ -90,10 +140,7 @@ function Take({ path, s }) {
       draft.set(null);
       go(`/${path}/abhyas`);
     }, 'Sign in to take your sankalp');
-  const choose = (p) => {
-    draft.set({ path, paths, long, when });
-    go(`/${p}/customise`);
-  };
+  const hold = () => draft.set({ path, paths, long, when });
   return (
     <div className="desk vow">
       <Back to={`/${path}/abhyas`}>{nameOf(path)}</Back>
@@ -104,10 +151,10 @@ function Take({ path, s }) {
       </header>
       {running.map(({ v }) => (
         <section key={v.id} className="joinin">
-          <div><b>Your {pathsName(v.paths)} sankalp is {stateOf(v, key) === 'on' ? 'going on' : 'set'}</b><p className="mut">Bring {nameOf(path)} into it, until {shortDate(v.to)}. The days you have lived stay lit.</p></div>
+          <div><b>Your {pathsName(v.paths)} sankalp is {stateOf(v, key) === 'on' ? 'going on' : 'set'}</b><p className="mut">Bring {nameOf(path)} into it, until {shortDate(v.to)}. The days you have lived stay lit.</p>{isMade(plan, path) && <p>{inShort(holds(plan, path))}</p>}</div>
           {isMade(plan, path)
             ? <button className="btn main" onClick={() => { bringIn(v, path, key, `${nameOf(path)} is in your sankalp`); draft.set(null); go(`/${path}/abhyas`); }}>Bring {nameOf(path)} in</button>
-            : <button className="btn" onClick={() => choose(path)}>Choose your {nameOf(path)}</button>}
+            : <Link className="btn" to={`/${path}/customise`} onClick={hold}>{WORDS[path].make}</Link>}
         </section>
       ))}
       <section>
@@ -116,31 +163,35 @@ function Take({ path, s }) {
           {levelsFor(path).map((l) => (
             <button key={l.name} type="button" role="radio" aria-checked={same(paths, l.paths)} onClick={() => setPaths(l.paths)}>
               <Lamps paths={l.paths} />
-              <span><b>{pathsName(l.paths)}</b><small>{l.about}</small></span>
+              <span><b>{pathsName(l.paths)}</b><small>{l.about}</small>{l.paths.some((p) => !isMade(plan, p)) && <small className="not-yet">{named(l.paths.filter((p) => !isMade(plan, p)))} not chosen yet</small>}</span>
               <em>{l.name}{l.best && <small>recommended</small>}</em>
             </button>
           ))}
         </div>
       </section>
       <section>
-        <h2>For how long?</h2>
-        <Long value={long} onChange={setLong} />
+        <h2>{missing.length ? `First, choose your ${named(missing)}` : 'This is what you take on'}</h2>
+        {missing.length > 0 && <p className="mut first">A sankalp needs something to live. What you choose here waits for you while you do it.</p>}
+        <ul className="holdings">{[...missing, ...paths.filter((p) => !missing.includes(p))].map((p) => <Holds key={p} path={p} plan={plan} onGo={hold} />)}</ul>
       </section>
-      <section>
-        <h2>When does it begin?</h2>
-        <When value={when} today={key} onChange={setWhen} />
-        {from === key && <p className="mut">What your day held before this moment is not asked of you.</p>}
-      </section>
-      <section className="vow-end">
-        <p className="vow-says">{from === key ? 'From today' : from === addDays(key, 1) ? `From tomorrow, ${fullDate(from)},` : `From ${fullDate(from)}`} to {fullDate(last)}. {daysWord(lengthOf({ from, to: last }))}.</p>
-        {ends.map(({ v }) => <p key={v.id} className="mut">Your {pathsName(v.paths)} sankalp ends when this one begins. Its days stay in your record.</p>)}
-        {missing.length ? (
-          <>
-            <p>Your {missing.map(nameOf).join(' and ')} {missing.length > 1 ? 'are' : 'is'} not chosen yet. Your choices here will wait for you.</p>
-            <button className="btn main" onClick={() => choose(missing[0])}>Choose your {nameOf(missing[0])}</button>
-          </>
-        ) : <button className="btn main" onClick={begin}>I take this sankalp</button>}
-      </section>
+      {!missing.length && (
+        <>
+          <section>
+            <h2>For how long?</h2>
+            <Long value={long} onChange={setLong} />
+          </section>
+          <section>
+            <h2>When does it begin?</h2>
+            <When value={when} today={key} onChange={setWhen} />
+            {from === key && <p className="mut">What your day held before this moment is not asked of you.</p>}
+          </section>
+          <section className="vow-end">
+            <p className="vow-says">{from === key ? 'From today' : from === addDays(key, 1) ? `From tomorrow, ${fullDate(from)},` : `From ${fullDate(from)}`} to {fullDate(last)}. {daysWord(lengthOf({ from, to: last }))}.</p>
+            {ends.map(({ v }) => <p key={v.id} className="mut">Your {pathsName(v.paths)} sankalp ends when this one begins. Its days stay in your record.</p>)}
+            <button className="btn main" onClick={begin}>I take this sankalp</button>
+          </section>
+        </>
+      )}
     </div>
   );
 }
@@ -175,6 +226,7 @@ function Standing({ path, s }) {
   const { v, state, key, days, plan, n, at, lit } = s;
   const go = useNavigate();
   const [dates, setDates] = useState(false);
+  useEffect(() => draft.set(null), []);
   const out = PATHS.filter((p) => !v.paths.includes(p));
   const next = (plan.sankalps || []).find((x) => x !== v && !x.ended && x.from > key && x.paths.includes(path));
   const past = earlier(plan, path, key);
@@ -199,6 +251,10 @@ function Standing({ path, s }) {
           <button className="btn" onClick={() => setDates(true)}>Change the days</button>
         </div>
       )}
+      <section>
+        <h2>What you live</h2>
+        <ul className="holdings">{v.paths.map((p) => <Holds key={p} path={p} plan={plan} onGo={() => draft.set({ path })} />)}</ul>
+      </section>
       {out.length > 0 && (
         <section>
           <h2>Take one more path along</h2>
@@ -208,8 +264,8 @@ function Standing({ path, s }) {
               const has = own.state === 'on' || own.state === 'soon';
               return (
                 <li key={p} className={`t-${p}`}>
-                  <p><b>{nameOf(p)}</b><small>{!isMade(plan, p) ? 'Not chosen yet' : has ? 'Its own sankalp closes, and it continues here' : `Joins ${state === 'on' ? 'from today' : 'from day 1'}, and your days stay as they are`}</small></p>
-                  {isMade(plan, p) ? <button className="btn" onClick={() => bringIn(v, p, key, `${nameOf(p)} is in your sankalp`)}>Bring it in</button> : <Link className="btn" to={`/${p}/customise`}>Choose it</Link>}
+                  <p><b>{nameOf(p)}</b>{isMade(plan, p) && <span>{inShort(holds(plan, p))}</span>}<small>{!isMade(plan, p) ? 'Not chosen yet' : has ? 'Its own sankalp closes, and it continues here' : `Joins ${state === 'on' ? 'from today' : 'from day 1'}, and your days stay as they are`}</small></p>
+                  {isMade(plan, p) ? <button className="btn" onClick={() => bringIn(v, p, key, `${nameOf(p)} is in your sankalp`)}>Bring it in</button> : <Link className="btn" to={`/${p}/customise`} onClick={() => draft.set({ path })}>Choose it</Link>}
                 </li>
               );
             })}
