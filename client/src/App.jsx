@@ -4,6 +4,7 @@ import { MODES, TABS } from './content.js';
 import Icon from './Icon.jsx';
 import Logo from './Logo.jsx';
 import Home from './home/Home.jsx';
+import { draft } from './lib/sankalp.js';
 import { startSession, useSession } from './lib/session.js';
 import { usePlayer } from './lib/player.js';
 import Bringing from './ui/Bringing.jsx';
@@ -16,6 +17,7 @@ import YogAbhyas from './yog/Abhyas.jsx';
 import { YogBrowse, YogItem } from './yog/Browse.jsx';
 import { CharyaAbhyas, CharyaCustomise } from './charya/Charya.jsx';
 import { CharyaBrowse, CharyaItem } from './charya/Browse.jsx';
+import Sankalp from './sankalp/Sankalp.jsx';
 import Track from './track/Track.jsx';
 
 // These pages come after the first one is on the screen, one by one, so opening them later never waits for the internet.
@@ -54,6 +56,7 @@ function Layout({ tab, title, modes, children }) {
   const { pathname } = useLocation();
   const { item } = usePlayer();
   const { saving, problem, auth } = useSession();
+  const drafted = !pathname.startsWith('/sankalp') && draft.get();
   useEffect(() => {
     document.title = tab === 'home' ? 'Trikalay · Gyan, Yog, Charya' : `${title} · Trikalay`;
     window.scrollTo(0, 0);
@@ -78,6 +81,7 @@ function Layout({ tab, title, modes, children }) {
       </header>
       <main className={modes ? 'has-modes' : ''}>
         {saving === 'offline' && <p className="strip" role="status">No connection. Your changes are kept on this device and will be saved when it returns.</p>}
+        {drafted && <p className="strip">Your sankalp is waiting for you. <Link className="text" to={`/sankalp/${drafted.path}`}>Back to it</Link></p>}
         {auth === 'in' && problem && <p className="strip" role="alert">We can’t reach your saved sadhana right now, so what you see here is not yours yet.</p>}
         <Suspense fallback={<Waiting />}>{children}</Suspense>
       </main>
@@ -126,6 +130,7 @@ export default function App() {
         <Route path="/you" element={<Layout tab="you" title="You"><You /></Layout>} />
         <Route path="/admin/*" element={<Layout tab="you" title="Admin"><Admin /></Layout>} />
         <Route path="/sit/:what" element={<Suspense fallback={<Waiting />}><Sit /></Suspense>} />
+        {TABS.map((t) => <Route key={`s-${t.id}`} path={`/sankalp/${t.id}`} element={<Layout tab={t.id} title="Your sankalp"><Sankalp key={t.id} path={t.id} /></Layout>} />)}
         {TABS.map((t) => <Route key={t.id} path={`/${t.id}/:mode?/:id?`} element={<PathPage t={t} />} />)}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

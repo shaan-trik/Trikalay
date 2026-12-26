@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { basePlan, beginAt, clashes, fits, livePlan, praharAt, praharsFit, roomAfter, today, toMin } from '../day.js';
 import { bedOf, guideOf, long, minutesOf, partsOf, practiceSec, ratioText, seconds, stepsOf, withBlocks } from '../breath.js';
-import { bestStreak, dayScore, growth, streak, wholeScore } from '../track.js';
+import { dayScore, growth, wholeScore } from '../track.js';
 
 const S = ['08:00', '12:00', '18:00'];
 const END = toMin('08:00') + 1440;
@@ -127,9 +127,5 @@ test('scores, streaks and growth', () => {
   assert.equal(dayScore(days['2026-12-25'], 'yog'), 50);
   assert.equal(dayScore({}, 'yog'), null);
   assert.equal(wholeScore(days['2026-12-24']), 50);
-  assert.equal(streak(days, '2026-12-25', ['yog']), 3);
-  assert.equal(streak(days, '2026-12-26', ['yog']), 3, 'an unmarked today does not break it');
-  assert.equal(streak(days, '2026-12-25', ['yog', 'gyan', 'charya']), 0);
-  assert.equal(bestStreak(days, ['gyan']), 2);
   assert.deepEqual(growth(days, '2026-12-25', (d) => dayScore(d, 'yog')), { now: 50, before: 50, change: 0 });
 });

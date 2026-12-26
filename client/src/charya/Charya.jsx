@@ -4,6 +4,7 @@ import Icon from '../Icon.jsx';
 import { mark, markMany, newId } from '../lib/marks.js';
 import { useItem } from '../lib/library.js';
 import { changePlan, useSession, useToday, whenIn } from '../lib/session.js';
+import { DayLine, Gate, useSankalp } from '../sankalp/bits.jsx';
 import Yesterday from '../ui/Yesterday.jsx';
 import { Empty, Head, Levels, Waiting, toast } from '../ui/bits.jsx';
 import { groupsOf, viewsOf, withCore } from './layout.js';
@@ -69,12 +70,26 @@ export function CharyaAbhyas() {
   const { plan } = s;
   const { key, day } = useToday();
   const [focus, setFocus] = useState(0);
+  const vow = useSankalp('charya');
   if (s.auth === 'starting' || (s.auth === 'in' && !s.ready && !s.problem)) return <Waiting />;
   if (!plan.charya.length) {
     return (
       <Empty title="Choose what you will live by" to="/charya/customise" act="Choose my first rule">
         One rule that matters to you, kept with open eyes, changes more than twenty you forget.
       </Empty>
+    );
+  }
+  if (vow.state !== 'on') {
+    return (
+      <div className="desk">
+        <Gate path="charya" s={vow} ready="Your rules are ready" />
+        {setsOf(plan.charya).map((set) => (
+          <section key={set.id}>
+            <h2>{set.name}</h2>
+            <ul className="lines-list">{set.rules.map((r) => <li key={r.id}><p>{r.name}</p></li>)}</ul>
+          </section>
+        ))}
+      </div>
     );
   }
   const core = plan.charya.filter((r) => r.core);
@@ -84,6 +99,7 @@ export function CharyaAbhyas() {
   const others = plan.charya.filter((r) => !heart.includes(r));
   return (
     <div className="desk wide">
+      <DayLine path="charya" />
       <Yesterday path="charya" />
       {!now && (
         <Head title="Which rules do you forget most?" action={null}>Choose 3 to 5 as your core, and they will stand here in front of you all day. <Link className="text" to="/charya/customise">Choose my core</Link></Head>

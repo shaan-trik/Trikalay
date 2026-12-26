@@ -271,7 +271,7 @@ function Sitting({ seq, entry, care, settle, back, trial }) {
               <p>{phase === 'paused' ? 'Paused' : telling(s, one)[0]}</p>
               <small>{phase === 'on' && telling(s, one)[1]}</small>
             </div>
-            {one.of <= BEADS && s.k !== 'settle' && <div className="beads" aria-hidden="true">{Array.from({ length: one.of }, (_, i) => <i key={i} className={i + 1 < now.breath ? 'done' : i + 1 === now.breath ? (s.k === 'rest' ? 'done' : 'here') : ''} />)}</div>}
+            {one.of <= BEADS && s.k !== 'settle' && <div className="breathbeads" aria-hidden="true">{Array.from({ length: one.of }, (_, i) => <i key={i} className={i + 1 < now.breath ? 'done' : i + 1 === now.breath ? (s.k === 'rest' ? 'done' : 'here') : ''} />)}</div>}
           </div>
           <div className="ball-foot">
             <div>

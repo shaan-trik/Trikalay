@@ -5,6 +5,7 @@ import { TABS } from '../content.js';
 import { useLibrary } from '../lib/library.js';
 import { glideLink } from '../lib/glide.js';
 import { useSession, useToday } from '../lib/session.js';
+import { stands } from '../sankalp/bits.jsx';
 import Cover from '../ui/Cover.jsx';
 import { chord } from './chord.js';
 import DayRing from './DayRing.jsx';
@@ -27,7 +28,7 @@ const PATHS = [
 
 function Today() {
   const { plan } = useSession();
-  const { day } = useToday();
+  const { day, key } = useToday();
   return (
     <nav className="home-today" aria-label="Today">
       {TABS.map((t) => {
@@ -35,7 +36,7 @@ function Today() {
         return (
           <Link key={t.id} to={`/${t.id}`} className={`t-${t.id}`} style={{ '--p': (s || 0) / 100 }}>
             <b>{t.name}</b>
-            <span>{!plan[t.id].length ? 'Choose what to live' : s == null ? 'Waiting for you' : `${s}% today`}</span>
+            <span>{!plan[t.id].length ? 'Choose what to live' : s == null ? stands(plan, t.id, key) || 'Waiting for you' : `${s}% today`}</span>
           </Link>
         );
       })}
