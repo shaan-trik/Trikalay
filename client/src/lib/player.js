@@ -1,5 +1,6 @@
 // One audio for the whole site, so it keeps playing while the person moves around.
 import { useSyncExternalStore } from 'react';
+import { maySleep, stayAwake } from './awake.js';
 import { get } from './session.js';
 
 const KEPT = 'trikalay.heard';
@@ -52,16 +53,20 @@ function make() {
   el.addEventListener('playing', () => {
     retried = false;
     set({ playing: true, problem: false });
+    stayAwake('audio');
   });
   el.addEventListener('pause', () => {
+    maySleep('audio');
     set({ playing: false });
     keep();
   });
   el.addEventListener('ended', () => {
+    maySleep('audio');
     keep();
     set({ playing: false });
   });
   el.addEventListener('error', async () => {
+    maySleep('audio');
     if (!state.item || retried) return set({ playing: false, problem: true });
     // The link may simply be old: ask for a new one and carry on from the same place.
     retried = true;
