@@ -64,7 +64,7 @@ function leave() {
 }
 
 export const call = (path, method, opts) => accounts.ask(path, method, opts);
-export const upload = (file, onProgress, path) => accounts.upload(file, onProgress, path);
+export const upload = (file, onProgress, path, signal) => accounts.upload(file, onProgress, path, signal);
 // Open pages work without an account; with one, the server also shows what is private to that person.
 export async function get(path) {
   if (state.auth === 'in') return call(path);

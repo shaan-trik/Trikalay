@@ -6,6 +6,7 @@ import Logo from './Logo.jsx';
 import Home from './home/Home.jsx';
 import { startSession, useSession } from './lib/session.js';
 import { usePlayer } from './lib/player.js';
+import Bringing from './ui/Bringing.jsx';
 import PlayerBar from './ui/PlayerBar.jsx';
 import { Toasts, Waiting } from './ui/bits.jsx';
 import { GyanAbhyas, GyanCustomise } from './gyan/Gyan.jsx';
@@ -128,7 +129,7 @@ export default function App() {
         {TABS.map((t) => <Route key={t.id} path={`/${t.id}/:mode?/:id?`} element={<PathPage t={t} />} />)}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-      <Toasts />
+      <Toasts><Bringing /></Toasts>
       {gate && <Suspense fallback={null}><Gate key={gate.why} /></Suspense>}
     </>
   );

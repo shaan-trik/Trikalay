@@ -3,14 +3,13 @@ import { long } from '../../../shared/breath.js';
 import { Dialog, Problem } from '../account/ui.jsx';
 import Icon from '../Icon.jsx';
 import { hush, listen } from '../lib/beds.js';
-import { addSound, dropSound, useSounds } from '../lib/sounds.js';
+import { dropSound, lengthOfAudio, useSounds } from '../lib/sounds.js';
 
 const mb = (n) => (n < 1048576 ? 'under 1 MB' : `${Math.round(n / 1048576)} MB`);
 
-// The person's own recordings and music: choose one, or bring a new one.
-export default function SoundPicker({ title, onPick, onClose }) {
+// The person's own recordings and music: choose one, or bring a new one, which then uploads by itself.
+export default function SoundPicker({ title, onPick, onBring, onClose }) {
   const { sounds, error } = useSounds();
-  const [going, setGoing] = useState(null);
   const [problem, setProblem] = useState('');
   const [sure, setSure] = useState(null);
   const file = useRef(null);
@@ -18,14 +17,13 @@ export default function SoundPicker({ title, onPick, onClose }) {
   const take = async (f) => {
     if (!f) return;
     setProblem('');
-    setGoing(0);
+    if (sounds && sounds.used + f.size > sounds.room) return setProblem('There is no room for this one. Delete a recording you no longer use, then try again.');
     try {
-      onPick(await addSound(f, setGoing));
+      onBring(f, await lengthOfAudio(f));
     } catch (e) {
-      setProblem(e.message || 'The upload did not work. Please try again.');
-      setGoing(null);
+      setProblem(e.message);
+      file.current.value = '';
     }
-    if (file.current) file.current.value = '';
   };
   const drop = async (f) => {
     if (sure !== f.id) return setSure(f.id);
@@ -38,11 +36,8 @@ export default function SoundPicker({ title, onPick, onClose }) {
   };
   return (
     <Dialog title={title} onClose={onClose}>
-      <button type="button" className="btn main wide" disabled={going != null} onClick={() => file.current.click()}>
-        {going == null ? 'Bring one from this device' : `Uploading, ${Math.round(going * 100)}%`}
-      </button>
+      <button type="button" className="btn main wide" onClick={() => file.current.click()}>Bring one from this device</button>
       <input ref={file} type="file" accept="audio/*,.mp3,.m4a,.ogg,.wav" hidden onChange={(e) => take(e.target.files[0])} />
-      {going != null && <progress value={going} aria-label="Upload" />}
       {(problem || error) && <Problem>{problem || 'Your audio could not be opened. Check your internet.'}</Problem>}
       {sounds?.files.length > 0 && (
         <>
