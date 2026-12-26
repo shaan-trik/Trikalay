@@ -1,6 +1,6 @@
 // Runs a sitting on one clock, the sound clock, so a bell and the breath it belongs to can never drift apart.
 // Bells are given to the sound card ahead of time, and pausing freezes the clock itself.
-import { makeBed, startBed } from './beds.js';
+import { isBed, readyBed, startBed } from './beds.js';
 import { airy, bell, knock } from './bells.js';
 
 const AHEAD = 4;
@@ -216,7 +216,7 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone, vol = 
         setTimeout(() => turn === songTurn && song.pause(), 1200);
       };
     }
-    if (!['tanpura', 'hum', 'wind'].includes(u.bed)) return () => {};
+    if (!isBed(u.bed)) return () => {};
     const g = ctx.createGain();
     g.gain.value = 0;
     g.connect(master);
@@ -288,7 +288,7 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone, vol = 
     prepare() {
       airy();
       for (const [f, len] of [[174.6, 6], [174.6, 8], [220, 5], [392, 1.6], [523.25, 1.6], [523.25, 2.4], [784, 0.3], [349.23, 2]]) bell(f, len);
-      for (const u of units) if (!u.music) makeBed(u.bed);
+      for (const u of units) if (!u.music) readyBed(u.bed);
     },
     // `from`: seconds into the sitting, when someone comes back to one they had left.
     async begin(from = 0) {

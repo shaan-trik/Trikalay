@@ -8,9 +8,15 @@ import { changePlan, getSession } from '../lib/session.js';
 
 export const BEDS = [
   { id: 'drone', name: 'Soft drone' },
-  { id: 'tanpura', name: 'Tanpura' },
+  { id: 'water', name: 'Still water' },
+  { id: 'flute', name: 'Evening flute' },
+  { id: 'santoor', name: 'Soft santoor' },
+  { id: 'keys', name: 'Slow keys' },
+  { id: 'bowls', name: 'Singing bowls' },
+  { id: 'om', name: 'Om' },
   { id: 'hum', name: 'Deep hum' },
   { id: 'wind', name: 'Soft wind' },
+  { id: 'tanpura', name: 'Tanpura' },
   { id: 'own', name: 'My music' },
   { id: 'silence', name: 'Silence' },
 ];
