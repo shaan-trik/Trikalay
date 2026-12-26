@@ -57,22 +57,22 @@ function wind(n) {
 }
 const MAKE = { tanpura: [tanpura, 9.6], hum: [hum, 20], wind: [wind, 24] };
 
-export function bedBuffer(ctx, kind) {
+// Worked out once, however often it plays.
+export function makeBed(kind) {
   if (!MAKE[kind]) return null;
   if (!made.has(kind)) {
     const [make, sec] = MAKE[kind];
     const data = make(Math.round(RATE * sec));
     const top = data.reduce((a, v) => Math.max(a, Math.abs(v)), 0.001);
-    made.set(kind, data.map((v) => (v / top) * 0.8));
+    const buffer = new AudioBuffer({ length: data.length, numberOfChannels: 1, sampleRate: RATE });
+    buffer.copyToChannel(data.map((v) => (v / top) * 0.8), 0);
+    made.set(kind, buffer);
   }
-  const data = made.get(kind);
-  const buffer = ctx.createBuffer(1, data.length, RATE);
-  buffer.copyToChannel(data, 0);
-  return buffer;
+  return made.get(kind);
 }
 export function startBed(ctx, kind, to) {
   const node = ctx.createBufferSource();
-  node.buffer = bedBuffer(ctx, kind);
+  node.buffer = makeBed(kind);
   node.loop = true;
   node.connect(to);
   node.start();

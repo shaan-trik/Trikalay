@@ -1,8 +1,12 @@
 // Runs a sitting on one clock, the sound clock, so a bell and the breath it belongs to can never drift apart.
 // Bells are given to the sound card ahead of time, and pausing freezes the clock itself.
-import { startBed } from './beds.js';
+import { makeBed, startBed } from './beds.js';
+import { airy, bell, knock } from './bells.js';
 
-const AHEAD = 10;
+const AHEAD = 4;
+const AWAY = 75; // behind a locked screen the page may wake only once a minute, so more is given out
+const FADE = 0.06; // a sound cut off at once clicks
+const PATIENCE = 12000; // how long a sitting waits for a recording that is still coming in
 const BED = 0.42;
 const UNDER = 0.16; // behind a recording
 const DRONE = 0.11;
@@ -34,91 +38,87 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone, vol = 
   let drone = null;
   let zero = 0; // the clock's time at which the sitting's zero lies
   let next = 0; // the first step whose sounds are not yet given out
-  let nodes = [];
+  let nodes = new Set();
+  let later = []; // sounds of this step that are still far off
+  let gate = null; // closes softly before the clock stops
+  let turn = 0;
+  let stalled = 0;
+  let late = 0; // what the ears hear after the clock, evened out
   let timer = 0;
   let ended = false;
   let paused = true;
   let voice = null;
-  let noise = null;
   let voiceStep = -1;
 
-  function ring(at, freq, vol, len) {
-    for (const [m, v, l] of [[1, 1, 1], [2.76, 0.42, 0.6], [5.4, 0.16, 0.3]]) {
-      const o = ctx.createOscillator();
+  // Sounds go to the sound card a few seconds before they are due, never a whole step at once.
+  const ahead = () => ctx.currentTime + (document.hidden ? AWAY : AHEAD);
+  function due(at, go) {
+    if (at > ahead()) later.push([at, go]);
+    else if (at > ctx.currentTime - 0.1) go();
+  }
+  function start(source, last, at, end, to = out) {
+    last.connect(to);
+    source.start(at);
+    if (end) source.stop(end);
+    nodes.add(source);
+    source.onended = () => {
+      nodes.delete(source);
+      last.disconnect();
+    };
+  }
+  function strike(at, buffer, vol) {
+    due(at, () => {
+      const o = ctx.createBufferSource();
       const g = ctx.createGain();
-      o.frequency.value = freq * m;
-      g.gain.setValueAtTime(0.0001, at);
-      g.gain.exponentialRampToValueAtTime(vol * v, at + 0.01);
-      g.gain.exponentialRampToValueAtTime(0.0001, at + len * l);
-      o.connect(g).connect(out);
-      o.start(at);
-      o.stop(at + len * l + 0.05);
-      nodes.push(o);
-      o.onended = () => (nodes = nodes.filter((x) => x !== o));
-    }
+      o.buffer = buffer;
+      g.gain.value = vol;
+      o.connect(g);
+      start(o, g, at);
+    });
   }
-  function tap(at, freq, vol) {
-    const o = ctx.createOscillator();
-    const g = ctx.createGain();
-    o.frequency.value = freq;
-    g.gain.setValueAtTime(0.0001, at);
-    g.gain.exponentialRampToValueAtTime(vol, at + 0.012);
-    g.gain.exponentialRampToValueAtTime(0.0001, at + 0.16);
-    o.connect(g).connect(out);
-    o.start(at);
-    o.stop(at + 0.18);
-    nodes.push(o);
-    o.onended = () => (nodes = nodes.filter((x) => x !== o));
-  }
+  const ring = (at, freq, vol, len) => strike(at, bell(freq, len), vol);
+  const tap = (at, freq, vol) => strike(at, knock(freq), vol);
   // The breath as air: rising as it comes in, falling as it goes out, for exactly as long as it lasts.
   function air(at, len, up, side, vol) {
-    if (!noise) {
-      noise = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate);
-      const d = noise.getChannelData(0);
-      let b = 0;
-      for (let n = 0; n < d.length; n++) {
-        const white = Math.random() * 2 - 1;
-        b = (b + 0.03 * white) / 1.03;
-        d[n] = b * 3 + white * 0.4;
+    due(at, () => {
+      const pan = ctx.createStereoPanner();
+      pan.pan.value = SIDE[side] || 0;
+      const end = at + len;
+      const wind = ctx.createBufferSource();
+      const band = ctx.createBiquadFilter();
+      const g = ctx.createGain();
+      wind.buffer = airy();
+      wind.loop = true;
+      band.type = 'bandpass';
+      band.Q.value = 1.3;
+      try {
+        band.frequency.automationRate = 'k-rate'; // far lighter, and the ear cannot tell
+      } catch {
+        /* an older browser */
       }
-    }
-    const pan = ctx.createStereoPanner();
-    pan.pan.value = SIDE[side] || 0;
-    pan.connect(out);
-    const end = at + len;
-    const wind = ctx.createBufferSource();
-    const band = ctx.createBiquadFilter();
-    const g = ctx.createGain();
-    wind.buffer = noise;
-    wind.loop = true;
-    band.type = 'bandpass';
-    band.Q.value = 1.3;
-    band.frequency.setValueAtTime(up ? 320 : 1250, at);
-    band.frequency.exponentialRampToValueAtTime(up ? 1350 : 260, end);
-    g.gain.setValueAtTime(0.0001, at);
-    if (up) {
-      g.gain.linearRampToValueAtTime(0.34 * vol, at + len * 0.3);
-      g.gain.linearRampToValueAtTime(0.5 * vol, at + len * 0.88);
-    } else {
-      g.gain.linearRampToValueAtTime(0.5 * vol, at + Math.min(0.35, len * 0.3));
-      g.gain.linearRampToValueAtTime(0.07 * vol, at + len * 0.9);
-    }
-    g.gain.linearRampToValueAtTime(0.0001, end);
-    wind.connect(band).connect(g).connect(pan);
-    const hum = ctx.createOscillator();
-    const h = ctx.createGain();
-    hum.frequency.setValueAtTime(up ? 130.81 : 196.22, at);
-    hum.frequency.exponentialRampToValueAtTime(up ? 196.22 : 130.81, end);
-    h.gain.setValueAtTime(0.0001, at);
-    h.gain.linearRampToValueAtTime(0.055 * vol, at + len * 0.5);
-    h.gain.linearRampToValueAtTime(0.0001, end);
-    hum.connect(h).connect(pan);
-    for (const o of [wind, hum]) {
-      o.start(at);
-      o.stop(end + 0.05);
-      nodes.push(o);
-      o.onended = () => (nodes = nodes.filter((x) => x !== o));
-    }
+      band.frequency.setValueAtTime(up ? 320 : 1250, at);
+      band.frequency.exponentialRampToValueAtTime(up ? 1350 : 260, end);
+      g.gain.setValueAtTime(0.0001, at);
+      if (up) {
+        g.gain.linearRampToValueAtTime(0.34 * vol, at + len * 0.3);
+        g.gain.linearRampToValueAtTime(0.5 * vol, at + len * 0.88);
+      } else {
+        g.gain.linearRampToValueAtTime(0.5 * vol, at + Math.min(0.35, len * 0.3));
+        g.gain.linearRampToValueAtTime(0.07 * vol, at + len * 0.9);
+      }
+      g.gain.linearRampToValueAtTime(0.0001, end);
+      wind.connect(band).connect(g).connect(pan);
+      const hum = ctx.createOscillator();
+      const h = ctx.createGain();
+      hum.frequency.setValueAtTime(up ? 130.81 : 196.22, at);
+      hum.frequency.exponentialRampToValueAtTime(up ? 196.22 : 130.81, end);
+      h.gain.setValueAtTime(0.0001, at);
+      h.gain.linearRampToValueAtTime(0.055 * vol, at + len * 0.5);
+      h.gain.linearRampToValueAtTime(0.0001, end);
+      hum.connect(h);
+      start(hum, h, at, end + 0.05, pan);
+      start(wind, pan, at, end + 0.06);
+    });
   }
   function breathe(s, at) {
     if (breath !== 'bells' && (s.k === 'in' || s.k === 'out')) air(at, s.sec, s.k === 'in', s.side, breath === 'soft' ? 0.55 : 1);
@@ -215,13 +215,56 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone, vol = 
       node.stop(ctx.currentTime + 4);
     };
   }
+  // Where sounds go. A skip closes this one softly and opens another.
+  function open() {
+    const from = ctx.createDynamicsCompressor();
+    from.connect(master);
+    return from;
+  }
+  // Soft on the way out, and only then does the clock stop.
+  function still() {
+    const mine = ++turn;
+    gate.gain.cancelScheduledValues(ctx.currentTime);
+    gate.gain.setTargetAtTime(0, ctx.currentTime, FADE / 4);
+    return new Promise((done) => setTimeout(() => done(mine === turn ? ctx.suspend() : null), FADE * 1000 + 20));
+  }
+  async function move() {
+    turn += 1;
+    await ctx.resume();
+    gate.gain.cancelScheduledValues(ctx.currentTime);
+    gate.gain.setTargetAtTime(1, ctx.currentTime, FADE / 3);
+  }
+  // A recording that is still coming in holds the whole sitting, so voice, bells and breath stay together.
+  function wait() {
+    if (paused || ended || stalled || voiceStep < 0) return;
+    stalled = setTimeout(carryOn, PATIENCE);
+    still();
+  }
+  function carryOn() {
+    if (!stalled) return;
+    clearTimeout(stalled);
+    stalled = 0;
+    if (!paused) move();
+  }
+  // A call, or another app, may stop the sound card. It is started again as soon as that is allowed.
+  function wake() {
+    if (ctx && !paused && !ended && !stalled && ctx.state !== 'running' && ctx.state !== 'closed') move().catch(() => {});
+    work();
+  }
   function work() {
     if (!ctx || paused || ended) return;
-    while (next < steps.length && zero + starts[next] < ctx.currentTime + AHEAD) soundsOf(next++);
+    const until = ahead();
+    while (next < steps.length && zero + starts[next] < until) soundsOf(next++);
+    if (later.length) {
+      const ready = later.filter(([at]) => at <= until);
+      later = later.filter(([at]) => at > until);
+      ready.forEach(([at, go]) => due(at, go));
+    }
     guide();
     if (ctx.currentTime - zero >= total) {
       ended = true;
       clearInterval(timer);
+      document.removeEventListener('visibilitychange', wake);
       guide();
       onEnd();
     }
@@ -229,14 +272,26 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone, vol = 
 
   return {
     total,
+    // Made while the person still reads the card, so nothing has to be worked out in the middle of a breath.
+    prepare() {
+      airy();
+      for (const [f, len] of [[174.6, 6], [174.6, 8], [220, 5], [392, 1.6], [523.25, 1.6], [523.25, 2.4], [784, 0.3], [349.23, 2]]) bell(f, len);
+      for (const u of units) if (!u.music) makeBed(u.bed);
+    },
     // `from`: seconds into the sitting, when someone comes back to one they had left.
     async begin(from = 0) {
-      ctx = new (window.AudioContext || window.webkitAudioContext)();
+      // Room to breathe for the sound card: this is not a game, so a steady sound matters more than an instant one.
+      ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 0.12 });
       master = ctx.createGain();
       master.gain.value = vol;
-      master.connect(ctx.destination);
-      out = ctx.createDynamicsCompressor();
-      out.connect(master);
+      gate = ctx.createGain();
+      // Music, bells and breath together may pass full volume, which would crackle. This holds them just under it.
+      const roof = ctx.createDynamicsCompressor();
+      for (const [k, v] of [['threshold', -3], ['knee', 0], ['ratio', 20], ['attack', 0.002], ['release', 0.15]]) roof[k].value = v;
+      const even = ctx.createGain();
+      even.gain.value = 0.82; // the browser lifts what passes through a compressor
+      master.connect(gate).connect(roof).connect(even).connect(ctx.destination);
+      out = open();
       if (tone) {
         drone = ctx.createGain();
         drone.gain.value = 0;
@@ -266,7 +321,12 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone, vol = 
         return el;
       };
       const said = units.find((u) => u.voice);
-      if (said) voice = touch(said.voice);
+      if (said) {
+        voice = touch(said.voice);
+        voice.preload = 'auto';
+        voice.addEventListener('waiting', wait);
+        for (const e of ['playing', 'error', 'ended']) voice.addEventListener(e, carryOn);
+      }
       const sung = units.find((u) => u.music);
       if (sung) {
         song = touch(sung.music);
@@ -287,24 +347,29 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone, vol = 
       zero = ctx.currentTime + 0.15 - from;
       next = Math.max(0, starts.findIndex((x) => x >= from));
       paused = false;
+      ctx.onstatechange = wake;
+      document.addEventListener('visibilitychange', wake);
       timer = setInterval(work, 250);
       work();
     },
     at: elapsed,
     now() {
       // What is seen waits for what is heard, as wireless earphones play a little late.
-      const t = Math.max(0, elapsed() - Math.min(0.5, ctx?.outputLatency || 0));
+      late += (Math.min(0.5, ctx?.outputLatency || 0) - late) * 0.03;
+      const t = Math.max(0, elapsed() - late);
       const i = indexAt(t);
-      return { i, step: steps[i], into: t - starts[i], left: starts[i] + steps[i].sec - t, t };
+      return { i, step: steps[i], into: t - starts[i], left: starts[i] + steps[i].sec - t, t, waiting: !!stalled };
     },
     async pause() {
       paused = true;
       voice?.pause();
       song?.pause();
-      await ctx?.suspend();
+      clearTimeout(stalled);
+      stalled = 0;
+      if (ctx) await still();
     },
     async resume() {
-      await ctx?.resume();
+      await move();
       paused = false;
       if (units[behind.step]?.music) song.play().catch(() => {});
       work();
@@ -319,8 +384,17 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone, vol = 
       const i = indexAt(elapsed());
       const to = steps.findIndex((s, n) => (steps[i].k === 'settle' ? n > i : s.step > steps[i].step));
       if (to < 0) return;
-      nodes.forEach((o) => o.stop());
-      nodes = [];
+      carryOn();
+      const old = out;
+      const gone = ctx.createGain();
+      old.disconnect();
+      old.connect(gone).connect(master);
+      gone.gain.setTargetAtTime(0, ctx.currentTime, FADE / 4);
+      nodes.forEach((o) => o.stop(ctx.currentTime + FADE * 1.5));
+      nodes.clear();
+      setTimeout(() => gone.disconnect(), 400);
+      later = [];
+      out = open();
       zero = ctx.currentTime - starts[to] + 0.1;
       next = to;
       voiceStep = -1;
@@ -331,7 +405,13 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone, vol = 
       voice?.pause();
       song?.pause();
       // After a full sitting the last bells ring out before the sound is let go.
-      if (ctx) setTimeout(() => ctx.close().catch(() => {}), ended ? 15000 : 0);
+      document.removeEventListener('visibilitychange', wake);
+      clearTimeout(stalled);
+      if (!ctx) return;
+      ctx.onstatechange = null;
+      if (!ended && !paused) gate.gain.setTargetAtTime(0, ctx.currentTime, FADE / 4);
+      paused = true;
+      setTimeout(() => ctx.close().catch(() => {}), ended ? 15000 : FADE * 1000 + 40);
     },
   };
 }

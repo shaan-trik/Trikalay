@@ -4,6 +4,7 @@ import { long, practicesIn, seconds, stepsOf } from '../../../shared/breath.js';
 import { PRAHARS, clock, lasting, roomAfter } from '../../../shared/day.js';
 import { arcs, start as startNow, wayOut } from '../../../shared/follow.js';
 import Icon from '../Icon.jsx';
+import { maySleep, stayAwake } from '../lib/awake.js';
 import { linksOfSounds } from '../lib/sounds.js';
 import { useItem } from '../lib/library.js';
 import { mark, setToday, shiftToday } from '../lib/marks.js';
@@ -104,20 +105,14 @@ function Sitting({ seq, entry, care, settle, back, trial }) {
     return () => run.current?.close();
   }, []);
 
-  // The screen stays awake while a sitting runs.
+  // The screen stays on while a sitting runs. It is asked for in the tap that starts it.
+  useEffect(() => (phase === 'on' ? () => maySleep('sitting') : undefined), [phase]);
+
+  // The sounds are worked out while the card is still being read.
   useEffect(() => {
-    if (phase !== 'on' || !navigator.wakeLock) return undefined;
-    let lock = null;
-    let off = false;
-    const take = () => !document.hidden && navigator.wakeLock.request('screen').then((l) => (off ? l.release() : (lock = l)), () => {});
-    take();
-    document.addEventListener('visibilitychange', take);
-    return () => {
-      off = true;
-      document.removeEventListener('visibilitychange', take);
-      lock?.release();
-    };
-  }, [phase]);
+    const t = setTimeout(() => createSitting(steps, {}).prepare(), 300);
+    return () => clearTimeout(t);
+  }, [steps]);
 
   useEffect(() => {
     if (phase !== 'on') return undefined;
@@ -131,10 +126,10 @@ function Sitting({ seq, entry, care, settle, back, trial }) {
       const e = f * f * (3 - 2 * f);
       look.current.open = s.k === 'in' ? e : s.k === 'hold' ? 1 : s.k === 'out' ? 1 - e : s.k === 'pause' ? 0 : s.k === 'fast' ? beat(into, s) : 0.75 + 0.2 * Math.sin(n.t * 0.5);
       look.current.glow = s.k === 'hold' ? 1 : 0.55 + look.current.open * 0.4;
-      const tag = `${n.i}:${Math.ceil(n.left)}`;
+      const tag = `${n.i}:${Math.ceil(n.left)}:${n.waiting}`;
       if (tag !== shown) {
         shown = tag;
-        setNow({ step: s, left: Math.ceil(n.left), t: n.t, breath: s.n ?? steps.slice(0, n.i).findLast((x) => x.step === s.step && x.n)?.n });
+        setNow({ step: s, left: Math.ceil(n.left), t: n.t, waiting: n.waiting, breath: s.n ?? steps.slice(0, n.i).findLast((x) => x.step === s.step && x.n)?.n });
       }
       id = requestAnimationFrame(loop);
     };
@@ -162,6 +157,7 @@ function Sitting({ seq, entry, care, settle, back, trial }) {
     setPhase('after');
   };
   const begin = async (place) => {
+    stayAwake('sitting');
     try {
       localStorage.setItem(SOUND, JSON.stringify(sound));
     } catch {
@@ -177,6 +173,7 @@ function Sitting({ seq, entry, care, settle, back, trial }) {
         setToday(key, startNow(day.live || {}, live, day, entry.id, min));
       }
     } catch {
+      maySleep('sitting');
       setProblem('Your browser did not let the sound begin. Please tap Begin once more.');
     }
   };
@@ -185,6 +182,7 @@ function Sitting({ seq, entry, care, settle, back, trial }) {
     setPhase('paused');
   };
   const on = async () => {
+    stayAwake('sitting');
     await run.current.resume();
     setPhase('on');
   };
@@ -291,7 +289,7 @@ function Sitting({ seq, entry, care, settle, back, trial }) {
         <>
           <div className="sit-word" key={`${s.k}${s.n || ''}${s.step}`}>
             <p>{phase === 'paused' ? 'Paused' : telling(s)[0]}</p>
-            <small>{phase === 'on' && telling(s)[1]}</small>
+            <small>{phase === 'on' && (now.waiting ? 'The recording is still loading' : telling(s)[1])}</small>
           </div>
           <div className={`sit-foot${bare && phase === 'on' ? ' bare' : ''}`}>
             <p>{placeIn(s, steps)}{', '}{now.left > 59 ? `${time(now.left)} left` : `${now.left} s`}</p>
