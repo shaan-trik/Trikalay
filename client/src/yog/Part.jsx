@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { FAST, GRADES, IDEAL, bedOf, blockOf, guideOf, long, ownWay, partsOf, practiceSec, ratioText, setsOf } from '../../../shared/breath.js';
+import { COUNTS, FAST, GRADES, LEAST, REST, bedOf, blockOf, byCount, guideOf, isByCount, long, ownWay, partsOf, practiceSec, setsOf } from '../../../shared/breath.js';
 import { isGroup } from '../../../shared/groups.js';
 import Icon from '../Icon.jsx';
 import { hush, listen } from '../lib/beds.js';
@@ -11,17 +11,10 @@ import { Length, Num, Pick } from '../ui/numbers.jsx';
 import SoundPicker from './Sound.jsx';
 import { BEDS, CALM, aboutPart, blockName, spreadCount, startOf } from './sequences.js';
 
-const isIdeal = (b) => b.ideal ?? (b.ratio[1] === b.ratio[0] * 4 && b.ratio[2] === b.ratio[0] * 2);
-
-function Bar({ ratio, label }) {
+// One breath, drawn as long as it lasts.
+function Bar({ ratio }) {
   const names = ['In', 'Hold', 'Out'];
-  return (
-    <div className="ratio">
-      <span>{label}</span>
-      <div aria-hidden="true">{ratio.map((n, i) => n > 0 && <i key={i} className={`r${i}`} style={{ flexGrow: n }}>{names[i]}</i>)}</div>
-      <b>{ratioText(ratio)}</b>
-    </div>
-  );
+  return <div className="ratio" role="img" aria-label={ratio.map((n, i) => n > 0 && `${names[i]} ${n} seconds`).filter(Boolean).join(', ')}>{ratio.map((n, i) => n > 0 && <i key={i} className={`r${i}`} style={{ flexGrow: n }}><b>{n}</b>{names[i]}</i>)}</div>;
 }
 // One question. It shows its answer, and opens only when it is asked.
 export function Ask({ q, answer, open, onOpen, locked, children }) {
@@ -52,8 +45,10 @@ function What({ st, set }) {
     else set({ ...structuredClone(startOf('pranayam')), fast: undefined });
   };
   const calm = (n) => {
-    if (n === 'Matrika-baddha') set({ name: n, breath: { ...st.breath, alternate: false, rounds: 2, sets: 1 } });
-    else set({ name: n, breath: { ...st.breath, alternate: true, ...(st.name === 'Matrika-baddha' && { rounds: 12, sets: 1 }) } });
+    const b = st.breath;
+    const ratio = isByCount(b.ratio) ? b.ratio : byCount(Math.max(LEAST, b.ratio[0]));
+    if (n === 'Matrika-baddha') set({ name: n, breath: { ...b, ratio, matra: 1, alternate: false, rounds: 2, sets: 1 } });
+    else set({ name: n, breath: { ...b, ratio, matra: 1, alternate: true, ...(st.name === 'Matrika-baddha' && { rounds: 12, sets: 1 }) } });
   };
   return (
     <>
@@ -99,7 +94,8 @@ function HowLong({ st, set }) {
     const b = st.breath;
     const to = (p) => set({ breath: { ...b, ...p } });
     const total = b.rounds * b.sets;
-    const ideal = isIdeal(b);
+    const fits = isByCount(b.ratio) && (b.matra || 1) === 1;
+    const pick = (n) => to({ ratio: byCount(n), matra: 1 });
     const word = b.ratio[1] > 0 ? 'Kumbhaks' : 'Breaths';
     const count = (n) => {
       const sets = partsOf(n).filter((d) => d <= b.sets).at(-1);
@@ -107,25 +103,19 @@ function HowLong({ st, set }) {
     };
     return (
       <>
-        <Pick
-          label="Your ratio" value={ideal ? 'ideal' : 'own'}
-          options={[{ id: 'ideal', name: 'Ideal, 1 : 4 : 2' }, { id: 'own', name: 'My own' }]}
-          onPick={(id) => to(id === 'ideal' ? { ideal: true, ratio: [b.ratio[0], b.ratio[0] * 4, b.ratio[0] * 2] } : { ideal: false })}
-        />
-        {ideal ? (
-          <div className="counts">
-            <Num label="Breathe in" value={b.ratio[0]} min={1} max={40} onChange={(n) => to({ ideal: true, ratio: [n, n * 4, n * 2] })} />
-            <p className="follow">Hold {b.ratio[1]}<br />Breathe out {b.ratio[2]}</p>
-          </div>
-        ) : (
+        {b.ratio[1] > 0 ? (
           <>
-            <div className="counts three">
-              {['Breathe in', 'Hold', 'Breathe out'].map((l, i) => <Num key={l} label={l} value={b.ratio[i]} min={i === 1 ? 0 : 1} max={[40, 160, 80][i]} onChange={(v) => to({ ideal: false, ratio: b.ratio.with(i, v) })} />)}
-            </div>
-            <Bar ratio={b.ratio} label="Yours" />
-            <Bar ratio={IDEAL} label="Ideal" />
+            <Pick label="Your count, in 1 : 4 : 2" value={fits ? b.ratio[0] : null} options={COUNTS.map((n) => ({ id: n, name: String(n) }))} onPick={pick} />
+            <Num label="Or any other count" value={fits ? b.ratio[0] : LEAST} min={LEAST} max={40} onChange={pick} />
+            {!fits && <p className="mut">This part still runs in {b.ratio.join('-')}. Choose a count and it will follow 1 : 4 : 2.</p>}
           </>
+        ) : (
+          <div className="counts">
+            {['Breathe in', '', 'Breathe out'].map((l, i) => l && <Num key={l} label={`${l}, seconds`} value={b.ratio[i]} min={1} max={60} onChange={(v) => to({ ratio: b.ratio.with(i, v) })} />)}
+          </div>
         )}
+        <Bar ratio={b.ratio.map((n) => n * (b.matra || 1))} />
+        <p className="mut">One breath takes {long(b.ratio.reduce((a, n) => a + n, 0) * (b.matra || 1) + REST)}, with a short rest at its end.</p>
         {b.ratio[1] > 0 && <p className="mut">Let the hold grow slowly, with your teacher.</p>}
         <Num label={`${word} in all`} value={total} min={1} max={400} onChange={count} />
         {partsOf(total, 12).length > 1 && <Pick label="Split it" value={b.sets} options={splits(total, 12, (d) => total / d)} onPick={(sets) => to({ sets, rounds: total / sets })} />}
@@ -172,7 +162,7 @@ function Fine({ locked, st, set, block, setBlock, settle }) {
   const b = !guideOf(st) && st.breath;
   const to = (p) => set({ breath: { ...b, ...p } });
   const spread = () => {
-    const undo = spreadCount({ ratio: b.ratio, matra: b.matra, ideal: isIdeal(b) });
+    const undo = spreadCount({ ratio: b.ratio, matra: b.matra });
     toast(`${b.ratio.join('-')} is now used in all your practices`, undo);
   };
   if (!b && isGroup(block)) return null;
@@ -183,7 +173,6 @@ function Fine({ locked, st, set, block, setBlock, settle }) {
         {!isGroup(block) && <Quiet label="Quiet before it begins" value={block.ready} usual={settle} onChange={(ready) => setBlock({ ready })} />}
         {b && (
           <>
-            <Num label="One count, seconds" value={b.matra} min={0.5} max={3} step={0.1} whole={false} onChange={(matra) => to({ matra })} />
             <label className="check"><input type="checkbox" checked={b.alternate} onChange={(e) => to({ alternate: e.target.checked })} /><span>Alternate the nostrils</span></label>
             {b.ratio[1] > 0 && <button type="button" className="btn" onClick={spread}>Use {b.ratio.join('-')} in all my practices</button>}
             <details>

@@ -40,8 +40,8 @@ export const STARTER = [
     kind: 'pranayam', breath: { ratio: [4, 0, 4], rounds: 24, alternate: false }, care: 'Breathe softly through the nose. If the count feels tight, let it go and breathe normally.',
     how: ['Breathe in through both nostrils for four counts.', 'Breathe out for four counts.', 'Keep the sound of the breath so soft that only you can hear it.'],
   }),
-  practice('Nadi Shodhan, first ratio', 'नाडी शोधन', 'Pranayam', 'Alternate nostril breath with a very short hold.', {
-    kind: 'pranayam', breath: { ratio: [4, 4, 8], rounds: 12, alternate: true }, care: CARE,
+  practice('Nadi Shodhan', 'नाडी शोधन', 'Pranayam', 'Alternate nostril breath, in 1 : 4 : 2.', {
+    kind: 'pranayam', breath: { ratio: [4, 16, 8], rounds: 12, alternate: true }, care: CARE,
     how: ['Close the right nostril and breathe in through the left.', 'Hold gently, without force.', 'Close the left nostril and breathe out through the right.', 'Next round, begin from the other side.'],
   }),
   practice('Light in the heart', 'ज्योति ध्यान', 'Dhyan', 'A quiet visualisation of a steady flame.', {

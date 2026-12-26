@@ -8,9 +8,15 @@ import { changePlan, getSession } from '../lib/session.js';
 
 export const BEDS = [
   { id: 'drone', name: 'Soft drone' },
-  { id: 'tanpura', name: 'Tanpura' },
+  { id: 'water', name: 'Still water' },
+  { id: 'flute', name: 'Evening flute' },
+  { id: 'santoor', name: 'Soft santoor' },
+  { id: 'keys', name: 'Slow keys' },
+  { id: 'bowls', name: 'Singing bowls' },
+  { id: 'om', name: 'Om' },
   { id: 'hum', name: 'Deep hum' },
   { id: 'wind', name: 'Soft wind' },
+  { id: 'tanpura', name: 'Tanpura' },
   { id: 'own', name: 'My music' },
   { id: 'silence', name: 'Silence' },
 ];
@@ -18,7 +24,7 @@ export const CALM = ['Nadi Shodhan', 'Matrika-baddha'];
 
 // A new part can be sat with as it is. Every question already has a gentle answer.
 const START = {
-  pranayam: { name: 'Nadi Shodhan', breath: { ratio: [4, 4, 8], rounds: 12, matra: 1, alternate: true, sets: 1, rest: 30 } },
+  pranayam: { name: 'Nadi Shodhan', breath: { ratio: [4, 16, 8], rounds: 12, matra: 1, alternate: true, sets: 1, rest: 30 } },
   dhyan: { name: 'Meditation', sec: 1200 },
   yoga: { name: 'Surya Namaskar', rounds: { n: 12, sec: 50, rest: 0 } },
   ritual: { name: 'Ritual', sec: 600 },
@@ -91,9 +97,9 @@ export function copySequence(q) {
   return copy;
 }
 // The same count for every calm pranayam in every practice that is not locked. Gives back how to undo it.
-export function spreadCount({ ratio, matra, ideal }) {
+export function spreadCount({ ratio, matra }) {
   const before = getSession().plan.sequences;
-  const all = (q) => (q.lock ? q : { ...q, blocks: q.blocks.map((b) => ({ ...b, steps: b.steps.map((s) => (s.breath && s.breath.ratio[1] > 0 ? { ...s, breath: { ...s.breath, ratio, matra, ideal } } : s)) })) });
+  const all = (q) => (q.lock ? q : { ...q, blocks: q.blocks.map((b) => ({ ...b, steps: b.steps.map((s) => (s.breath && s.breath.ratio[1] > 0 ? { ...s, breath: { ...s.breath, ratio, matra } } : s)) })) });
   changePlan((p) => p.sequences.map(all).reduce(withSequence, p));
   return () => changePlan((p) => before.reduce(withSequence, p));
 }

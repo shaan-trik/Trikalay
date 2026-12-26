@@ -1,5 +1,15 @@
-// The sounds that can play behind a practice, made here in code so nothing has to be downloaded.
-// Each is one loop whose end meets its beginning.
+// The sounds that can play behind a practice. Each is one loop whose end meets its beginning.
+// Some are made here in code. The music is our own too, and comes as a file.
+import bowls from '../assets/beds/bowls.mp3';
+import flute from '../assets/beds/flute.mp3';
+import keys from '../assets/beds/keys.mp3';
+import om from '../assets/beds/om.mp3';
+import santoor from '../assets/beds/santoor.mp3';
+import water from '../assets/beds/water.mp3';
+
+const FILES = { water, bowls, flute, santoor, keys, om };
+const LOOP = 64; // seconds of music in a file. It has half a second more on both sides, so the join is never at its edge
+const LIFT = 2; // the files are quieter than what is made in code
 const RATE = 22050;
 const made = new Map();
 
@@ -70,13 +80,48 @@ export function makeBed(kind) {
   }
   return made.get(kind);
 }
+const coming = new Map();
+function bringBed(kind) {
+  if (!coming.has(kind)) {
+    const got = fetch(FILES[kind]).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status))))
+      .then((data) => new OfflineAudioContext(1, 1, 44100).decodeAudioData(data));
+    got.catch(() => coming.delete(kind)); // it may be asked for again
+    coming.set(kind, got);
+  }
+  return coming.get(kind);
+}
+export const isBed = (kind) => !!(MAKE[kind] || FILES[kind]);
+// Have it at hand before it is needed.
+export const readyBed = (kind) => (FILES[kind] ? bringBed(kind).catch(() => {}) : makeBed(kind));
+
 export function startBed(ctx, kind, to) {
   const node = ctx.createBufferSource();
-  node.buffer = makeBed(kind);
   node.loop = true;
-  node.connect(to);
-  node.start();
-  return node;
+  if (MAKE[kind]) {
+    node.buffer = makeBed(kind);
+    node.connect(to);
+    node.start();
+    return node;
+  }
+  const lift = ctx.createGain();
+  lift.gain.value = LIFT;
+  node.connect(lift).connect(to);
+  node.loopStart = 0.5;
+  node.loopEnd = 0.5 + LOOP;
+  let on = false;
+  let gone = false;
+  bringBed(kind).then((buffer) => {
+    if (gone || ctx.state === 'closed') return;
+    node.buffer = buffer;
+    node.start(0, 0.5);
+    on = true;
+  }, () => {});
+  return {
+    stop(at) {
+      gone = true;
+      if (on) node.stop(at);
+    },
+  };
 }
 
 /* ---- a few seconds of a sound, to choose it by ear ---- */
@@ -85,7 +130,7 @@ export function hush() {
   sample?.();
   sample = null;
 }
-export function listen(kind, link) {
+export async function listen(kind, link) {
   hush();
   const len = 7;
   if (link) {
@@ -98,7 +143,11 @@ export function listen(kind, link) {
     };
     return;
   }
-  if (!MAKE[kind]) return;
+  if (!isBed(kind)) return;
+  let left = false;
+  sample = () => (left = true);
+  await readyBed(kind);
+  if (left) return;
   const ctx = new (window.AudioContext || window.webkitAudioContext)();
   const gain = ctx.createGain();
   gain.connect(ctx.destination);
