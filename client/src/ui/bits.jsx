@@ -99,7 +99,7 @@ export function Stepper({ label, value, min, max, step = 1, onChange, unit }) {
 // "Added", with the way back. Undo instead of "are you sure?".
 let say = () => {};
 export const toast = (text, undo) => say({ text, undo, n: Date.now() });
-export function Toasts() {
+export function Toasts({ children }) {
   const [t, setT] = useState(null);
   say = setT;
   useEffect(() => {
@@ -108,13 +108,16 @@ export function Toasts() {
     return () => clearTimeout(x);
   }, [t]);
   return (
-    <div className="toasts" role="status">
-      {t?.text && (
-        <div className="toast" key={t.n}>
-          <span>{t.text}</span>
-          {t.undo && <button onClick={() => { t.undo(); setT(null); }}>Undo</button>}
-        </div>
-      )}
+    <div className="toasts">
+      <div role="status">
+        {t?.text && (
+          <div className="toast" key={t.n}>
+            <span>{t.text}</span>
+            {t.undo && <button onClick={() => { t.undo(); setT(null); }}>Undo</button>}
+          </div>
+        )}
+      </div>
+      {children}
     </div>
   );
 }

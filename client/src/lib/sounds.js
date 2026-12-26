@@ -50,11 +50,9 @@ export const lengthOfAudio = (file) => new Promise((done, fail) => {
   a.src = url;
 });
 
-export async function addSound(file, onProgress) {
-  const sec = await lengthOfAudio(file);
-  const name = file.name.replace(/\.[a-z0-9]{2,4}$/i, '');
-  const f = await upload(file, onProgress, `/keep/sounds?name=${encodeURIComponent(name)}&sec=${sec}`);
-  if (kept) set({ ...kept, files: [f, ...kept.files], used: kept.used + f.size });
+export async function addSound({ file, name, sec, uid }, onProgress, signal) {
+  const f = await upload(file, onProgress, `/keep/sounds?name=${encodeURIComponent(name)}&sec=${sec}`, signal);
+  if (kept?.uid === uid) set({ ...kept, files: [f, ...kept.files], used: kept.used + f.size });
   return f;
 }
 export async function dropSound(f) {

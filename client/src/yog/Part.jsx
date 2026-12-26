@@ -2,8 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { FAST, GRADES, IDEAL, bedOf, blockOf, guideOf, long, ownWay, partsOf, practiceSec, ratioText, setsOf } from '../../../shared/breath.js';
 import Icon from '../Icon.jsx';
 import { hush, listen } from '../lib/beds.js';
+import { bring, leaveOpen, useBringing } from '../lib/bringing.js';
 import { useSounds } from '../lib/sounds.js';
 import { toast } from '../ui/bits.jsx';
+import { howFar } from '../ui/Bringing.jsx';
 import { Length, Num, Pick } from '../ui/numbers.jsx';
 import SoundPicker from './Sound.jsx';
 import { BEDS, CALM, aboutPart, blockName, spreadCount, startOf } from './sequences.js';
@@ -197,18 +199,21 @@ function Fine({ locked, st, set, block, setBlock, settle }) {
 
 function Hear({ st, set }) {
   const { sounds } = useSounds();
+  const coming = useBringing();
   const [pick, setPick] = useState(null); // voice | music
   useEffect(() => hush, []);
   const by = guideOf(st);
   const bed = bedOf(st);
   const guide = (id) => {
     hush();
+    if (id !== 'voice') leaveOpen(`${st.id} voice`);
     if (id === 'bells') set({ guide: 'bells', ...(by === 'voice' && !ownWay(st) && !st.sec && { sec: 600 }) });
     else if (id === 'item') set({ guide: undefined, voice: undefined });
     else if (st.voice) set({ guide: undefined, sec: by === 'voice' ? st.sec : st.voice.sec });
     else setPick('voice');
   };
   const behind = (id) => {
+    if (id !== 'own') leaveOpen(`${st.id} music`);
     if (id === 'own') {
       hush();
       if (st.music) set({ bed: id });
@@ -218,11 +223,19 @@ function Hear({ st, set }) {
     set({ bed: id });
     listen(id);
   };
-  const chosen = (f) => {
+  const put = (what) => (f) => {
     const s = { id: f.id, name: f.name, sec: f.sec };
-    if (pick === 'voice') set({ voice: s, guide: undefined, sec: f.sec, sets: 1 });
+    if (what === 'voice') set({ voice: s, guide: undefined, sec: f.sec, sets: 1 });
     else set({ music: s, bed: 'own' });
+  };
+  const chosen = (f) => {
+    leaveOpen(`${st.id} ${pick}`);
+    put(pick)(f);
     setPick(null);
+  };
+  const Coming = ({ what }) => {
+    const x = coming.find((y) => y.into === `${st.id} ${what}`);
+    return x ? <p className="mut">{x.problem ? `${x.name} is not here yet. ${x.problem}` : `${x.name} is on its way, ${howFar(x).toLowerCase()}. It will take its place here by itself.`}</p> : null;
   };
   const Row = ({ s, what }) => (
     <div className="mine">
@@ -237,9 +250,11 @@ function Hear({ st, set }) {
         options={[{ id: 'bells', name: st.breath || st.fast ? 'Bells for the breath' : 'Bells' }, ...(st.item && !ownWay(st) ? [{ id: 'item', name: 'Its own audio' }] : []), { id: 'voice', name: 'My recording' }]}
       />
       {by === 'voice' && <Row s={st.voice} what="voice" />}
+      {Coming({ what: 'voice' })}
       <Pick label="What plays behind it" value={bed} onPick={behind} options={BEDS} />
       {bed === 'own' && st.music && <Row s={st.music} what="music" />}
-      {pick && <SoundPicker title={pick === 'voice' ? 'Your recording' : 'Your music'} onPick={chosen} onClose={() => setPick(null)} />}
+      {Coming({ what: 'music' })}
+      {pick && <SoundPicker title={pick === 'voice' ? 'Your recording' : 'Your music'} onPick={chosen} onBring={(file, sec) => { bring({ file, sec, into: `${st.id} ${pick}`, onDone: put(pick) }); setPick(null); }} onClose={() => setPick(null)} />}
     </>
   );
 }
