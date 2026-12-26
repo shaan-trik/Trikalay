@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { long, practicesIn } from '../../../shared/breath.js';
 import { PRAHARS, basePlan, clock, lasting, onDay } from '../../../shared/day.js';
@@ -13,6 +13,7 @@ import { useDrag } from '../ui/Sortable.jsx';
 import { Waiting, toast } from '../ui/bits.jsx';
 import { Length } from '../ui/numbers.jsx';
 import { ItemPanel, PraharPanel, SleepPanel } from './Item.jsx';
+import PraharHead, { Times } from './PraharHead.jsx';
 import { DayMenu, PlansDialog } from './Plans.jsx';
 import { addToDay, changeDayPlan as change, madeFrom, newSequence, saveSequence, seqLength, stepOf, faceOf } from './sequences.js';
 
@@ -59,8 +60,6 @@ function Trouble({ t, onFix, locked }) {
   );
 }
 
-const FREE = 45; // minutes of free time worth showing
-
 export default function YogCustomise() {
   const s = useSession();
   const { plan } = s;
@@ -75,19 +74,35 @@ export default function YogCustomise() {
   const { lock } = now;
   const sleep = sleepOf(plan);
   const line = basePlan(plan.yog, plan.starts);
-  const rows = [
-    ...PRAHARS.flatMap((p, i) => [{ id: `prahar-${i}`, head: i }, ...line.filter((x) => x.prahar === i)]),
-    ...(sleep ? [sleep] : []),
-  ];
+  const inPrahar = (i) => line.filter((x) => x.prahar === i);
+  // The parts of the day that are open: one at a time, and one more while something is dragged into it.
+  const [unfolded, setOpen] = useState(null);
+  const linked = () => {
+    const id = params.get('open');
+    const i = id === 'sleep' ? 2 : /^prahar-[0-2]$/.test(id || '') ? Number(id.slice(-1)) : line.find((x) => x.id === id)?.prahar;
+    return i == null ? [] : [i];
+  };
+  const open = unfolded ?? linked();
+  const rows = PRAHARS.flatMap((p, i) => [{ id: `prahar-${i}`, head: i }, ...(open.includes(i) ? [...inPrahar(i), ...(i === 2 && sleep ? [sleep] : [])] : [])]);
   const onDrop = (from, to) => {
     const x = rows[from];
     const above = rows.toSpliced(from, 1).slice(0, to);
     const { head: prahar } = above.findLast((r) => r.head != null);
-    const index = above.filter((r) => r.head == null && r.id !== 'sleep' && r.prahar === prahar).length;
+    // Dropped on a closed part of the day, it goes to its end.
+    const index = open.includes(prahar) ? above.filter((r) => r.head == null && r.id !== 'sleep' && r.prahar === prahar).length : inPrahar(prahar).filter((y) => y.id !== x.id).length;
+    setOpen([prahar]);
     const yog = moveTo(plan.yog, plan.starts, x.id, prahar, index);
     change((p) => ({ ...p, yog }), `${x.name} is now at ${clock(basePlan(yog, plan.starts).find((y) => y.id === x.id).start)}`);
   };
   const { drag, press, slide, click } = useDrag({ list, first: 1, onDrop });
+  // Resting on a closed part of the day opens it.
+  const over = drag ? rows.toSpliced(drag.i, 1)[drag.to - 1]?.head : null;
+  const waits = over != null && !open.includes(over) ? over : null;
+  useEffect(() => {
+    if (waits == null) return undefined;
+    const t = setTimeout(() => setOpen([...open, waits]), 550);
+    return () => clearTimeout(t);
+  }, [waits]);
   if (s.auth === 'starting' || (s.auth === 'in' && !s.ready && !s.problem)) return <Waiting />;
 
   const openId = params.get('open');
@@ -95,7 +110,11 @@ export default function YogCustomise() {
     setFresh(isNew ? id : null);
     setParams({ open: id }, { state: { from: true }, replace: !!openId, preventScrollReset: true });
   };
-  const close = () => (state?.from ? go(-1) : setParams({}, { replace: true }));
+  const close = () => {
+    setOpen(opened ? [opened.prahar] : open);
+    if (state?.from) go(-1);
+    else setParams({}, { replace: true });
+  };
   const wrong = troubles(plan);
   const fix = (t) => change(t.fix.change, 'Done. Your day fits again.');
   const opened = line.find((x) => x.id === openId);
@@ -106,6 +125,7 @@ export default function YogCustomise() {
     const id = newId();
     addToDay({ id, ...entry });
     setAdding(null);
+    setOpen([entry.prahar]);
     if (entry.seq) toast(`${entry.name} is in your ${PRAHARS[entry.prahar].name}`);
     else show(id, true);
   };
@@ -117,36 +137,42 @@ export default function YogCustomise() {
   };
   const face = (x) => (x.seq ? faceOf(plan.sequences.find((q) => q.id === x.seq)) : typeOf(x));
 
+  // Free time right before each thing.
+  const free = {};
   let end = -Infinity;
+  for (const x of [...line, ...(sleep ? [sleep] : [])]) {
+    free[x.id] = x.start - Math.max(end, x.id === 'sleep' ? -Infinity : onDay(plan.starts[x.prahar], plan.starts));
+    end = Math.max(end, x.end);
+  }
   const row = (r, i) => {
     if (r.head != null) {
       const p = PRAHARS[r.head];
-      const start = onDay(plan.starts[r.head], plan.starts);
-      end = Math.max(end, start);
-      const empty = !line.some((x) => x.prahar === r.head);
+      const items = inPrahar(r.head);
+      const amiss = wrong.filter((t) => items.some((x) => x.id === t.id) || (r.head === 2 && t.id === 'sleep')).length;
       return (
-        <li key={r.id} style={slide(i)} className="prahar">
-          <button type="button" className="prahar-name" aria-current={openId === r.id || undefined} onClick={() => whenIn(() => show(r.id), 'Sign in to set your day')}>
-            <time>{clock(start)}</time><Icon name={p.id} /><h2>{p.name}</h2>
-          </button>
-          {!lock && <button type="button" className={empty ? 'btn' : 'icon-btn'} aria-label={`Add to ${p.name}`} onClick={() => whenIn(() => setAdding(r.head), 'Sign in to build your day')}><Icon name="plus" />{empty && 'Add'}</button>}
-        </li>
+        <PraharHead
+          key={r.id} i={r.head} from={onDay(plan.starts[r.head], plan.starts)} to={onDay(plan.starts[(r.head + 1) % 3], plan.starts)} items={items}
+          open={open.includes(r.head)} onToggle={() => setOpen(open.includes(r.head) ? [] : [r.head])} style={slide(i)} className={waits === r.head ? 'into' : ''}
+          status={!open.includes(r.head) && amiss > 0 && <span className="warn">{amiss === 1 ? '1 doesn’t fit' : `${amiss} don’t fit`}</span>}
+          more={r.head === 2 && sleep && `sleep at ${clock(sleep.start)}`}
+          below={<button type="button" className="text prahar-set" onClick={() => whenIn(() => show(r.id), 'Sign in to set your day')}>{lock ? 'See its time' : 'Change when it begins'}</button>}
+        >
+          {!lock && <button type="button" className="icon-btn" aria-label={`Add to ${p.name}`} onClick={() => whenIn(() => setAdding(r.head), 'Sign in to build your day')}><Icon name="plus" /></button>}
+        </PraharHead>
       );
     }
-    const free = r.start - end;
-    end = Math.max(end, r.end);
     const isSleep = r.id === 'sleep';
     return (
       <li key={r.id} style={slide(i)} className={drag?.i === i ? 'held' : ''}>
-        {free >= FREE && <p className="free">{lasting(free)} free</p>}
+        {free[r.id] > 0 && Number.isFinite(free[r.id]) && <p className="free">{lasting(free[r.id])} free</p>}
         <button
           type="button" className={`bead at${r.seq ? '' : ' still'}`} aria-current={openId === r.id || undefined}
           onClick={(e) => { click(e); if (!e.defaultPrevented) show(r.id); }} onContextMenu={(e) => e.preventDefault()}
           onPointerDown={isSleep || r.pin || lock ? undefined : (e) => press(e, i)}
         >
-          <time>{clock(r.start)}</time>
+          <Times x={r} />
           <i><Icon name={isSleep ? 'moon' : face(r)} /></i>
-          <span><b>{r.name}</b><small>{lasting(r.dur)}{r.pin && ', always at this time'}{isSleep && `, until ${clock(r.end)}`}</small></span>
+          <span><b>{r.name}</b><small>{lasting(r.dur)}{r.pin && ', always at this time'}</small></span>
           {r.pin && <Icon name="pin" />}
         </button>
         {wrong.filter((t) => t.id === r.id).map((t) => <Trouble key={t.text} t={t} onFix={fix} locked={lock} />)}
@@ -167,8 +193,8 @@ export default function YogCustomise() {
           {!line.length ? 'Three parts, set by you. Begin with one practice.' : sits.length ? `${sits.length === 1 ? '1 practice' : `${sits.length} practices`}, ${lasting(sits.reduce((a, x) => a + x.dur, 0))} of sadhana.` : 'Now give your sadhana a place in it.'}
         </p>
         <ol className={`beads daythread${drag ? ' sorting' : ''}`} ref={list}>{rows.map(row)}</ol>
-        {!sleep && !lock && <button type="button" className="bead at still ghost" onClick={() => whenIn(() => { changePlan((p) => ({ ...p, sleep: { dur: 480 } })); show('sleep'); }, 'Sign in to set your day')}><time /><i><Icon name="moon" /></i><span><b>Add your sleep</b></span></button>}
-        {line.length > 1 && !lock && <p className="mut hint">Hold and drag anything to move it.</p>}
+        {!sleep && !lock && <button type="button" className="bead at still ghost" onClick={() => whenIn(() => { changePlan((p) => ({ ...p, sleep: { dur: 480 } })); setOpen([2]); show('sleep'); }, 'Sign in to set your day')}><time /><i><Icon name="moon" /></i><span><b>Add your sleep</b></span></button>}
+        {line.length > 1 && open.length > 0 && !lock && <p className="mut hint">Hold and drag anything to move it.</p>}
 
         <section className="yours">
           <h2>Your practices</h2>

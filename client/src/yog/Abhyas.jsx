@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { practicesIn } from '../../../shared/breath.js';
-import { PRAHARS, basePlan, clock, lasting, onDay, praharAt } from '../../../shared/day.js';
+import { PRAHARS, basePlan, clock, lasting, praharAt } from '../../../shared/day.js';
 import { arcs, finish, inFront, isDoing, isDone, wayOut } from '../../../shared/follow.js';
 import { plansIn, usingOf } from '../../../shared/plans.js';
 import { sleepOf, typeOf } from '../../../shared/shape.js';
@@ -14,6 +14,7 @@ import { changeDay, useSession, useToday } from '../lib/session.js';
 import { DayLine, WaitingActs, useSankalp, waitingWords } from '../sankalp/bits.jsx';
 import Yesterday from '../ui/Yesterday.jsx';
 import { Empty, Note, Waiting } from '../ui/bits.jsx';
+import PraharHead, { Free, Times } from './PraharHead.jsx';
 import DayCircle from './DayCircle.jsx';
 import { PlansDialog } from './Plans.jsx';
 import { TodaySheet, begin, done } from './Today.jsx';
@@ -58,27 +59,20 @@ function Acts({ front, now, saved, onSheet }) {
   );
 }
 
-// One prahar of the thread. What is behind folds away, unless a practice in it is still open.
-function Prahar({ i, part, items, now, front, here, sleep, onOpen }) {
+// One prahar of the thread. Only one is open at a time, so the whole day stays in sight.
+function Prahar({ i, part, items, now, front, here, sleep, sleepAt, shown, onToggle, onOpen }) {
   const { min, day, key } = now;
   const { plan } = useSession();
-  const past = here > i;
-  const [open, setOpen] = useState(null);
-  const shown = open ?? (!past || items.some((x) => x.seq && !isDone(x, day)));
-  const p = PRAHARS[i];
   const face = (x) => (x.seq ? faceOf(plan.sequences.find((q) => q.id === x.seq)) : typeOf(x));
   const nextUp = items.findIndex((x) => x.start > min);
   const count = items.filter((x) => isDone(x, day)).length;
   const line = here === i && front && !(front?.start <= min && front.end > min) && <li key="now" className="nowline"><time>{clock(min)}</time><i /><span>Now</span></li>;
   return (
     <>
-      <li className={`prahar${part.lit ? ' lit' : ''}`}>
-        <button type="button" className="prahar-name" aria-expanded={items.length ? shown : undefined} disabled={!items.length} onClick={() => setOpen(!shown)}>
-          <time>{clock(part.from)}</time><Icon name={p.id} /><h2>{p.name}</h2>
-          <small>{part.lit ? 'Lit' : part.sits > 1 ? `${part.kept} of ${part.sits} practices` : !shown && items.length ? `${count} of ${items.length} done` : ''}</small>
-          {items.length > 0 && <Icon name={shown ? 'up' : 'down'} />}
-        </button>
-      </li>
+      <PraharHead
+        i={i} from={part.from} to={part.to} items={items} open={shown} onToggle={onToggle} className={part.lit ? 'lit' : ''} more={sleepAt && `sleep at ${clock(sleepAt)}`}
+        status={part.lit ? 'Lit' : part.sits > 1 ? `${part.kept} of ${part.sits}` : !shown && count > 0 ? `${count} of ${items.length} done` : ''}
+      />
       {shown && items.flatMap((x, n) => {
         const finished = isDone(x, day);
         const level = day.yog?.[x.id];
@@ -92,10 +86,11 @@ function Prahar({ i, part, items, now, front, here, sleep, onOpen }) {
           !finished && x.end - x.start < x.dur && `${lasting(x.dur - (x.end - x.start))} shorter`,
         ].filter(Boolean);
         return [
+          <Free key={`free-${x.id}`} from={n ? items[n - 1].end : part.from} to={x.start} />,
           n === nextUp && line,
           <li key={x.id} className="row">
             <button type="button" className={`bead at${x.seq ? '' : ' still'}${finished ? ' done' : ''}${isFront ? ' front' : ''}`} onClick={() => onOpen(x)}>
-              <time>{clock(x.start)}</time>
+              <Times x={x} />
               <i><Icon name={face(x)} /></i>
               <span><b>{x.name}</b><small>{about.join(', ')}</small></span>
               {!finished && x.pin && <Icon name="pin" />}
@@ -108,7 +103,8 @@ function Prahar({ i, part, items, now, front, here, sleep, onOpen }) {
         ];
       })}
       {shown && nextUp < 0 && line}
-      {i === 2 && sleep}
+      {shown && sleepAt && <Free from={items.at(-1)?.end ?? part.from} to={sleepAt} />}
+      {shown && sleep}
     </>
   );
 }
@@ -129,17 +125,19 @@ function Ahead({ s, choose }) {
   const { plan, day, min } = s;
   const { base } = dayNow(plan, {}, min);
   const [when, title, text] = waitingWords(s);
+  const [open, setOpen] = useState(null);
+  const parts = arcs(plan, base, {});
   const face = (x) => (x.seq ? faceOf(plan.sequences.find((q) => q.id === x.seq)) : typeOf(x));
   const sleep = sleepOf(plan);
   const row = (x) => {
     const level = day.yog?.[x.id];
-    const inside = <><time>{clock(x.start)}</time><i><Icon name={face(x)} /></i><span><b>{x.name}</b><small>{lasting(x.dur)}{level != null && `, sat today: ${LEVELS[level].name}`}</small></span></>;
+    const inside = <><Times x={x} /><i><Icon name={face(x)} /></i><span><b>{x.name}</b><small>{lasting(x.dur)}{level != null && `, sat today: ${LEVELS[level].name}`}</small></span></>;
     return <li key={x.id} className="row">{x.seq ? <Link className="bead at" to={`/sit/day-${x.id}`}>{inside}<Icon name="play" /></Link> : <p className="bead at still">{inside}</p>}</li>;
   };
   return (
     <div className="desk abhyas">
       <section className="present" aria-label="Your sankalp">
-        <DayCircle parts={arcs(plan, base, {})} live={base} kept={() => false} min={min} still>
+        <DayCircle parts={parts} live={base} kept={() => false} min={min} still>
           <p>{when}</p>
           <h1 className={title.length > 11 ? 'long' : ''}>{title}</h1>
           <small>{text}</small>
@@ -149,11 +147,15 @@ function Ahead({ s, choose }) {
       <section className="thread" aria-label="Your day">
         <header><h2>Your day</h2>{choose}</header>
         <ol className="beads daythread">
-          {PRAHARS.flatMap((p, i) => [
-            <li key={p.id} className="prahar"><p className="prahar-name"><time>{clock(onDay(plan.starts[i], plan.starts))}</time><Icon name={p.id} /><b>{p.name}</b></p></li>,
-            ...base.filter((x) => x.prahar === i).map(row),
-          ])}
-          {sleep && <li className="row"><p className="bead at still"><time>{clock(sleep.start)}</time><i><Icon name="moon" /></i><span><b>Sleep</b><small>{lasting(sleep.end - sleep.start)}</small></span></p></li>}
+          {parts.flatMap((part, i) => {
+            const items = base.filter((x) => x.prahar === i);
+            return [
+              <PraharHead key={i} i={i} from={part.from} to={part.to} items={items} open={open === i} onToggle={() => setOpen(open === i ? null : i)} more={i === 2 && sleep && `sleep at ${clock(sleep.start)}`} />,
+              ...(open === i ? items.flatMap((x, n) => [<Free key={`free-${x.id}`} from={n ? items[n - 1].end : part.from} to={x.start} />, row(x)]) : []),
+              open === i && i === 2 && sleep && <Free key="free-sleep" from={items.at(-1)?.end ?? part.from} to={sleep.start} />,
+              open === i && i === 2 && sleep && <li key="sleep" className="row"><p className="bead at still"><Times x={sleep} /><i><Icon name="moon" /></i><span><b>Sleep</b><small>{lasting(sleep.end - sleep.start)}</small></span></p></li>,
+            ];
+          })}
         </ol>
       </section>
     </div>
@@ -166,6 +168,7 @@ export default function YogAbhyas() {
   const { key, min, day } = useToday();
   const [sheet, setSheet] = useState(null);
   const [plans, setPlans] = useState(false);
+  const [unfolded, setUnfolded] = useState(null); // null follows the day: the prahar of now is open
   const vow = useSankalp('yog');
   const many = plansIn(plan).length > 1;
   const choose = many && <button className="plan-pick" onClick={() => setPlans(true)}>{usingOf(plan).name}<Icon name="down" /></button>;
@@ -253,9 +256,9 @@ export default function YogAbhyas() {
         <ol className="beads daythread">
           {parts.map((part, i) => {
             const slept = i === 2 && sleep && bed < sleep.end && (
-              <li key="sleep" className="row"><p className="bead at still"><time>{clock(bed)}</time><i><Icon name="moon" /></i><span><b>Sleep</b><small>{lasting(sleep.end - bed)}, until {clock(sleep.end)}{bed > sleep.start && `, moved from ${clock(sleep.start)}`}</small></span></p></li>
+              <li key="sleep" className="row"><p className="bead at still"><Times x={{ start: bed, end: sleep.end }} /><i><Icon name="moon" /></i><span><b>Sleep</b><small>{lasting(sleep.end - bed)}{bed > sleep.start && `, moved from ${clock(sleep.start)}`}</small></span></p></li>
             );
-            return <Prahar key={i} i={i} part={part} items={live.filter((y) => y.prahar === i)} now={now} front={x} here={here} sleep={slept} onOpen={open} />;
+            return <Prahar key={i} i={i} shown={(unfolded ?? here) === i} onToggle={() => setUnfolded((unfolded ?? here) === i ? -1 : i)} sleepAt={i === 2 && sleep && bed < sleep.end && bed} part={part} items={live.filter((y) => y.prahar === i)} now={now} front={x} here={here} sleep={slept} onOpen={open} />;
           })}
         </ol>
         {before.length > 0 && <p className="mut">{new Intl.ListFormat('en-GB').format(before.map((y) => y.name))} came before you began, so {before.length > 1 ? 'they join' : 'it joins'} tomorrow.</p>}
