@@ -125,7 +125,7 @@ export default function Practice({ id }) {
   const add = (st) => {
     const gid = adding;
     setAdding(null);
-    if (gid !== 'end') {
+    if (gid && gid !== 'end') { // the very first part is chosen on the page itself, so nothing is open for adding
       edit((q) => ({ ...q, blocks: addInto(q.blocks, gid, st) }));
       if (openId !== gid) show(gid);
       return;
