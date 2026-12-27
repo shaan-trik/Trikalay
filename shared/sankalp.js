@@ -5,6 +5,7 @@
 //   at      the minute it began, when it began in the middle of its first day
 //   joined  { path: date } for a path that came in later; its earlier days are not asked of it
 //   ended   put down before its last day
+//   trial   a short one, to see how it sits before a longer one
 //   lit     how many days were lived, kept once it is closed so the old days need not be read again
 import { addDays } from './day.js';
 import { showedUp } from './track.js';

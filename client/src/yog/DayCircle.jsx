@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import { DAY, PRAHARS } from '../../../shared/day.js';
+import { tierOf } from '../../../shared/refit.js';
 import Icon from '../Icon.jsx';
 import Lines from '../ui/Lines.jsx';
 
@@ -30,11 +31,11 @@ export default function DayCircle({ parts, live, kept, front, min, still, childr
       <svg viewBox="0 0 400 400" aria-hidden="true">
         {parts.map((p, i) => <path key={i} className="track" d={arc(p.from + gap(p), p.to - gap(p))} />)}
         {!still && parts.map((p, i) => min > p.from + gap(p) && <path key={i} className="gone" d={arc(p.from + gap(p), Math.min(min, p.to - gap(p)))} />)}
-        {live.filter((x) => !x.seq).map((x) => <path key={x.id} className={`task${kept(x) ? ' kept' : ''}`} d={arc(x.start, Math.min(x.end, first + DAY - 2))} />)}
+        {live.filter((x) => !x.seq).map((x) => <path key={x.id} className={`task w${tierOf(x)}${kept(x) ? ' kept' : ''}`} d={arc(x.start, Math.min(x.end, first + DAY - 2))} />)}
         {live.filter((x) => x.seq).map((x) => {
           const [bx, by] = at(x.start + 6);
           return (
-            <g key={x.id} className={`light${kept(x) ? ' kept' : ''}${front?.id === x.id ? ' front' : ''}`}>
+            <g key={x.id} className={`light w${tierOf(x)}${kept(x) ? ' kept' : ''}${front?.id === x.id ? ' front' : ''}`}>
               <path d={arc(x.start + 6, Math.min(Math.max(x.start + 7, x.end), first + DAY - 2))} />
               <circle cx={bx} cy={by} r="10" />
             </g>

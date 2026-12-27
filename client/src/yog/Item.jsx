@@ -3,11 +3,13 @@ import { useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { DAY, PRAHARS, beginAt, clock, hhmm, isTime, lasting, onDay, toMin } from '../../../shared/day.js';
 import { SHORTEST_SLEEP, TYPES, begin, moveTo, placeAt, sleepFrom, takeOut, typeOf } from '../../../shared/shape.js';
+import { TIERS, tierOf } from '../../../shared/refit.js';
 import Icon from '../Icon.jsx';
 import { usingOf } from '../../../shared/plans.js';
 import { useSession } from '../lib/session.js';
 import { Length, Pick } from '../ui/numbers.jsx';
 import { toast } from '../ui/bits.jsx';
+import { TierPick } from './Refit.jsx';
 import { Ask, Panel } from './Part.jsx';
 
 function Time({ label, value, onChange, onLeave }) {
@@ -91,8 +93,14 @@ export function ItemPanel({ x, line, fresh, trouble, change, onClose }) {
         <Ask q="How long?" answer={`${lasting(x.dur)}, until ${clock(x.end)}`} open={open === 'long'} onOpen={flip('long')} locked={lock}>
           <Length label="It takes" sec={x.dur * 60} min={60} max={57600} units={[3600, 60]} onChange={(sec) => set({ dur: Math.max(1, Math.round(sec / 60)) })} />
           <Time label="Or it ends at" value={hhmm(x.end)} onChange={until} />
+          {!x.pin && x.dur > 5 && <label className="check"><input type="checkbox" checked={!!x.least} onChange={(e) => set({ least: e.target.checked ? Math.max(5, Math.round(x.dur / 10) * 5) : undefined })} /><span>It can get shorter on a tight day</span></label>}
+          {!!x.least && !x.pin && <Length label="But at least" sec={Math.min(x.least, x.dur) * 60} min={300} max={x.dur * 60} units={[3600, 60]} onChange={(sec) => set({ least: Math.round(sec / 60) })} />}
         </Ask>
       )}
+      <Ask q="How much does it matter?" answer={`${tierOf(x)}, ${TIERS.find((t) => t.id === tierOf(x)).name.toLowerCase()}`} open={open === 'tier'} onOpen={flip('tier')} locked={lock}>
+        <TierPick name={x.name} value={tierOf(x)} onPick={(t) => set({ t })} />
+        <p className="mut">{TIERS.find((t) => t.id === tierOf(x)).about}.</p>
+      </Ask>
       <details className="fine" open={!!x.note || undefined}>
         <summary>Keep in mind</summary>
         <fieldset disabled={lock}>

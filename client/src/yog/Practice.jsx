@@ -73,6 +73,7 @@ export default function Practice({ id }) {
   const [menu, setMenu] = useState(false);
   const [pick, setPick] = useState(false);
   const [fresh, setFresh] = useState(null);
+  const [unfolded, setUnfolded] = useState(undefined); // the one group that is open; undefined until a group was touched
   const seq = plan.sequences.find((x) => x.id === id);
   const onDrop = (from, to, units) => {
     const before = seq;
@@ -120,6 +121,7 @@ export default function Practice({ id }) {
   const add = (st) => {
     const gid = adding;
     setAdding(null);
+    if (gid && gid !== 'end') setUnfolded(gid);
     if (gid && gid !== 'end') { // the very first part is chosen on the page itself, so nothing is open for adding
       edit((q) => ({ ...q, blocks: addInto(q.blocks, gid, st) }));
       setFresh(st.id);
@@ -148,6 +150,7 @@ export default function Practice({ id }) {
     const gid = newId();
     const ids = ticked;
     setNaming(null);
+    setUnfolded(gid);
     if (naming === 'new') {
       edit((q) => ({ ...q, blocks: [...q.blocks, makeGroup(gid, name)] }));
       show(gid);
@@ -173,6 +176,9 @@ export default function Practice({ id }) {
     return go('/yog/customise');
   };
   const places = basePlan(plan.yog, plan.starts).filter((x) => x.seq === id).map((x) => `${PRAHARS[x.prahar].name}, ${clock(x.start)}`);
+  // One group open at a time, like the parts of the day. A lone group begins open, and so does the one being worked in.
+  const openGroup = unfolded !== undefined ? unfolded : groups.length === 1 ? groups[0].id : (home && isGroup(home) && home.id) || null;
+  const folded = (r) => !r.head && !!(r.home || r.end) && !ticked && (r.home || r.end).id !== openGroup;
   const rows = rowsOf(seq.blocks);
   const units = unitsOf(seq.blocks);
   const lit = drag && !drag.units ? groupAt(rows, drag.i, drag.to)?.id : null;
@@ -199,15 +205,21 @@ export default function Practice({ id }) {
     let body;
     if (r.head) {
       body = (
-        <button type="button" className="bead" disabled={!!ticked} aria-current={openId === g.id || undefined} onClick={() => show(g.id)}>
+        <button type="button" className="bead" disabled={!!ticked} aria-current={openId === g.id || undefined} aria-expanded={openGroup === g.id} onClick={() => setUnfolded(openGroup === g.id ? null : g.id)}>
           <i><Icon name={kindOf(g)} /></i>
           <span><b>{blockName(g)}</b><small>{countOf(g)}</small></span>
           {g.steps.length > 0 && <time>{long(blockSec({ ...g, ready: 0 }, plan.settle))}</time>}
+          <Icon name={openGroup === g.id ? 'up' : 'down'} />
         </button>
       );
     } else if (r.end) {
-      if (lock || ticked) return <li key={r.id} className={look} style={slide(i)} />;
-      body = <button type="button" className="add-in" onClick={() => setAdding(g.id)}><Icon name="plus" />{g.steps.length ? 'Add another practice to this group' : 'Add a practice to this group'}</button>;
+      if (ticked) return <li key={r.id} className={look} style={slide(i)} />;
+      body = (
+        <div className="group-foot">
+          {!lock && <button type="button" className="add-in" onClick={() => setAdding(g.id)}><Icon name="plus" />{g.steps.length ? 'Add another practice to this group' : 'Add a practice to this group'}</button>}
+          <button type="button" className="text" onClick={() => show(g.id)}>Name and rests of this group</button>
+        </div>
+      );
     } else {
       const { st } = r;
       const on = ticked?.includes(st.id);
@@ -220,7 +232,7 @@ export default function Practice({ id }) {
         </button>
       );
     }
-    return <li key={r.id} className={look} style={slide(i)}><div className="line">{body}{!r.end && handle(r, i)}</div></li>;
+    return <li key={r.id} className={`${look}${folded(r) ? ' folded' : ''}`} inert={folded(r) || undefined} style={slide(i)}><div className="line">{body}{!r.end && handle(r, i)}</div></li>;
   };
 
   return (

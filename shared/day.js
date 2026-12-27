@@ -94,7 +94,8 @@ export const OVER = 90;
 //   more   extra minutes asked for, or fewer when it gives time away
 //   at     a start chosen for today only
 //   flex   may give up its time today if something before it runs late
-//   skip   left out today
+//   skip   left out today; with `rest`, to make room
+//   laid   its time was given when the day was laid again; `want` is the time chosen by hand before that
 // Rules: order holds; free time takes a delay first; then the nearest flexible task gets shorter;
 // a practice never gets shorter, it only moves; a pinned item never moves; what is already past is left alone.
 // `now` lets something that is still going on take the time it is really taking.
@@ -111,8 +112,9 @@ export function livePlan(plan, changes = {}, dayEnd = Infinity, now = null) {
     });
   // Moved or begun earlier: it goes ahead of what it now comes before. Later: it keeps its place.
   const early = (x) => changes[x.id]?.at != null || changes[x.id]?.s != null;
-  const key = (x) => (early(x) ? Math.min(x.start, x.was) : x.was);
-  line = line.map((x, i) => [x, i]).sort(([a, i], [b, j]) => key(a) - key(b) || (b.start < b.was) - (a.start < a.was) || i - j).map(([x]) => x);
+  // What the day was laid again with (shared/refit.js) already has its place.
+  const key = (x) => (changes[x.id]?.laid ? x.start : early(x) ? Math.min(x.start, x.was) : x.was);
+  line = line.map((x, i) => [x, i]).sort(([a, i], [b, j]) => key(a) - key(b) || b.real - a.real || (b.start < b.was) - (a.start < a.was) || i - j).map(([x]) => x);
 
   const out = [];
   let end = -Infinity;

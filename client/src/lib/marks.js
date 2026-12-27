@@ -34,4 +34,11 @@ export function setToday(key, live, text) {
   changeDay(key, (d) => ({ ...d, live }));
   if (text) toast(text, () => changeDay(key, (d) => ({ ...d, live: was, yog })));
 }
+// Any part of today at once, such as what was added only for it, with one way back.
+export function setDay(key, patch, text) {
+  const was = getSession().days[key] || {};
+  const back = Object.fromEntries(Object.keys(patch).map((k) => [k, was[k]]));
+  changeDay(key, (d) => ({ ...d, ...patch }));
+  if (text) toast(text, () => changeDay(key, (d) => ({ ...d, ...back })));
+}
 export const newId = () => crypto.randomUUID().slice(0, 8);

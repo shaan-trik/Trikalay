@@ -77,17 +77,25 @@ function Holds({ path, plan, onGo }) {
 }
 
 // How long: a known number, or one's own in days or months.
-const lastFrom = (from, { n, unit }) => (unit === 'months' ? lastOfMonths(from, n) : lastDay(from, n));
-function Long({ value, onChange, least = 1 }) {
+const TRIAL = [1, 3, 7];
+const lastFrom = (from, { n, unit, to }) => (to ? (to < from ? from : to) : unit === 'months' ? lastOfMonths(from, n) : lastDay(from, n));
+function Long({ value, onChange, least = 1, trial, from }) {
   const own = value.own;
   const months = value.unit === 'months';
   return (
     <>
+      {trial && <Pick label="Try it first" value={value.trial ? value.n : null} options={TRIAL.map((n) => ({ id: n, name: daysWord(n) }))} onPick={(n) => onChange({ n, unit: 'days', trial: true })} />}
       <Pick
-        label="" value={own ? 'own' : value.n}
-        options={[...LENGTHS.filter((n) => n >= least).map((n) => ({ id: n, name: `${n} days` })), { id: 'own', name: 'My own' }]}
-        onPick={(id) => onChange(id === 'own' ? { ...value, own: true } : { n: id, unit: 'days' })}
+        label={trial ? 'Or take it fully' : ''} value={value.trial ? null : value.to ? 'to' : own ? 'own' : value.n}
+        options={[...LENGTHS.filter((n) => n >= least && !(trial && TRIAL.includes(n))).map((n) => ({ id: n, name: `${n} days` })), { id: 'to', name: 'Until a date' }, { id: 'own', name: 'My own' }]}
+        onPick={(id) => onChange(id === 'own' ? { n: value.n, unit: value.unit || 'days', own: true } : id === 'to' ? { n: value.n, unit: 'days', to: lastFrom(from, value) } : { n: id, unit: 'days' })}
       />
+      {value.trial && <p className="mut">A small one, to see how it sits in your day. When it ends you choose whether to go longer.</p>}
+      {value.to && (
+        <label className="field date"><span>The last day</span>
+          <input type="date" value={value.to} min={lastDay(from, least)} max={addDays(from, LONGEST - 1)} onChange={(e) => e.target.value >= lastDay(from, least) && e.target.value <= addDays(from, LONGEST - 1) && onChange({ ...value, to: e.target.value })} />
+        </label>
+      )}
       {own && (
         <Num label="My own length" value={value.n} min={months ? 1 : least} max={months ? 12 : LONGEST} onChange={(n) => onChange({ ...value, n })}>
           <select aria-label="Days or months" value={value.unit} onChange={(e) => onChange({ own: true, unit: e.target.value, n: e.target.value === 'months' ? 1 : Math.max(21, least) })}>
@@ -129,6 +137,7 @@ function Take({ path, s }) {
   const [long, setLong] = useState(kept?.long || { n: 21, unit: 'days' });
   const [when, setWhen] = useState(kept?.when?.from >= key ? kept.when : { from: addDays(key, 1) });
   const from = when.from < key ? key : when.from; // the page stayed open past the end of a day
+  const tried = s.state === 'over' && s.v.trial ? s.v : null;
   const last = lastFrom(from, long);
   const missing = paths.filter((p) => !isMade(plan, p));
   const others = PATHS.filter((p) => p !== path).map((p) => sankalpOf(plan, p, key)).filter((x) => x.state === 'on' || x.state === 'soon');
@@ -136,7 +145,7 @@ function Take({ path, s }) {
   const ends = running.filter((x) => x.v.paths.some((p) => paths.includes(p)));
   const begin = () =>
     whenIn(() => {
-      takeIt({ paths, from, to: last, ...(from === key && { at: min }) }, key);
+      takeIt({ paths, from, to: last, ...(long.trial && { trial: true }), ...(from === key && { at: min }) }, key);
       draft.set(null);
       go(`/${path}/abhyas`);
     }, 'Sign in to take your sankalp');
@@ -149,6 +158,12 @@ function Take({ path, s }) {
         <h1>Take your sankalp</h1>
         <p className="sub">A promise to yourself, for the days you choose. Nothing is asked of you before it begins.</p>
       </header>
+      {tried && (
+        <section className="joinin">
+          <div><b>You tried it for {daysWord(s.n)}, and lived {s.lit}</b><p className="mut">If it sat well in your day, go longer. If it was too much, make it lighter first.</p></div>
+          <Link className="btn" to={`/${path}/customise`} onClick={hold}>Make it lighter</Link>
+        </section>
+      )}
       {running.map(({ v }) => (
         <section key={v.id} className="joinin">
           <div><b>Your {pathsName(v.paths)} sankalp is {stateOf(v, key) === 'on' ? 'going on' : 'set'}</b><p className="mut">Bring {nameOf(path)} into it, until {shortDate(v.to)}. The days you have lived stay lit.</p>{isMade(plan, path) && <p>{inShort(holds(plan, path))}</p>}</div>
@@ -178,7 +193,7 @@ function Take({ path, s }) {
         <>
           <section>
             <h2>For how long?</h2>
-            <Long value={long} onChange={setLong} />
+            <Long trial value={long} onChange={setLong} from={from} />
           </section>
           <section>
             <h2>When does it begin?</h2>
@@ -206,7 +221,7 @@ function Dates({ v, state, today, onClose }) {
   return (
     <section className="vow-dates">
       <h2>For how long?</h2>
-      <Long value={long} onChange={setLong} least={least} />
+      <Long value={long} onChange={setLong} least={least} from={from} />
       {state === 'soon' && (
         <label className="field date"><span>The first day</span>
           <input type="date" value={from} min={addDays(today, 1)} max={addDays(today, LONGEST)} onChange={(e) => e.target.value > today && e.target.value <= addDays(today, LONGEST) && setWhen({ from: e.target.value })} />
@@ -236,9 +251,15 @@ function Standing({ path, s }) {
       <Back to={`/${path}/abhyas`}>{nameOf(path)}</Back>
       <header className="vow-head">
         <Lamps paths={v.paths} />
-        <h1>{state === 'on' ? `Day ${at} of ${n}` : `Begins ${whenWord(v.from, key)}`}</h1>
+        <h1>{state === 'on' ? `${v.trial ? 'Trial, day' : 'Day'} ${at} of ${n}` : `Begins ${whenWord(v.from, key)}`}</h1>
         <p className="sub">{pathsName(v.paths)}, {fullDate(v.from)} to {fullDate(v.to)}.</p>
       </header>
+      {v.trial && state === 'on' && v.to === key && !next && (
+        <section className="joinin">
+          <div><b>The last day of your trial</b><p className="mut">How did it sit in your day? If it felt right, the longer one can begin tomorrow.</p></div>
+          <div className="chips">{LENGTHS.filter((d) => !TRIAL.includes(d)).map((d) => <button key={d} type="button" onClick={() => takeIt({ paths: v.paths, from: addDays(key, 1), to: lastDay(addDays(key, 1), d) }, key)}>{d} days</button>)}</div>
+        </section>
+      )}
       {next && <p className="mut">Your next sankalp, {pathsName(next.paths)}, begins {whenWord(next.from, key)}. This one goes on until then. <button className="text" onClick={() => dropIt(next, 'Your next sankalp is put down')}>Put it down</button></p>}
       <section>
         {state === 'on' && <h2>{lit} {lit === 1 ? 'day' : 'days'} lit</h2>}

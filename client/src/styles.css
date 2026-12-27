@@ -1117,3 +1117,51 @@ footer { padding: 30px var(--gutter); border-top: 1px solid var(--line); font-si
 @keyframes pan { from { transform: scale(1.02); } to { transform: scale(1.12) translate(-1.5%, 1%); } }
 @keyframes hint { 0%, 100% { opacity: 0; } 15%, 75% { opacity: 1; } }
 @keyframes sweep { from { stroke-dasharray: 0 999; } }
+
+/* A, B and C: how much each thing of the day matters */
+.tier { flex: none; display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; font: 700 14px/1 'Manrope Variable', sans-serif; font-style: normal; color: var(--soft); box-shadow: inset 0 0 0 1px #3b414d; }
+.tier.tA { color: #160b05; background: #ffb48c; box-shadow: none; }
+.tier.tB { color: #ffb48c; box-shadow: inset 0 0 0 1.5px #a4532c; }
+.row .tier { margin-right: 4px; }
+.tiers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.tiers button { min-height: 56px; padding: 6px 4px; line-height: 1.35; border-radius: 12px; border: 1px solid #343944; font-size: 14.5px; font-weight: 600; color: var(--muted); }
+.tiers button b { display: block; font-size: 16px; color: var(--soft); }
+.tiers [aria-checked='true'] { color: #fff; border-color: var(--accent); background: color-mix(in srgb, var(--accent), transparent 86%); }
+.tiers [aria-checked='true'] b { color: var(--accent); }
+.tier-words { display: grid; gap: 10px; margin-bottom: 14px; }
+.tier-words li { display: flex; gap: 14px; align-items: center; font-size: 14.5px; color: var(--muted); }
+.tier-words b { display: block; color: var(--text); font-size: 16px; }
+.tier-list li { padding: 14px 0; border-top: 1px solid var(--line); display: grid; gap: 10px; }
+.tier-list b { overflow-wrap: anywhere; }
+.resters { margin: 4px 0 16px; }
+.resters button { display: inline-flex; align-items: center; gap: 9px; }
+.resters small { color: var(--muted); }
+.doors { display: grid; }
+.doors > * { display: block; width: 100%; padding: 14px 0; text-align: left; border-top: 1px solid var(--line); }
+.doors > :first-child { border-top: 0; padding-top: 0; }
+.doors b { display: block; font-size: 17px; }
+.doors small { font-size: 14.5px; color: var(--muted); }
+.doors .chips { margin-top: 10px; }
+.doors > button:hover b { text-decoration: underline; text-underline-offset: 4px; }
+dialog .pick + .pick, dialog .pick + .moves { margin-top: 16px; }
+.page-foot { display: flex; flex-wrap: wrap; gap: 4px 24px; margin: 14px 0 40px; }
+.page-foot button { min-height: 44px; }
+.today-foot { margin-bottom: 0; }
+.present .whyline { width: min(100%, 400px); margin-bottom: 18px; }
+.circle .wA { stroke-width: 5; }
+.circle .wC { stroke-width: 2; }
+.circle .light.wA path { stroke-width: 9; }
+.circle .light.wB path { stroke-width: 6.5; }
+.circle .light.wC path { stroke-width: 4; }
+@media (max-width: 899px) { .list-first .thread { order: -1; } }
+/* A closed group keeps its rows in the list, without any height, so dragging still knows where they are */
+.grouping > .folded { height: 0; min-height: 0; padding-top: 0; padding-bottom: 0; overflow: hidden; visibility: hidden; }
+.ghead .bead > .icon { width: 18px; height: 18px; color: var(--muted); }
+.group-foot { display: grid; justify-items: start; }
+.group-foot .text { min-height: 44px; margin-left: 47px; font-size: 15px; }
+.madeup summary span { margin-left: auto; font-weight: 500; }
+.madeup summary::after { margin-left: 0; }
+.madeup summary { display: flex; align-items: center; gap: 14px; min-height: 48px; border-top: 1px solid var(--line); cursor: pointer; }
+.madeup details ol { padding-left: 16px; }
+@media (min-width: 900px) { .desk.abhyas.list-first { grid-template-columns: minmax(0, 1fr) minmax(0, 460px); } .list-first .thread { order: -1; } }
+.stays { position: sticky; bottom: -24px; margin: 0 -24px -24px; padding: 14px 24px 24px; background: #101318; }

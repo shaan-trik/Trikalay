@@ -35,7 +35,7 @@ export function inFront(live, day, min, { bed = Infinity, here } = {}) {
 export function start(changes, live, day, id, min) {
   const next = { ...changes };
   for (const x of live) if (x.id !== id && isDoing(x, day, min)) next[x.id] = { ...next[x.id], f: Math.max(next[x.id].s, min) };
-  const { f: _f, at: _at, skip: _skip, ...mine } = next[id] || {};
+  const { f: _f, at: _at, skip: _skip, rest: _rest, laid: _laid, want: _want, ...mine } = next[id] || {};
   return { ...next, [id]: { ...mine, s: min } };
 }
 // Finished. If it was begun here, the real time counts. If not, we only know that it happened in its own time.
