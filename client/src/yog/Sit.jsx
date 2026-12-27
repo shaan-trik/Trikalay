@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { long, practicesIn, seconds, stepsOf } from '../../../shared/breath.js';
+import { long, practicesIn, seconds, stepsOf, strokeAt } from '../../../shared/breath.js';
 import { PRAHARS, clock, lasting, roomAfter } from '../../../shared/day.js';
 import { figureName, momentAt, openingOf, storyOf } from '../../../shared/figure.js';
 import { arcs, isDone, start as startNow, wayOut } from '../../../shared/follow.js';
@@ -22,17 +22,10 @@ import { dayNow, stepOf } from './sequences.js';
 
 const MINUTE = { name: 'One minute of breath', steps: [{ name: 'Even breath', kind: 'pranayam', breath: { ratio: [4, 0, 4], rounds: 6, matra: 1, alternate: false, sets: 1 } }] };
 const WORDS = { settle: 'Settle', in: 'Breathe in', hold: 'Hold', out: 'Breathe out', empty: 'Hold empty', rest: 'Rest' };
-// Every fast breath fills and empties the ball once. A breath in that comes by itself takes its time from the breath out.
-const beat = (into, s) => {
-  const wayIn = s.in || s.out * 0.45;
-  const len = s.in + s.out;
-  const t = (into + (s.in ? 0 : wayIn)) % len;
-  return t < wayIn ? { k: 'in', f: t / wayIn } : { k: 'out', f: (t - wayIn) / (len - wayIn) };
-};
 const SOUND = 'trikalay.sound';
 const FEEL = [{ id: 'easy', name: 'Easy' }, { id: 'effort', name: 'Some effort' }, { id: 'strained', name: 'Strained' }];
 const GUIDES = [{ id: 'full', name: 'Full guide' }, { id: 'soft', name: 'Breath only' }, { id: 'bells', name: 'Bells only' }];
-const QUIET = { cues: true, breath: 'full', tick: false, tone: true, vol: 1 };
+const QUIET = { breath: 'full', tick: false, tone: true, vol: 1 };
 const BEADS = 27; // more breaths than this are only counted
 const readSound = () => {
   try {
@@ -42,14 +35,17 @@ const readSound = () => {
   }
 };
 
-// What is happening now, in a word and a line under it. `one` is the breath of this practice, if it is counted.
-function telling(s, one) {
+// What is happening now, in a word and a line under it. `one` is the breath of this practice, if it is counted, and
+// `quick` a round of it, if it is fast.
+function telling(s, one, quick) {
+  if (quick && s.k === 'settle') return ['Settle', `${quick.way === 'naag' ? 'Fists beside your shoulders' : s.name}, ${quick.of > 1 ? `${quick.of} rounds of ` : ''}${quick.reps} breaths`];
+  if (quick && s.k === 'rest') return ['Rest', `Breathe as you like. Next, round ${s.next} of ${quick.of}`];
   if (s.k === 'settle') return ['Settle', one ? `${s.name}, ${one.of} ${one.of === 1 ? 'breath' : 'breaths'} of ${one.parts.map((p) => p.sec).join('-')}` : s.name];
   if (one && s.k === 'hold') return ['Hold', 'Only as long as it is easy'];
   if (s.k === 'empty') return [WORDS.empty, 'Stay with the breath out'];
   if (s.k === 'rest') return ['Rest', 'Breathe as you like'];
   if (WORDS[s.k]) return [WORDS[s.k], ''];
-  return [s.name, s.k === 'fast' ? `${s.reps} breaths` : ''];
+  return [s.name, ''];
 }
 // What has just ended, in a word and a line under it. Nothing when a practice simply runs.
 const ALL = ['', '', 'Both have', 'All three have', 'All four have', 'All five have', 'All six have', 'All seven have', 'All eight have', 'All nine have', 'All ten have'];
@@ -76,14 +72,36 @@ function placeIn(s, steps, n, of, done, left) {
 // with the breath, the other is closed, and the one that comes next is outlined before it is needed.
 function Nostrils({ s, next, soon, fill }) {
   const open = s.side;
-  const state = (side) => (open === side ? ' open' : !open && next === side ? ` next${soon ? ' soon' : ''}` : '');
-  const say = open ? `${open === 'left' ? 'Left' : 'Right'} nostril` : next ? `Next, the ${next} nostril` : '';
+  const is = (one, side) => one === side || one === 'both';
+  const state = (side) => (is(open, side) ? ' open' : !open && is(next, side) ? ` next${soon ? ' soon' : ''}` : '');
+  const name = { left: 'the left nostril', right: 'the right nostril', both: 'both nostrils' };
+  const say = open ? `Through ${name[open]}` : next ? `Next, ${name[next]}` : '';
   return (
     <div className="nadis" role="img" aria-label={say}>
       {['left', 'right'].map((side) => (
         <div key={side} className={`nadi ${side}${state(side)}`}>
           <b><Icon name={side === 'left' ? 'moon' : 'sun'} />{side === 'left' ? 'Left' : 'Right'}</b>
           <i><u ref={(el) => (fill.current[side] = el)} /></i>
+        </div>
+      ))}
+    </div>
+  );
+}
+// What to do with a fast breath. When there is time to read, it changes with the breath.
+function doing({ way, in: wayIn, out }, k) {
+  if (way === 'kapalbhati') return 'Throw it out. It comes in by itself';
+  if (way !== 'naag') return 'As much air as you can, with full force';
+  if (Math.min(wayIn, out) < 2) return 'Hands up and open, then down in fists';
+  return k === 'out' ? 'Hands down into fists, empty the lungs' : 'Hands straight up and open, fill the lungs';
+}
+// Fast breath: in and out stand side by side, and each fills for exactly as long as it lasts.
+function Strokes({ quick, now, fill }) {
+  return (
+    <div className="strokes" role="img" aria-label={quick.in ? 'In and out, both with full force' : 'Out with full force'}>
+      {[['in', 'In'], ['out', 'Out']].map(([k, name]) => (
+        <div key={k} className={`${k}${now === k ? ' on' : ''}${k === 'in' && !quick.in ? ' by-itself' : ''}`}>
+          <b>{name}</b>
+          <i><u ref={(el) => (fill.current[k] = el)} /></i>
         </div>
       ))}
     </div>
@@ -126,6 +144,14 @@ function Sitting({ seq, entry, care, settle, back, trial }) {
     for (const x of steps) if (x.k === 'in') out[x.step] ||= { of: x.of, parts: steps.filter((y) => y.step === x.step && y.n === 1 && ['in', 'hold', 'out'].includes(y.k)) };
     return out;
   }, [steps]);
+  // For each practice of fast breath, one of its rounds.
+  const fasts = useMemo(() => {
+    const out = {};
+    for (const x of steps) if (x.k === 'fast') out[x.step] ||= x;
+    return out;
+  }, [steps]);
+  const strokes = useRef({});
+  const timer = useRef(null);
   // For each breath, the sides it comes in and goes out by. For each moment, the side that is used next.
   const sides = useMemo(() => {
     let next = null;
@@ -139,7 +165,7 @@ function Sitting({ seq, entry, care, settle, back, trial }) {
     return out;
   }, [steps]);
   const nostrils = useRef({});
-  const alternate = useMemo(() => Object.fromEntries(steps.filter((x) => x.side === 'left').map((x) => [x.step, true])), [steps]);
+  const alternate = useMemo(() => Object.fromEntries(steps.filter((x) => ['left', 'right'].includes(x.side)).map((x) => [x.step, true])), [steps]);
   // The parts of this sitting: how long each one is, and how often something in it repeats.
   const parts = useMemo(() => {
     const out = [];
@@ -157,12 +183,13 @@ function Sitting({ seq, entry, care, settle, back, trial }) {
   const story = useMemo(() => storyOf(steps), [steps]);
   const ball = useRef(null);
   ball.current ||= { k: 'idle', f: 0, up: true, cut: 0 };
-  if (phase === 'before' && ball.current.of !== story) Object.assign(ball.current, { of: story, m: openingOf(story) });
+  if (phase === 'before' && ball.current.of !== story) Object.assign(ball.current, { of: story, m: openingOf(story), fast: fasts[0] });
   const files = useRef({});
   const total = seconds(steps);
   const left = kept && kept.total === total && String(kept.parts || all) === String(ids) ? kept : null;
   const counted = steps.some((x) => x.k === 'in');
-  const breath = steps.some((x) => x.k === 'hold' || x.k === 'fast');
+  const quicks = steps.some((x) => x.k === 'fast');
+  const breath = quicks || steps.some((x) => x.k === 'hold');
   const strained = entry && breath && Object.keys(days).sort().reverse().flatMap((k) => (days[k].sat || []).toReversed()).find((x) => x.seq === seq.id && x.feel)?.feel === 'strained';
   const [loaded, setLoaded] = useState(() => !stepsOf(seq, settle).some((s) => s.voice || s.music));
 
@@ -202,13 +229,22 @@ function Sitting({ seq, entry, care, settle, back, trial }) {
       const { step: s, into } = n;
       const f = Math.min(1, into / s.sec);
       const m = momentAt(story, n.t);
-      Object.assign(ball.current, { m, k: s.k, f, side: s.side, ring: breaths[s.step]?.parts, from: sides[n.i].from, to: sides[n.i].to }, s.k === 'fast' && beat(into, s));
-      for (const side of ['left', 'right']) if (nostrils.current[side]) nostrils.current[side].style.transform = `scaleY(${s.side !== side ? 0 : s.k === 'in' ? f : 1 - f})`;
+      const quick = fasts[s.step];
+      const stroke = s.k === 'fast' ? strokeAt(s, into) : null;
+      const round = s.n ?? steps.slice(0, n.i).findLast((x) => x.step === s.step && x.n)?.n;
+      Object.assign(ball.current, { m, k: s.k, f, side: s.side, ring: breaths[s.step]?.parts, from: sides[n.i].from, to: sides[n.i].to, fast: quick, round, of: quick?.of, n: 0, soft: false }, stroke, stroke && { soft: !s.in });
+      if (stroke) {
+        for (const k of ['in', 'out']) if (strokes.current[k]) strokes.current[k].style.transform = `scaleX(${stroke.k === k ? stroke.f : 0})`;
+        // Whole seconds for a long breath, and tenths for a short one.
+        const long = (stroke.k === 'in' && s.in ? s.in : s.out) >= 2;
+        if (timer.current) timer.current.textContent = long ? Math.ceil(stroke.left - 0.02) : (Math.ceil(stroke.left * 10 - 0.05) / 10).toFixed(1);
+      }
+      for (const side of ['left', 'right']) if (nostrils.current[side]) nostrils.current[side].style.transform = `scaleY(${![side, 'both'].includes(s.side) ? 0 : s.k === 'in' ? f : 1 - f})`;
       parts.forEach((p, i) => line.current[i] && (line.current[i].style.transform = `scaleX(${Math.min(1, Math.max(0, (n.t - p.from) / p.sec))})`));
-      const tag = `${n.i}:${Math.ceil(n.left)}:${n.waiting}:${m.phase}:${m.k}`;
+      const tag = `${n.i}:${stroke ? `${stroke.n}${stroke.k}` : Math.ceil(n.left)}:${n.waiting}:${m.phase}:${m.k}`;
       if (tag !== shown) {
         shown = tag;
-        setNow({ step: s, m, next: sides[n.i].next, left: Math.ceil(n.left), t: n.t, waiting: n.waiting, breath: s.n ?? steps.slice(0, n.i).findLast((x) => x.step === s.step && x.n)?.n });
+        setNow({ step: s, m, next: sides[n.i].next, left: Math.ceil(n.left), t: n.t, waiting: n.waiting, breath: round, stroke });
       }
       id = requestAnimationFrame(loop);
     };
@@ -293,7 +329,7 @@ function Sitting({ seq, entry, care, settle, back, trial }) {
       /* it lasts for this sitting */
     }
     if (story.parts[0].kind !== 'pranayam') ball.current.cut += 1; // from the picture on the card to the beginning
-    run.current = createSitting(steps, { ...sound, cues: sound.cues || counted, files: files.current, onEnd: finish });
+    run.current = createSitting(steps, { ...sound, cues: true, files: files.current, onEnd: finish });
     began.current = (place && day.live?.[entry.id]?.s) || min;
     try {
       await run.current.begin(place);
@@ -357,12 +393,15 @@ function Sitting({ seq, entry, care, settle, back, trial }) {
   };
   const loud = <label className="loud"><span>Volume</span><input type="range" min="0" max="1" step="0.05" value={sound.vol} onChange={(e) => volume(Number(e.target.value))} /></label>;
   const many = parts.length;
+  ball.current.paused = phase === 'paused';
   ball.current.up = phase === 'before' || phase === 'after';
   const s = now?.step;
   const one = breaths[s ? s.step : 0];
+  const quick = fasts[s ? s.step : 0];
+  const told = s && telling(s.k === 'rest' ? { ...s, next: now.breath + 1 } : s, one, quick);
   const part = s && parts[s.step];
   const next = s && parts[s.step + 1];
-  const said = s && ending(now.m, phase === 'closing' ? '' : telling(s, one)[1] || s.name);
+  const said = s && ending(now.m, phase === 'closing' ? '' : told[1] || s.name);
   const wait = s && phase !== 'closing' && ['settle', 'rest'].includes(s.k);
   const inBall = s && !said && now.m.kind === 'pranayam'; // the seconds stand in the ball, and under every other figure
   const ends = now && clock((((min + Math.round((total - now.t) / 60)) % 1440) + 1440) % 1440);
@@ -390,11 +429,11 @@ function Sitting({ seq, entry, care, settle, back, trial }) {
           {rest.length > 0 && !some && !left && <p className="mut">You sat {all.length - rest.length} of {all.length} parts today. This is what is left.</p>}
           {some && <Choose seq={seq} all={all} chosen={chosen} onChoose={setChosen} onClose={() => { setChosen(all); setSome(false); }} />}
           {care && <p className="care-line">{care}</p>}
-          {strained && <p className="care-line">Last time this was a strain. Make the hold shorter today, or breathe normally whenever you need to.</p>}
+          {quicks && <p className="care-line">Breathe with full force, and stop if you feel dizzy. Not in pregnancy, or with high blood pressure or heart trouble.</p>}
+          {strained && <p className="care-line">Last time this was a strain. {counted ? 'Make the hold shorter today' : 'Use a little less force today'}, or breathe normally whenever you need to.</p>}
           {tight && <p className="care-line">Begun now, it moves your day {lasting(tight.over)} into {tight.wall.name} at {clock(tight.wall.at)}.</p>}
-          {counted && <Pick label="What guides your breath" value={sound.breath} options={GUIDES} onPick={(b) => setSound({ ...sound, breath: b })} />}
+          {(counted || quicks) && <Pick label="What guides your breath" value={sound.breath} options={GUIDES} onPick={(b) => setSound({ ...sound, breath: b })} />}
           <div className="sounds" role="group" aria-label="Sound">
-            {!counted && steps.some((x) => x.k === 'fast') && <button aria-pressed={sound.cues} onClick={() => setSound({ ...sound, cues: !sound.cues })}>Bells</button>}
             {counted && <button aria-pressed={sound.tick} onClick={() => setSound({ ...sound, tick: !sound.tick })}>Count each second</button>}
             {steps.some((x) => x.bed === 'drone') && <button aria-pressed={sound.tone} onClick={() => setSound({ ...sound, tone: !sound.tone })}>Soft drone</button>}
           </div>
@@ -413,19 +452,23 @@ function Sitting({ seq, entry, care, settle, back, trial }) {
           <div className="sit-top">
             <div className="way" role="img" aria-label={`Part ${s.step + 1} of ${many}`}>{parts.map((p, i) => <i key={i} style={{ flexGrow: p.sec }}><b ref={(el) => (line.current[i] = el)} /></i>)}</div>
             <div className="ball-top">
-              <p><b>{one ? s.name : seq.name}</b>{phase === 'closing' ? 'All done' : many > 1 && `Part ${s.step + 1} of ${many}`}</p>
+              <p><b>{one || quick ? s.name : seq.name}</b>{phase === 'closing' ? 'All done' : many > 1 && `Part ${s.step + 1} of ${many}`}</p>
               {phase !== 'closing' && <p><b>{mins(total - now.t)} left</b>{phase === 'on' && `Ends at ${ends}`}</p>}
             </div>
           </div>
-          {phase !== 'closing' && inBall && (one || wait) && <p className="ball-count" aria-hidden="true" key={now.left}>{count(now.left)}</p>}
+          {phase !== 'closing' && inBall && s.k === 'fast' && <p className={`ball-count quick ${s.way}`} aria-hidden="true" ref={timer} />}
+          {phase !== 'closing' && inBall && s.k !== 'fast' && (one || wait) && <p className={`ball-count ${quick?.way || ''}`} aria-hidden="true" key={now.left}>{count(now.left)}</p>}
           <div className="ball-word">
-            <div key={said ? said[0] : `${s.k}${s.n || ''}${s.step}${phase === 'paused'}`}>
-              <p>{phase === 'paused' ? 'Paused' : said ? said[0] : telling(s, one)[0]}</p>
-              <small>{phase !== 'paused' && (now.waiting ? 'The recording is still loading' : said ? said[1] : telling(s, one)[1])}</small>
-            </div>
+            {(s.k !== 'fast' || phase === 'paused') && <div key={said ? said[0] : `${s.k}${s.n || ''}${s.step}${phase === 'paused'}`}>
+              <p>{phase === 'paused' ? 'Paused' : said ? said[0] : told[0]}</p>
+              <small>{phase !== 'paused' && (now.waiting ? 'The recording is still loading' : said ? said[1] : told[1])}</small>
+            </div>}
             {wait && !inBall && <p className="ball-wait" aria-hidden="true">{count(now.left)}</p>}
             {phase !== 'closing' && !said && (
               <>
+                {s.k === 'fast' && phase !== 'paused' && <Strokes quick={s} now={now.stroke?.k} fill={strokes} />}
+                {s.k === 'fast' && <p className="tally">Breath <b>{(now.stroke?.n || 0) + 1}</b> of {s.reps}</p>}
+                {s.k === 'fast' && <small>{doing(s, now.stroke?.k)}</small>}
                 {alternate[s.step] && <Nostrils s={s} next={now.next} soon={now.left <= 3} fill={nostrils} />}
                 {part.of > 1 && part.of <= BEADS && s.k !== 'settle' && (inBall || !wait) && <div className="breathbeads" aria-hidden="true">{Array.from({ length: part.of }, (_, i) => <i key={i} className={i + 1 < now.breath ? 'done' : i + 1 === now.breath ? (s.k === 'rest' ? 'done' : 'here') : ''} />)}</div>}
                 {s.k !== 'settle' && <p className="place">{placeIn(s, steps, now.breath, part.of, now.t - part.from - part.quiet, part.from + part.sec - now.t)}</p>}

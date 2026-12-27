@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { COUNTS, EMPTY, FAST, GRADES, LEAST, bedOf, blockOf, byCount, guideOf, isByCount, long, ownWay, partsOf, practiceSec, setsOf } from '../../../shared/breath.js';
+import { COUNTS, EMPTY, FAST, GRADES, LEAST, bedOf, blockOf, byCount, guideOf, isByCount, long, ownWay, partsOf, practiceSec, setsOf, wayOf } from '../../../shared/breath.js';
 import { isGroup } from '../../../shared/groups.js';
 import Icon from '../Icon.jsx';
 import { hush, listen } from '../lib/beds.js';
@@ -42,12 +42,17 @@ function What({ st, set }) {
   const fast = !!st.fast;
   const way = (id) => {
     if ((id === 'fast') === fast) return;
-    if (id === 'fast') set({ name: FAST[0].name, breath: undefined, fast: { in: FAST[0].in, out: FAST[0].out, reps: 30, rounds: 3, rest: 30 } });
+    if (id === 'fast') set({ name: FAST[0].name, breath: undefined, fast: { way: FAST[0].way, in: FAST[0].in, out: FAST[0].out, reps: 30, rounds: 3, rest: 30 } });
     else set({ ...structuredClone(startOf('pranayam')), fast: undefined });
   };
   const calm = (n) => {
-    const b = st.breath;
+    const b = { ...st.breath };
     const ratio = isByCount(b.ratio) ? b.ratio : byCount(Math.max(LEAST, b.ratio[0]));
+    // Their own: it goes on from what they had, and everything in it can be changed.
+    if (n === 'own') return b.own || set({ name: 'My breath', breath: { ...b, own: true, empty: EMPTY } });
+    delete b.own;
+    delete b.empty;
+    delete b.by;
     if (n === 'Matrika-baddha') set({ name: n, breath: { ...b, ratio, matra: 1, alternate: false, rounds: 2, sets: 1 } });
     else set({ name: n, breath: { ...b, ratio, matra: 1, alternate: true, ...(st.name === 'Matrika-baddha' && { rounds: 12, sets: 1 }) } });
   };
@@ -55,8 +60,15 @@ function What({ st, set }) {
     <>
       <Pick label="Breathing" value={fast ? 'fast' : 'calm'} onPick={way} options={[{ id: 'calm', name: 'Calm' }, { id: 'fast', name: 'Fast' }]} />
       <Pick
-        value={st.name} options={(fast ? FAST.map((f) => f.name) : CALM).map((n) => ({ id: n, name: n }))}
-        onPick={(n) => (fast ? set({ name: n, fast: { ...st.fast, in: FAST.find((f) => f.name === n).in, out: FAST.find((f) => f.name === n).out } }) : calm(n))}
+        value={fast ? wayOf(st) : st.breath.own ? 'own' : st.name}
+        options={[...(fast ? FAST.map((f) => ({ id: f.way, name: f.name })) : CALM.map((n) => ({ id: n, name: n }))), { id: 'own', name: 'My own' }]}
+        onPick={(n) => {
+          if (!fast) return calm(n);
+          if (n === wayOf(st)) return undefined;
+          if (n === 'own') return set({ name: 'My fast breath', fast: { ...st.fast, way: 'own', in: st.fast.in || st.fast.out } });
+          const { name: called, way, in: wayIn, out } = FAST.find((f) => f.way === n);
+          return set({ name: called, fast: { ...st.fast, way, in: wayIn, out } });
+        }}
       />
       {name}
     </>
@@ -104,7 +116,21 @@ function HowLong({ st, set }) {
     };
     return (
       <>
-        {b.ratio[1] > 0 ? (
+        {b.own ? (
+          <>
+            <div className="counts">
+              {['Breathe in', 'Hold', 'Breathe out'].map((l, i) => <Num key={l} label={`${l}, seconds`} value={b.ratio[i]} min={i === 1 ? 0 : 1} max={300} onChange={(v) => to({ ratio: b.ratio.with(i, v) })} />)}
+              <Num label="Hold empty, seconds" value={b.empty} min={0} max={120} onChange={(empty) => to({ empty })} />
+            </div>
+            <Pick
+              label="Which nostrils" value={b.by ? 'same' : b.alternate ? 'turn' : 'both'}
+              options={[{ id: 'both', name: 'Both together' }, { id: 'turn', name: 'Left and right in turn' }, { id: 'same', name: 'Always the same way' }]}
+              onPick={(id) => to({ alternate: id === 'turn', by: id === 'same' ? b.by || ['right', 'left'] : undefined })}
+            />
+            {b.by && ['Breathe in through', 'Breathe out through'].map((l, i) => <Pick key={l} label={l} value={b.by[i]} options={[{ id: 'left', name: 'Left' }, { id: 'right', name: 'Right' }, { id: 'both', name: 'Both' }]} onPick={(v) => to({ by: b.by.with(i, v) })} />)}
+            {String(b.by) === 'right,left' && <p className="mut">In by the right and out by the left is Surya Bhedi.</p>}
+          </>
+        ) : b.ratio[1] > 0 ? (
           <>
             <Pick label="Your count, in 1 : 4 : 2" value={fits ? b.ratio[0] : null} options={COUNTS.map((n) => ({ id: n, name: String(n) }))} onPick={pick} />
             <Num label="Or any other count" value={fits ? b.ratio[0] : LEAST} min={LEAST} max={40} onChange={pick} />
@@ -116,7 +142,7 @@ function HowLong({ st, set }) {
           </div>
         )}
         <Bar ratio={b.ratio.map((n) => n * (b.matra || 1))} />
-        <p className="mut">One breath takes {long(b.ratio.reduce((a, n) => a + n, 0) * (b.matra || 1) + EMPTY)}. After every breath out, hold empty for {EMPTY} seconds. That is not part of the ratio.</p>
+        <p className="mut">One breath takes {long(b.ratio.reduce((a, n) => a + n, 0) * (b.matra || 1) + (b.empty ?? EMPTY))}.{!b.own && ` After every breath out, hold empty for ${EMPTY} seconds. That is not part of the ratio.`}</p>
         {b.ratio[1] > 0 && <p className="mut">Let the hold grow slowly, with your teacher.</p>}
         <Num label={`${word} in all`} value={total} min={1} max={400} onChange={count} />
         {partsOf(total, 12).length > 1 && <Pick label="Split it" value={b.sets} options={splits(total, 12, (d) => total / d)} onPick={(sets) => to({ sets, rounds: total / sets })} />}

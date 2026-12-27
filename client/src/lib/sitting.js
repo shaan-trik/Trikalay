@@ -28,7 +28,7 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone, vol = 
     if (s.k !== 'settle' && u.from == null) u.from = starts[i];
     u.to = starts[i] + s.sec;
   });
-  const airOnly = breath === 'soft' && steps.some((s) => s.k === 'in');
+  const airOnly = breath === 'soft' && steps.some((s) => s.k === 'in' || s.k === 'fast');
   let ctx = null;
   let master = null;
   let out = null;
@@ -121,6 +121,46 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone, vol = 
       start(wind, pan, at, end + 0.06);
     });
   }
+  // Fast breath: the air is torn in and thrown out with all its force, and it presses on until its time is over.
+  function gust(at, len, up, vol) {
+    due(at, () => {
+      const end = at + len;
+      const hit = Math.min(0.045, len * 0.2);
+      const wind = ctx.createBufferSource();
+      const band = ctx.createBiquadFilter();
+      const g = ctx.createGain();
+      wind.buffer = airy();
+      wind.loop = true;
+      band.type = 'bandpass';
+      band.Q.value = up ? 0.9 : 0.6;
+      band.frequency.setValueAtTime(up ? 700 : 2100, at);
+      band.frequency.exponentialRampToValueAtTime(up ? 2500 : 520, end);
+      g.gain.setValueAtTime(0.0001, at);
+      g.gain.linearRampToValueAtTime((up ? 0.55 : 0.95) * vol, at + hit);
+      g.gain.linearRampToValueAtTime((up ? 0.7 : 0.38) * vol, at + len * 0.78);
+      g.gain.linearRampToValueAtTime(0.0001, end);
+      wind.connect(band);
+      band.connect(g);
+      start(wind, g, at, end + 0.02);
+    });
+  }
+  function pump(s, at) {
+    for (let n = 0; n < s.reps; n++) {
+      const t = at + n * (s.in + s.out);
+      const way = s.in || 0;
+      if (breath === 'bells') {
+        if (way) tap(t, 440, 0.12);
+        tap(t + way, 294, 0.22);
+        continue;
+      }
+      const vol = breath === 'soft' ? 0.6 : 1;
+      if (way) gust(t, way, true, vol);
+      gust(t + way, way ? s.out : s.out * 0.55, false, vol);
+      if (!way) gust(t + s.out * 0.55, s.out * 0.45, true, vol * 0.22); // it comes in by itself
+      if (breath === 'full') tap(t + way, 98, 0.5); // the push of the belly
+    }
+    if (!airOnly && s.reps > 5) for (let n = 3; n; n--) ring(at + (s.reps - n) * (s.in + s.out), 784, 0.07, 0.3); // the last three
+  }
   function breathe(s, at) {
     if (breath !== 'bells' && (s.k === 'in' || s.k === 'out')) air(at, s.sec, s.k === 'in', s.side, breath === 'soft' ? 0.55 : 1);
     if (breath === 'bells') {
@@ -153,12 +193,8 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone, vol = 
     if (cues) {
       if (s.k === 'rest') ring(at, 220, 0.18, 4);
       if (s.k === 'fast') {
-        ring(at, 392, 0.2, 2.2);
-        for (let n = 0; n < s.reps; n++) {
-          const t = at + n * (s.in + s.out);
-          if (s.in > 0) tap(t, 440, 0.05);
-          tap(t + s.in, 294, 0.11);
-        }
+        if (!airOnly) ring(at, 392, 0.2, 2.2);
+        pump(s, at);
       }
     }
     if (tick && BREATH.includes(s.k)) for (let n = 1; n < s.sec; n++) ring(at + n, 880, 0.022, 0.12);
@@ -359,7 +395,7 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone, vol = 
       if (from) {
         let i = indexAt(from);
         while (BREATH.includes(steps[i].k) && steps[i].k !== 'in') i -= 1;
-        if (steps[i].k === 'in') from = starts[i];
+        if (['in', 'fast'].includes(steps[i].k)) from = starts[i];
       }
       zero = ctx.currentTime + 0.15 - from;
       next = Math.max(0, starts.findIndex((x) => x >= from));

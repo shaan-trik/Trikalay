@@ -1,5 +1,9 @@
 import { G, N, TAU, EMBER, LIGHT, ROSE, GOLD, sky, farOf, mix, clamp, ease, blend, wave, few, tools } from './grains.js';
 import { ball } from './ball.js';
+import { bellows } from './bellows.js';
+import { naag } from './naag.js';
+import { shine } from './shine.js';
+import { whirl } from './whirl.js';
 import { universe } from './universe.js';
 import { wings } from './wings.js';
 import { stepBack } from './worlds.js';
@@ -36,6 +40,22 @@ function sitting(g, box, kinds, { t, p }) {
 const DRAW = { pranayam: wings, visual: universe };
 // Everything a sitting can show, on one canvas. `m` is the moment from shared/figure.js, with the time in it.
 export function figures(g) {
-  const live = ball(g);
+  // The live breath has a figure for each way of breathing, and one melts into the other.
+  const ways = { calm: ball(g), bhastrika: bellows(g), kapalbhati: shine(g), naag: naag(g), own: whirl(g) };
+  const seen = { calm: 0, bhastrika: 0, kapalbhati: 0, naag: 0, own: 0 };
+  let first = true;
+  const live = (box, look, dt, t) => {
+    const now = !look.fast ? 'calm' : look.heart ? 'bhastrika' : ways[look.fast.way] ? look.fast.way : 'own';
+    const keep = g.globalAlpha;
+    for (const [id, draw] of Object.entries(ways)) {
+      const to = id === now ? 1 : 0;
+      seen[id] = first ? to : clamp(seen[id] + Math.sign(to - seen[id]) * Math.min(Math.abs(to - seen[id]), dt * 1.8));
+      if (!seen[id]) continue;
+      g.globalAlpha = keep * seen[id];
+      draw(box, look, dt, t);
+    }
+    first = false;
+    g.globalAlpha = keep;
+  };
   return (box, m) => (m.phase === 'sitting' ? sitting(g, box, m.kinds, m) : (DRAW[m.kind] || stepBack)(g, box, m.kind, m, live));
 }
