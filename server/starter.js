@@ -33,7 +33,7 @@ export const STARTER = [
   ]),
 
   practice('Watching the breath', 'श्वास दर्शन', 'Begin here', 'Sit, breathe as you are, and notice.', {
-    kind: 'dhyan', sec: 600, care: '',
+    kind: 'dhyan', sec: 600, fig: 'tide', care: '',
     how: ['Sit with your back easy and upright. A chair is fine.', 'Let the breath move on its own. Do not improve it.', 'Notice where one breath ends and the next has not begun.', 'When you find yourself thinking, return without a word of blame.'],
   }),
   practice('Even breath', 'सम वृत्ति', 'Begin here', 'Four counts in, four counts out. A calm way to arrive.', {
@@ -45,7 +45,7 @@ export const STARTER = [
     how: ['Close the right nostril and breathe in through the left.', 'Hold gently, without force.', 'Close the left nostril and breathe out through the right.', 'Next round, begin from the other side.'],
   }),
   practice('Light in the heart', 'ज्योति ध्यान', 'Dhyan', 'A quiet visualisation of a steady flame.', {
-    kind: 'visual', sec: 900, care: '',
+    kind: 'visual', sec: 900, fig: 'jyoti', care: '',
     how: ['Close your eyes and feel the centre of the chest.', 'See a small flame there, steady, as if in a room with no wind.', 'With each breath in it grows clearer. With each breath out it stays.', 'At the end let the picture go, and stay with what was seeing it.'],
   }),
 
@@ -65,6 +65,57 @@ export const STARTER = [
     ['Speak what is true', 'When the truth is hard, silence is allowed.', 'Did I bend anything today?'],
   ]),
 ];
+
+// Ready-made practices that came later. They are planted once too, also where the first library already stands.
+const FORCE = 'Sit on an empty stomach. Stop at once if you feel dizzy, breathless or in pain, and breathe normally. Leave this out if you are pregnant, or live with a heart condition, high blood pressure, epilepsy, a hernia, or have had surgery lately, unless your doctor and teacher agree.';
+export const LATER = [
+  practice('Matrika-baddha', 'मातृका बद्ध', 'Pranayam', 'Both nostrils together, in 1 : 4 : 2.', {
+    kind: 'pranayam', breath: { ratio: [4, 16, 8], rounds: 2, alternate: false }, care: CARE,
+    how: ['Breathe in through both nostrils for your count.', 'Hold gently for four times as long.', 'Breathe out through both nostrils for twice as long.', 'Let the hold grow slowly, with your teacher.'],
+  }),
+  practice('Kapalbhati', 'कपालभाति', 'Pranayam', 'Only the breath out is work. The breath in comes by itself.', {
+    kind: 'pranayam', fast: { way: 'kapalbhati', in: 0, out: 0.5, reps: 30, rounds: 3, rest: 30 }, care: FORCE,
+    how: ['Sit with your back upright and your shoulders still.', 'Throw the breath out through the nose with a quick push of the belly.', 'Let the belly go, and the breath comes in by itself.', 'After each round, rest and breathe as you like.'],
+  }),
+  practice('Bhastrika', 'भस्त्रिका', 'Pranayam', 'Like the bellows of a smith: full force in, full force out.', {
+    kind: 'pranayam', fast: { way: 'bhastrika', in: 0.5, out: 0.5, reps: 20, rounds: 3, rest: 60 }, care: FORCE,
+    how: ['Sit with your back upright.', 'Breathe in through the nose with full force, and fill the lungs.', 'Breathe out through the nose with the same force, and empty them.', 'After each round, rest and breathe as you like.'],
+  }),
+  practice('Naag Swas', 'नाग श्वास', 'Pranayam', 'The hands rise and come down with a full, strong breath.', {
+    kind: 'pranayam', fast: { way: 'naag', in: 3, out: 3, reps: 10, rounds: 3, rest: 30 }, care: FORCE,
+    how: ['Hold your fists beside your shoulders.', 'Breathe in with full force as the hands go straight up and open.', 'Breathe out with full force as they come down into fists again.', 'After each round, rest and breathe as you like.'],
+  }),
+  practice('Pranoday', 'प्राणोदय', 'Pranayam', 'Lean and empty the whole belly, then rise as the breath returns.', {
+    kind: 'pranayam', fast: { way: 'pranoday', in: 2, out: 3, reps: 10, rounds: 3, rest: 30 }, care: FORCE,
+    how: ['Stand with your hands on your waist.', 'Lean forward with a straight back and force all the air out, until the belly draws in.', 'Rise up slowly. The breath comes in by itself.', 'After each round, rest and breathe as you like.'],
+  }),
+  practice('Naam Sumiran', 'नाम सुमिरन', 'Dhyan', 'One name, always there. Nobody says it, and it never stops.', {
+    kind: 'dhyan', sec: 1200, fig: 'sumiran', care: '',
+    how: ['Choose one name, only one. When you make this yours, you can write it as you like.', 'Sit easily and close your eyes when you wish.', 'Do not say the name, do not count it, and do not join it to the breath.', 'It is already going on. Only listen, until the one who listens is also the name.'],
+  }),
+  practice('The body as open sky', 'आकाश ध्यान', 'Dhyan', 'Inside and outside become one open space.', {
+    kind: 'visual', sec: 900, fig: 'sky', care: '',
+    how: ['Sit still and feel the edge of your body, the skin.', 'Feel the space inside it, as wide as the space outside.', 'Let the edge grow thin, until it no longer divides the two.', 'Rest as that one open sky.'],
+  }),
+];
+const FIGURED = [['Watching the breath', 'tide'], ['Light in the heart', 'jyoti']];
+export async function plantLater() {
+  try {
+    await Setting.create({ _id: 'ready-made', at: new Date() });
+  } catch (err) {
+    if (err.code === 11000) return;
+    throw err;
+  }
+  try {
+    for (const [title, fig] of FIGURED) await Item.updateOne({ addedBy: 'trikalay', title, 'body.fig': { $exists: false } }, { $set: { 'body.fig': fig } });
+    // One that an admin has already written under the same name is theirs, and stays the only one.
+    const have = new Set((await Item.find({ area: 'yog' }).lean()).map((x) => x.title.trim().toLowerCase()));
+    await Item.insertMany(LATER.filter((x) => !have.has(x.title.toLowerCase())).map((x, i) => ({ ...cleanItem({ ...x, live: true, order: 20 + i }), addedBy: 'trikalay' })));
+  } catch (err) {
+    await Setting.deleteOne({ _id: 'ready-made' });
+    throw err;
+  }
+}
 
 // The first library had one Nadi Shodhan in 1 : 1 : 2. It is 1 : 4 : 2 now, like every Nadi Shodhan.
 // Only that item is touched, once, and only while it is still as it was planted.

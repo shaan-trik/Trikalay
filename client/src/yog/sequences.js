@@ -1,5 +1,6 @@
 // A person's own practices. In the saved plan they are `sequences`, each with blocks that hold its parts.
-import { BLOCKS, bedOf, blockOf, guideOf, long, minutesOf, practicesIn, setsOf } from '../../../shared/breath.js';
+import { BLOCKS, EMPTY, bedOf, blockOf, guideOf, long, minutesOf, practicesIn, setsOf } from '../../../shared/breath.js';
+import { NAAMS } from '../../../shared/ready.js';
 import { DAY, basePlan, livePlan, onDay } from '../../../shared/day.js';
 import { usingOf } from '../../../shared/plans.js';
 import { toast } from '../ui/bits.jsx';
@@ -8,6 +9,7 @@ import { changePlan, getSession } from '../lib/session.js';
 
 export const BEDS = [
   { id: 'drone', name: 'Soft drone' },
+  { id: 'unstruck', name: 'Unstruck sound' },
   { id: 'water', name: 'Still water' },
   { id: 'flute', name: 'Evening flute' },
   { id: 'santoor', name: 'Soft santoor' },
@@ -20,26 +22,30 @@ export const BEDS = [
   { id: 'own', name: 'My music' },
   { id: 'silence', name: 'Silence' },
 ];
-export const CALM = ['Nadi Shodhan', 'Matrika-baddha'];
 
 // A new part can be sat with as it is. Every question already has a gentle answer.
 const START = {
-  pranayam: { name: 'Nadi Shodhan', breath: { ratio: [4, 16, 8], rounds: 12, matra: 1, alternate: true, sets: 1, rest: 30 } },
+  pranayam: { name: 'My breath', breath: { own: true, ratio: [4, 4, 6], rounds: 12, matra: 1, alternate: false, sets: 1, rest: 30, empty: EMPTY } },
   dhyan: { name: 'Meditation', sec: 1200 },
+  visual: { name: 'Visualisation', sec: 900 },
   yoga: { name: 'Surya Namaskar', rounds: { n: 12, sec: 50, rest: 0 } },
   ritual: { name: 'Ritual', sec: 600 },
   bhajan: { name: 'Bhakti', sec: 900 },
   timer: { name: 'Timed task', sec: 600 },
 };
 export const newPart = (kind) => ({ id: newId(), kind, ...structuredClone(START[kind]) });
+// Their own fast breath, at any speed.
+export const newFast = () => ({ id: newId(), kind: 'pranayam', name: 'My fast breath', fast: { way: 'own', in: 1, out: 1, reps: 30, rounds: 3, rest: 30 } });
 export const startOf = (kind) => START[kind];
 export const blockWith = (part) => ({ id: newId(), kind: blockOf(part.kind).id, steps: [part] });
 
 // One practice from the library as a part the person can make their own.
 export const stepOf = (x) => ({
   id: newId(), name: x.title, kind: x.kind, from: x.id,
-  ...(x.breath ? { breath: { ...x.breath, matra: 1, sets: 1, rest: 30 } } : { sec: x.sec || 600 }),
+  ...(x.fast ? { fast: { ...x.fast } } : x.breath ? { breath: { ...x.breath, matra: 1, sets: 1, rest: 30 } } : { sec: x.sec || 600 }),
   ...(x.hasAudio && { item: x.id }),
+  ...(x.fig && { fig: x.fig }),
+  ...(x.fig === 'sumiran' && { naam: NAAMS[0], ...(!x.hasAudio && { bed: 'unstruck' }) }),
 });
 export const seqLength = (seq, settle) => (practicesIn(seq).length ? minutesOf(seq, settle) : 1);
 export const newSequence = (name, parts) => ({ id: newId(), name, blocks: parts.map(blockWith) });
@@ -53,7 +59,7 @@ export const madeFrom = (plan, item) => plan.sequences.find((q) => {
 // One line that says what the part is, in the person's own terms.
 export function aboutPart(st) {
   const by = guideOf(st);
-  const out = [];
+  const out = st.fig === 'sumiran' ? [st.naam] : [];
   if (by) out.push(by === 'voice' ? 'your recording' : 'guided');
   else if (st.fast) out.push(`${st.fast.rounds} × ${st.fast.reps} breaths`);
   else if (st.breath) {

@@ -113,7 +113,7 @@ test('own audio leads the breath, and bells bring the count back', () => {
 });
 test('an older sequence opens as blocks', () => {
   const q = withBlocks({ id: 'q', name: 'Old', steps: [{ name: 'a', kind: 'visual', sec: 60 }, { name: 'b', kind: 'pranayam' }] });
-  assert.deepEqual(q.blocks.map((b) => [b.kind, b.steps.length]), [['dhyan', 1], ['pranayam', 1]]);
+  assert.deepEqual(q.blocks.map((b) => [b.kind, b.steps.length]), [['visual', 1], ['pranayam', 1]]);
   assert.equal(withBlocks(q), q);
   assert.deepEqual([long(95), long(1740), long(45), long(6960)], ['1 min 35 s', '29 min', '45 s', '1 h 56 min']);
 });

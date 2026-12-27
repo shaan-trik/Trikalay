@@ -157,7 +157,7 @@ export default function Editor({ item, type: asked, onSaved }) {
         <section>
           <h2>The practice</h2>
           <div className="choice wrap" role="group" aria-label="Kind">{KINDS.map((k) => <button key={k.id} type="button" aria-pressed={b.kind === k.id} onClick={() => body({ kind: k.id })}>{k.name}</button>)}</div>
-          <label className="check"><input type="checkbox" checked={!!b.breath} onChange={(e) => body({ breath: e.target.checked ? { ratio: [4, 4, 8], rounds: 12, alternate: true } : undefined })} /><span>Led by a breath count</span></label>
+          <label className="check"><input type="checkbox" checked={!!b.breath} onChange={(e) => body({ ...(e.target.checked && { fast: undefined }), breath: e.target.checked ? { ratio: [4, 4, 8], rounds: 12, alternate: true } : undefined })} /><span>Led by a breath count</span></label>
           {b.breath ? (
             <div className="two-fields">
               {['Breathe in', 'Hold', 'Breathe out'].map((n, i) => <Text key={n} label={n} type="number" min={i === 1 ? 0 : 1} max="120" value={String(b.breath.ratio[i])} onChange={(v) => body({ breath: { ...b.breath, ratio: b.breath.ratio.with(i, v) } })} />)}
