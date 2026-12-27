@@ -264,7 +264,8 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone, vol = 
     const g = ctx.createGain();
     g.gain.value = 0;
     g.connect(master);
-    const node = startBed(ctx, u.bed, g);
+    const t = elapsed();
+    const node = startBed(ctx, u.bed, g, { done: (t - u.from) / (u.to - u.from), left: u.to - t });
     g.gain.setTargetAtTime(level, ctx.currentTime, 0.9);
     return () => {
       g.gain.setTargetAtTime(0, ctx.currentTime, 0.7);

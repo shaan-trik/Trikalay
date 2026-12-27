@@ -8,7 +8,7 @@ import mongoose from 'mongoose';
 import { createApp } from '../app.js';
 import { connectDb } from '../db.js';
 import { Item } from '../library.js';
-import { STARTER } from '../starter.js';
+import { LATER, STARTER } from '../starter.js';
 
 const uri = process.env.TEST_MONGODB_URI;
 const it = (name, fn) => test(name, { skip: !uri && 'no test database' }, fn);
@@ -37,7 +37,7 @@ before(async () => {
   process.env.MEDIA_DIR = media;
   process.env.ADMIN_EMAILS = 'boss@example.com';
   await connectDb(`${uri}/trikalay-test-${process.pid}`);
-  for (let i = 0; i < 100 && (await Item.countDocuments()) < STARTER.length; i++) await new Promise((r) => setTimeout(r, 30));
+  for (let i = 0; i < 100 && (await Item.countDocuments()) < STARTER.length + LATER.length; i++) await new Promise((r) => setTimeout(r, 30));
   const verifyToken = async (t) => {
     if (!people[t]) throw Object.assign(new Error('bad'), { code: 'ERR_JWT_INVALID' });
     return { ...people[t], auth_time: Date.now() / 1000 };
@@ -58,7 +58,7 @@ after(async () => {
 it('the first library is there and open to anyone', async () => {
   const r = await call(null, 'GET', '/api/library');
   assert.equal(r.status, 200);
-  assert.equal(r.body.items.length, STARTER.length);
+  assert.equal(r.body.items.length, STARTER.length + LATER.length);
   const one = await call(null, 'GET', `/api/library/${r.body.items.find((x) => x.type === 'reading').id}`);
   assert.ok(one.body.body.sections.length > 1);
 });

@@ -1,16 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router';
 import { COUNTS, EMPTY, FAST, GRADES, LEAST, bedOf, blockOf, byCount, guideOf, isByCount, long, ownWay, partsOf, practiceSec, setsOf, wayOf } from '../../../shared/breath.js';
 import { isGroup } from '../../../shared/groups.js';
+import { NAAMS, NAAM_LONG, calmWays, fastWays, oneNaam, takenOf } from '../../../shared/ready.js';
 import Icon from '../Icon.jsx';
 import { hush, listen } from '../lib/beds.js';
 import { bring, leaveOpen, useBringing } from '../lib/bringing.js';
+import { useLibrary } from '../lib/library.js';
+import { useSession } from '../lib/session.js';
 import { useSounds } from '../lib/sounds.js';
 import { toast } from '../ui/bits.jsx';
 import { howFar } from '../ui/Bringing.jsx';
 import { Length, Num, Pick } from '../ui/numbers.jsx';
 import Flower, { flowerWords } from './Flower.jsx';
 import SoundPicker from './Sound.jsx';
-import { BEDS, CALM, aboutPart, blockName, spreadCount, startOf } from './sequences.js';
+import { BEDS, aboutPart, blockName, newFast, spreadCount, startOf } from './sequences.js';
 
 // One breath, drawn as long as it lasts.
 function Bar({ ratio }) {
@@ -31,18 +35,36 @@ export function Ask({ q, answer, open, onOpen, locked, children }) {
   );
 }
 
-function What({ st, set }) {
+// One single name, always there. It is shown as they write it, in any script.
+function Naam({ st, set }) {
+  const [text, setText] = useState(null);
+  return (
+    <>
+      <Pick label="Which naam?" value={st.naam} options={NAAMS.map((n) => ({ id: n, name: n }))} onPick={(naam) => { setText(null); set({ naam }); }} />
+      <label className="field">
+        <span>Or the one in your heart, one single name</span>
+        <input value={text ?? st.naam} maxLength={NAAM_LONG} onChange={(e) => { setText(e.target.value); if (oneNaam(e.target.value)) set({ naam: oneNaam(e.target.value) }); }} onBlur={() => setText(null)} />
+      </label>
+    </>
+  );
+}
+
+function What({ st, set, find }) {
+  const { plan } = useSession();
+  const { data } = useLibrary();
+  const { all: have } = takenOf(plan, (data?.items || []).filter((x) => x.kind === 'pranayam'));
   const name = (
     <label className="field">
       <span>{st.kind === 'pranayam' ? 'Its name, or your own' : 'Its name'}</span>
       <input value={st.name} maxLength={60} onChange={(e) => set({ name: e.target.value })} />
     </label>
   );
+  if (st.fig === 'sumiran') return <><Naam st={st} set={set} />{name}</>;
   if (st.kind !== 'pranayam') return name;
   const fast = !!st.fast;
   const way = (id) => {
     if ((id === 'fast') === fast) return;
-    if (id === 'fast') set({ name: FAST[0].name, breath: undefined, fast: { way: FAST[0].way, in: FAST[0].in, out: FAST[0].out, reps: 30, rounds: 3, rest: 30 } });
+    if (id === 'fast') set({ name: newFast().name, breath: undefined, fast: newFast().fast });
     else set({ ...structuredClone(startOf('pranayam')), fast: undefined });
   };
   const calm = (n) => {
@@ -61,7 +83,7 @@ function What({ st, set }) {
       <Pick label="Breathing" value={fast ? 'fast' : 'calm'} onPick={way} options={[{ id: 'calm', name: 'Calm' }, { id: 'fast', name: 'Fast' }]} />
       <Pick
         value={fast ? wayOf(st) : st.breath.own ? 'own' : st.name}
-        options={[...(fast ? FAST.map((f) => ({ id: f.way, name: f.name })) : CALM.map((n) => ({ id: n, name: n }))), { id: 'own', name: 'My own' }]}
+        options={[{ id: 'own', name: 'My own' }, ...(fast ? fastWays(have, wayOf(st)).map((f) => ({ id: f.way, name: f.name })) : calmWays(have, st.name).map((n) => ({ id: n, name: n })))]}
         onPick={(n) => {
           if (!fast) return calm(n);
           if (n === wayOf(st)) return undefined;
@@ -70,6 +92,7 @@ function What({ st, set }) {
           return set({ name: called, fast: { ...st.fast, way, in: wayIn, out } });
         }}
       />
+      <Link className="find" to={find}>Find more in Browse</Link>
       {name}
     </>
   );
@@ -302,7 +325,7 @@ export function Panel({ title, sub, onClose, children }) {
   );
 }
 
-export function PartPanel({ st, block, settle, locked, fresh, set, setBlock, groups, onAnother, onMove, onRemove, onClose }) {
+export function PartPanel({ st, block, find, settle, locked, fresh, set, setBlock, groups, onAnother, onMove, onRemove, onClose }) {
   const [open, setOpen] = useState(fresh ? 'what' : 'long');
   const flip = (id) => () => {
     hush();
@@ -311,7 +334,7 @@ export function PartPanel({ st, block, settle, locked, fresh, set, setBlock, gro
   const total = long(practiceSec(st));
   return (
     <Panel title={st.name || 'Unnamed'} sub={`${blockOf(st.kind).name}, ${total}`} onClose={onClose}>
-      <Ask q="What is it?" answer={st.name || 'Give it a name'} open={open === 'what'} onOpen={flip('what')} locked={locked}><What st={st} set={set} /></Ask>
+      <Ask q="What is it?" answer={st.name || 'Give it a name'} open={open === 'what'} onOpen={flip('what')} locked={locked}><What st={st} set={set} find={find} /></Ask>
       <Ask q="How long?" answer={[total, guideOf(st) ? '' : aboutPart({ ...st, bed: 'drone' })].filter(Boolean).join(', ')} open={open === 'long'} onOpen={flip('long')} locked={locked}><HowLong st={st} set={set} /></Ask>
       <Ask q="What do you hear?" answer={heard(st)} open={open === 'hear'} onOpen={flip('hear')} locked={locked}><Hear st={st} set={set} /></Ask>
       {st.kind === 'bhajan' && <Ask q="Which flower?" answer={flowerWords(st)} open={open === 'flower'} onOpen={flip('flower')} locked={locked}><Flower st={st} set={set} /></Ask>}

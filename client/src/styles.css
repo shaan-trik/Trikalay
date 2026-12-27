@@ -196,6 +196,20 @@ body:has(.sit) .toasts { inset: calc(var(--st) + 14px) 0 auto; }
 .card:hover .cover { transform: scale(1.06); }
 .card b { display: block; font-weight: 700; line-height: 1.35; }
 .card small { font-size: 14px; color: var(--muted); }
+a.card, .card > a { display: block; }
+.take { min-height: 44px; display: inline-flex; align-items: center; gap: 7px; color: var(--accent); font-weight: 600; font-size: 15px; }
+.take .icon { width: 17px; height: 17px; }
+.take:disabled { color: var(--muted); opacity: 1; cursor: default; }
+.forseq { padding: 26px var(--gutter) 14px; }
+.forseq a { color: var(--accent); text-decoration: underline; text-underline-offset: 4px; }
+.taken { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 12px; color: var(--muted); font-size: 15px; }
+.taken .icon { width: 17px; height: 17px; color: var(--accent); }
+.taken button { min-height: 44px; color: var(--text); text-decoration: underline; text-underline-offset: 4px; }
+.cover.moving { background: var(--bg); }
+.find { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+.ofkind .back { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; font-weight: 700; font-size: 18px; }
+.ofkind .back .icon { width: 20px; height: 20px; color: var(--muted); }
+.kinds img { flex: none; width: 64px; height: 44px; border-radius: 10px; object-fit: cover; margin-left: -2px; }
 .card.book { width: min(42vw, 176px); }
 .card.book .pic { aspect-ratio: 5 / 7; border-radius: 4px 10px 10px 4px; box-shadow: inset 5px 0 8px -4px #0009, inset 6px 0 0 -5px #fff3; }
 .card.book .pic::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #0007, transparent 7%, #fff1 8%, transparent 11%); }

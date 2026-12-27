@@ -4,7 +4,7 @@
 // ends we step back and see it take its place among the others of its row ('place'), and when the last one ends the row
 // becomes one ('whole'). This happens in the quiet before the next practice, so it never adds a second to the day.
 // After the very last practice there is time for all of it, and then the rows become one sitting ('sitting').
-import { BLOCKS, blockOf } from './breath.js';
+import { blockOf } from './breath.js';
 
 const PLACE = 5.5; // seconds to step back, look, and go to the next one
 const LAST = 4; // the last of its row only takes its place
@@ -17,8 +17,8 @@ const MANY = 26; // fast breaths are many, and past this they no longer make a p
 const HURRY = 3; // under this no ending can be felt
 
 const clamp = (x) => Math.min(1, Math.max(0, x));
-const kindOf = (s) => (s.kind === 'visual' ? 'visual' : blockOf(s.kind).id);
-export const figureName = (kind) => (kind === 'visual' ? 'Visualisation' : BLOCKS.find((b) => b.id === kind).name);
+const kindOf = (s) => blockOf(s.kind).id;
+export const figureName = (kind) => blockOf(kind).name;
 
 export function storyOf(steps) {
   const parts = [];
@@ -32,6 +32,7 @@ export function storyOf(steps) {
       p.row = rows.at(-1);
       p.k = p.row.parts.push(p) - 1;
       if (s.flower) Object.assign(p, { flower: s.flower, colour: s.colour });
+      if (s.fig) Object.assign(p, { fig: s.fig, naam: s.naam });
     }
     if (s.k === 'settle') p.from = at + s.sec;
     else p.steps.push({ ...s, at });

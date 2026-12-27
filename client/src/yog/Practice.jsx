@@ -1,19 +1,19 @@
 import { useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router';
-import { BLOCKS, blockOf, blockSec, long, practiceSec, practicesIn } from '../../../shared/breath.js';
+import { blockOf, blockSec, long, practiceSec, practicesIn } from '../../../shared/breath.js';
 import { PRAHARS, basePlan, clock, lasting } from '../../../shared/day.js';
 import { addInto, dropPart, groupAt, groupParts, homeOf, isGroup, kindOf, makeGroup, moveBlock, moveInto, removePart, rowsOf, takeOut, ungroup, unitsOf } from '../../../shared/groups.js';
 import { plansIn, usingOf } from '../../../shared/plans.js';
 import { Dialog } from '../account/ui.jsx';
 import Icon from '../Icon.jsx';
-import { useLibrary } from '../lib/library.js';
 import { newId } from '../lib/marks.js';
 import { changePlan, useSession } from '../lib/session.js';
 import { useDrag } from '../ui/Sortable.jsx';
 import { Back, Waiting, toast } from '../ui/bits.jsx';
 import { PraharDialog } from './Browse.jsx';
+import Kinds, { findIn } from './Kinds.jsx';
 import { GroupPanel, PartPanel, countOf } from './Part.jsx';
-import { aboutPart, addToDay, blockName, blockWith, copySequence, dayOpen, editSequence, lockSequence, newPart, saveSequence, seqLength, stepOf } from './sequences.js';
+import { aboutPart, addToDay, blockName, blockWith, copySequence, dayOpen, editSequence, lockSequence, newPart, saveSequence, seqLength } from './sequences.js';
 
 // Tick some of these, then say what to do with them.
 function Ticks({ items, word, onDone }) {
@@ -41,9 +41,7 @@ function NameGroup({ title, act, onName, onClose }) {
   );
 }
 
-function AddPart({ title, have, onBring, onAdd, onClose }) {
-  const { data } = useLibrary();
-  const items = (data?.items || []).filter((x) => x.area === 'yog');
+function AddPart({ title, seq, into, have, onBring, onAdd, onClose }) {
   return (
     <Dialog title={title} onClose={onClose}>
       {have?.length > 0 && (
@@ -52,15 +50,7 @@ function AddPart({ title, have, onBring, onAdd, onClose }) {
           <Ticks items={have} word={(n) => (n ? `Bring in ${n}` : 'Tick the parts to bring in')} onDone={onBring} />
         </details>
       )}
-      <ul className="kinds">
-        {BLOCKS.map((k) => <li key={k.id}><button type="button" onClick={() => onAdd(newPart(k.id))}><Icon name={k.id} /><span><b>{k.name}</b><small>{k.about}</small></span></button></li>)}
-      </ul>
-      {items.length > 0 && (
-        <details>
-          <summary>Take one from the library</summary>
-          <ul className="picklist">{items.map((x) => <li key={x.id}><button type="button" onClick={() => onAdd(stepOf(x))}><b>{x.title}</b><small>{x.minutes} min</small></button></li>)}</ul>
-        </details>
-      )}
+      <Kinds seq={seq} into={into} onAdd={onAdd} />
       <button type="button" className="quiet" onClick={onClose}>Cancel</button>
     </Dialog>
   );
@@ -258,9 +248,7 @@ export default function Practice({ id }) {
           </div>
         ) : !parts.length && !groups.length ? (
           <>
-          <ul className="kinds first">
-            {BLOCKS.map((k) => <li key={k.id}><button type="button" onClick={() => add(newPart(k.id))}><Icon name={k.id} /><span><b>{k.name}</b><small>{k.about}</small></span></button></li>)}
-          </ul>
+          <Kinds first seq={id} onAdd={add} />
           <button type="button" className="btn add" onClick={() => setNaming('new')}><Icon name="group" />Begin with a group</button>
           </>
         ) : (
@@ -281,7 +269,7 @@ export default function Practice({ id }) {
       </div>
       {part && (
         <PartPanel
-          key={part.id} st={part} block={home} settle={plan.settle} locked={lock} fresh={fresh === part.id} groups={groups}
+          key={part.id} st={part} block={home} find={findIn(id, part.kind, { swap: part.id })} settle={plan.settle} locked={lock} fresh={fresh === part.id} groups={groups}
           set={setPart(home.id, part.id)} setBlock={setBlock(home.id)} onClose={close} onAnother={another} onMove={relocate}
           onRemove={() => { close(); change((bs) => removePart(bs, part.id), `${part.name} removed`); }}
         />
@@ -296,7 +284,7 @@ export default function Practice({ id }) {
       )}
       {adding && (
         <AddPart
-          title={adding === 'end' ? 'What comes next?' : `Add to ${blockName(seq.blocks.find((b) => b.id === adding))}`} onAdd={add} onClose={() => setAdding(null)}
+          title={adding === 'end' ? 'What comes next?' : `Add to ${blockName(seq.blocks.find((b) => b.id === adding))}`} seq={id} into={adding === 'end' ? null : adding} onAdd={add} onClose={() => setAdding(null)}
           have={adding === 'end' ? null : parts.filter((x) => homeOf(seq.blocks, x.id).id !== adding)} onBring={bringIn}
         />
       )}

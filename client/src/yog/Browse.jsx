@@ -1,7 +1,9 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router';
-import { KINDS, ratioText } from '../../../shared/breath.js';
+import { Link, useNavigate, useSearchParams } from 'react-router';
+import { KINDS, blockOf, practicesIn, ratioText } from '../../../shared/breath.js';
 import { PRAHARS, praharAt } from '../../../shared/day.js';
+import { addInto } from '../../../shared/groups.js';
+import { letGo, take, takenOf } from '../../../shared/ready.js';
 import { Dialog } from '../account/ui.jsx';
 import Icon from '../Icon.jsx';
 import { useItem, useLibrary } from '../lib/library.js';
@@ -9,24 +11,72 @@ import { changePlan, useSession, useToday, whenIn } from '../lib/session.js';
 import Cover from '../ui/Cover.jsx';
 import { Locked, PrivateShelf } from '../ui/Private.jsx';
 import { Back, Broken, Empty, Waiting, toast } from '../ui/bits.jsx';
-import { addToDay, dayOpen, madeFrom, newSequence, saveSequence, seqLength, stepOf } from './sequences.js';
+import Preview from './Preview.jsx';
+import { coverOf } from './pictures.js';
+import { addToDay, blockWith, dayOpen, editSequence, madeFrom, newSequence, saveSequence, seqLength, stepOf } from './sequences.js';
 
 const kindName = (id) => KINDS.find((k) => k.id === id)?.name;
 
+// Taking a practice from Browse. When they came from a sequence, it goes straight into it and they are back there.
+function useTaking() {
+  const { plan } = useSession();
+  const { data } = useLibrary();
+  const [params] = useSearchParams();
+  const go = useNavigate();
+  const seq = plan.sequences.find((q) => q.id === params.get('for') && !q.lock);
+  const { all, used } = takenOf(plan, (data?.items || []).filter((x) => x.area === 'yog'));
+  const has = (x) => all.some((y) => y.id === x.id);
+  const put = (x) => {
+    const swap = params.get('swap');
+    const into = params.get('into');
+    const st = { ...stepOf(x), ...(swap && practicesIn(seq).some((s) => s.id === swap) && { id: swap }) };
+    changePlan((p) => take(p, x.id));
+    editSequence(seq.id, (q) => {
+      const was = practicesIn(q);
+      const follows = st.id === swap ? was.length === 1 && was[0].name === q.name : !was.length && q.name === 'My practice';
+      const blocks = st.id === swap
+        ? q.blocks.map((b) => (b.steps.some((s) => s.id === swap) ? { ...b, ...(b.steps.length === 1 && !b.group && { kind: blockOf(st.kind).id }), steps: b.steps.map((s) => (s.id === swap ? st : s)) } : b))
+        : q.blocks.some((b) => b.id === into) ? addInto(q.blocks, into, st) : [...q.blocks, blockWith(st)];
+      return { ...q, blocks, ...(follows && { name: st.name }) };
+    });
+    toast(`${x.title} is in ${seq.name}, and in your practices`);
+    go(`/yog/customise/${seq.id}?part=${st.id}`, { replace: true });
+  };
+  return {
+    seq, has,
+    query: seq ? `?${params}` : '',
+    word: (x) => (seq ? `Add to ${seq.name}` : has(x) ? 'In my practices' : 'Add to my practices'),
+    add: (x) => (seq ? put(x) : whenIn(() => {
+      changePlan((p) => take(p, x.id));
+      toast(`${x.title} is in your practices. You will see it wherever you add ${blockOf(x.kind).name.toLowerCase()}.`, () => changePlan((p) => letGo(p, x.id)));
+    }, 'Sign in to keep it in your practices')),
+    // What a sequence still uses stays.
+    drop: (x) => (used.has(x.id) ? null : () => { changePlan((p) => letGo(p, x.id)); toast(`${x.title} is out of your practices`, () => changePlan((p) => take(p, x.id))); }),
+  };
+}
+
 export function YogBrowse() {
   const { data, error, retry } = useLibrary();
-  const [kind, setKind] = useState('all');
+  const taking = useTaking();
+  const [params] = useSearchParams();
+  const [kind, setKind] = useState(() => params.get('kind') || 'all');
   if (error) return <Broken error={error} retry={retry} />;
   if (!data) return <Waiting />;
   const all = data.items.filter((x) => x.area === 'yog');
   const kinds = KINDS.filter((k) => all.some((x) => x.kind === k.id));
   const lead = all[0];
-  const shown = kinds.filter((k) => kind === 'all' || kind === k.id);
+  const some = kinds.some((k) => k.id === kind);
+  const shown = kinds.filter((k) => !some || kind === k.id);
   if (!lead) return <><Empty title="The first practices are on their way">You can already build your own under Customise.</Empty><PrivateShelf area="yog" library={data} what="practices" /></>;
   return (
     <div className="browse">
-      <section className="lead">
-        <Cover item={lead} />
+      {taking.seq ? (
+        <section className="forseq">
+          <h1>For {taking.seq.name}</h1>
+          <p className="sub">What you add goes straight into it. <Link to={`/yog/customise/${taking.seq.id}`}>Go back</Link></p>
+        </section>
+      ) : <section className="lead">
+        <Cover item={{ ...lead, cover: coverOf(lead) }} />
         <div>
           {lead.sa && <p className="sa" lang="sa">{lead.sa}</p>}
           <h1>{lead.title}</h1>
@@ -36,10 +86,10 @@ export function YogBrowse() {
             <Link className="btn" to={`/yog/browse/${lead.id}`}>How it is done</Link>
           </div>
         </div>
-      </section>
+      </section>}
       {kinds.length > 1 && (
         <div className="choice" role="group" aria-label="Show">
-          <button aria-pressed={kind === 'all'} onClick={() => setKind('all')}>Everything</button>
+          <button aria-pressed={!some} onClick={() => setKind('all')}>Everything</button>
           {kinds.map((k) => <button key={k.id} aria-pressed={kind === k.id} onClick={() => setKind(k.id)}>{k.name}</button>)}
         </div>
       )}
@@ -48,11 +98,14 @@ export function YogBrowse() {
           <h2>{k.name} <small>{k.about}</small></h2>
           <div className="row">
             {all.filter((x) => x.kind === k.id).map((x) => (
-              <Link key={x.id} to={`/yog/browse/${x.id}`} className="card">
-                <span className="pic"><Cover item={x} /></span>
-                <b>{x.title}</b>
-                <small>{x.minutes} min{x.breath ? `, ${ratioText(x.breath.ratio)}` : ''}</small>
-              </Link>
+              <div key={x.id} className="card">
+                <Link to={`/yog/browse/${x.id}${taking.query}`}>
+                  <span className="pic"><Cover item={{ ...x, cover: coverOf(x) }} /></span>
+                  <b>{x.title}</b>
+                  <small>{x.minutes} min{x.breath ? `, ${ratioText(x.breath.ratio)}` : ''}</small>
+                </Link>
+                <button type="button" className="take" disabled={!taking.seq && taking.has(x)} onClick={() => taking.add(x)}>{!taking.seq && taking.has(x) ? <><Icon name="check" />In my practices</> : <><Icon name="plus" />Add</>}</button>
+              </div>
             ))}
           </div>
         </section>
@@ -84,6 +137,7 @@ export function YogItem({ id }) {
   const { plan } = useSession();
   const go = useNavigate();
   const [pick, setPick] = useState(false);
+  const taking = useTaking();
   if (error?.status === 403) return <Locked error={error} library={library} />;
   if (error) return <Broken error={error} retry={retry} />;
   if (!x) return <Waiting />;
@@ -104,19 +158,21 @@ export function YogItem({ id }) {
   };
   return (
     <div className="item practice">
-      <Back to="/yog/browse">All of Yog</Back>
+      <Back to={`/yog/browse${taking.query}`}>{taking.seq ? 'Back to Browse' : 'All of Yog'}</Back>
       <div className="split">
-        <figure><Cover item={x} /></figure>
+        <figure>{!x.cover && coverOf(x) ? <Preview key={x.id} item={x} /> : <Cover item={x} />}</figure>
         <div>
           {x.sa && <p className="sa" lang="sa">{x.sa}</p>}
           <h1>{x.title}</h1>
           <p className="by">{[kindName(body.kind), `${x.minutes} min`, body.breath && `${body.breath.ratio.filter(Boolean).join('-')}, ${body.breath.rounds} rounds`].filter(Boolean).join(', ')}</p>
           {x.summary && <p className="sub">{x.summary}</p>}
-          <div className="act">
+          {taking.seq ? <div className="act"><button className="btn main" onClick={() => taking.add(x)}>{taking.word(x)}</button></div> : <div className="act">
             <Link className="btn main" to={`/sit/item-${x.id}`}><Icon name="play" />Sit now</Link>
+            {!taking.has(x) && <button className="btn" onClick={() => taking.add(x)}>{taking.word(x)}</button>}
             <button className="btn" onClick={() => whenIn(() => dayOpen() && setPick(true), 'Sign in to add it to your day')}>Add to my day</button>
-            <button className="btn" onClick={() => whenIn(adjust, 'Sign in to make it yours')}>{body.breath ? 'Set my own ratio' : 'Make it mine'}</button>
-          </div>
+            <button className="btn" onClick={() => whenIn(adjust, 'Sign in to make it yours')}>{body.breath ? 'Set my own ratio' : body.fig === 'sumiran' ? 'Choose my naam' : 'Make it mine'}</button>
+          </div>}
+          {!taking.seq && taking.has(x) && <p className="taken"><Icon name="check" />In your practices. {taking.drop(x) && <button type="button" onClick={taking.drop(x)}>Take it out</button>}</p>}
         </div>
       </div>
       {body.how.length > 0 && (

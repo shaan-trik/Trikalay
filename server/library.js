@@ -1,6 +1,8 @@
 // The library: everything people can browse in Gyan, Yog and Charya. Admins write it.
 import mongoose from 'mongoose';
 import { randomUUID } from 'node:crypto';
+import { FAST } from '../shared/breath.js';
+import { FIGS } from '../shared/ready.js';
 import { isFile, isPicture, linkTo } from './media.js';
 
 // Who a private item can be opened for. An item with no group is open to everyone.
@@ -90,7 +92,18 @@ const BODY = {
       care: text(b.care, 600, 'The care note'),
       ...audioOf(b),
     };
-    if (b.breath) {
+    if (b.fig) {
+      if (!FIGS.includes(b.fig)) throw bad('That figure does not exist');
+      out.fig = b.fig;
+    }
+    if (b.fast) {
+      const f = b.fast;
+      if (!FAST.some((x) => x.way === f.way)) throw bad('Choose which fast breath it is');
+      out.fast = {
+        way: f.way, in: number(f.in, 0, 10, 'The breath in'), out: number(f.out, 0.2, 10, 'The breath out'),
+        reps: Math.round(number(f.reps, 1, 500, 'Breaths')), rounds: Math.round(number(f.rounds, 1, 50, 'Rounds')), rest: Math.round(number(f.rest, 0, 1800, 'The rest')),
+      };
+    } else if (b.breath) {
       const ratio = list(b.breath.ratio, 3, 'The ratio').map((n, i) => number(n, i === 1 ? 0 : 1, 120, 'The ratio'));
       if (ratio.length !== 3) throw bad('The ratio needs three numbers');
       out.breath = { ratio, rounds: Math.round(number(b.breath.rounds, 1, 200, 'Rounds')), alternate: !!b.breath.alternate };
@@ -155,12 +168,16 @@ function minutes({ type, body }) {
     const { ratio, rounds } = body.breath;
     return Math.max(1, Math.round((rounds * (ratio[0] + ratio[1] + ratio[2] + 2)) / 60));
   }
+  if (body.fast) {
+    const { in: a, out: b, reps, rounds, rest } = body.fast;
+    return Math.max(1, Math.round((rounds * reps * (a + b) + (rounds - 1) * rest) / 60));
+  }
   return body.sec ? Math.max(1, Math.round(body.sec / 60)) : 0;
 }
 export const cardOf = (x) => ({
   id: x._id, area: x.area, type: x.type, title: x.title, sa: x.sa, summary: x.summary, by: x.by, topic: x.topic,
   series: x.series, order: x.order, groups: x.groups, cover: linkTo(x.cover), minutes: minutes(x), kind: x.body.kind,
-  line: x.body.live || '', hasAudio: !!x.body.audio, rules: x.body.rules?.length, breath: x.body.breath, sec: x.body.sec,
+  line: x.body.live || '', hasAudio: !!x.body.audio, rules: x.body.rules?.length, breath: x.body.breath, fast: x.body.fast, fig: x.body.fig, sec: x.body.sec,
 });
 export const pageOf = (x) => ({
   ...cardOf(x),

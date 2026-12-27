@@ -3,6 +3,9 @@
 import bowls from '../assets/beds/bowls.mp3';
 import flute from '../assets/beds/flute.mp3';
 import keys from '../assets/beds/keys.mp3';
+import light from '../assets/naam/light.mp3';
+import ground from '../assets/naam/ground.mp3';
+import stream from '../assets/naam/stream.mp3';
 import om from '../assets/beds/om.mp3';
 import santoor from '../assets/beds/santoor.mp3';
 import water from '../assets/beds/water.mp3';
@@ -10,6 +13,11 @@ import water from '../assets/beds/water.mp3';
 const FILES = { water, bowls, flute, santoor, keys, om };
 const LOOP = 64; // seconds of music in a file. It has half a second more on both sides, so the join is never at its edge
 const LIFT = 2; // the files are quieter than what is made in code
+// Behind Naam Sumiran: a sound that nobody strikes. Three layers of unequal length go round, so together they never repeat.
+// No beat, no voice and no word in it. Each has half a second more on both sides too. `from` and `to`: how loud it is as
+// the practice begins and as it ends, for it goes from the great sound to the subtle one (Hatha Yoga Pradipika, ch. 4).
+const LAYERS = { unstruck: [{ link: ground, len: 45, from: 0.95, to: 0.6 }, { link: stream, len: 59, from: 0.9, to: 0.35 }, { link: light, len: 71, from: 0.35, to: 1 }] };
+const LAYERS_LIFT = 4;
 const RATE = 22050;
 const made = new Map();
 
@@ -81,20 +89,49 @@ export function makeBed(kind) {
   return made.get(kind);
 }
 const coming = new Map();
-function bringBed(kind) {
-  if (!coming.has(kind)) {
-    const got = fetch(FILES[kind]).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status))))
+function bring(link) {
+  if (!coming.has(link)) {
+    const got = fetch(link).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status))))
       .then((data) => new OfflineAudioContext(1, 1, 44100).decodeAudioData(data));
-    got.catch(() => coming.delete(kind)); // it may be asked for again
-    coming.set(kind, got);
+    got.catch(() => coming.delete(link)); // it may be asked for again
+    coming.set(link, got);
   }
-  return coming.get(kind);
+  return coming.get(link);
 }
-export const isBed = (kind) => !!(MAKE[kind] || FILES[kind]);
+const bringBed = (kind) => (LAYERS[kind] ? Promise.all(LAYERS[kind].map((x) => bring(x.link))) : bring(FILES[kind]));
+export const isBed = (kind) => !!(MAKE[kind] || FILES[kind] || LAYERS[kind]);
 // Have it at hand before it is needed.
-export const readyBed = (kind) => (FILES[kind] ? bringBed(kind).catch(() => {}) : makeBed(kind));
+export const readyBed = (kind) => (FILES[kind] || LAYERS[kind] ? bringBed(kind).catch(() => {}) : makeBed(kind));
 
-export function startBed(ctx, kind, to) {
+// Each layer comes in when it is ready, somewhere in its middle, so it is never the same twice.
+function startLayers(ctx, kind, to, { done = 0, left = 0 }) {
+  const on = [];
+  let gone = false;
+  for (const { link, len, from, to: end } of LAYERS[kind]) {
+    const g = ctx.createGain();
+    g.connect(to);
+    const at = from + (end - from) * done;
+    g.gain.setValueAtTime(at * LAYERS_LIFT, ctx.currentTime);
+    if (left) g.gain.linearRampToValueAtTime(end * LAYERS_LIFT, ctx.currentTime + left);
+    bring(link).then((buffer) => {
+      if (gone || ctx.state === 'closed') return;
+      const node = ctx.createBufferSource();
+      Object.assign(node, { buffer, loop: true, loopStart: 0.5, loopEnd: 0.5 + len });
+      node.connect(g);
+      node.start(0, 0.5 + Math.random() * (len - 1));
+      on.push(node);
+    }, () => {});
+  }
+  return {
+    stop(at) {
+      gone = true;
+      on.forEach((node) => node.stop(at));
+    },
+  };
+}
+// `way`: how far into its practice it begins, from 0 to 1, and how many seconds are left.
+export function startBed(ctx, kind, to, way = {}) {
+  if (LAYERS[kind]) return startLayers(ctx, kind, to, way);
   const node = ctx.createBufferSource();
   node.loop = true;
   if (MAKE[kind]) {

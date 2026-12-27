@@ -25,10 +25,11 @@ export const ratioText = ([a, b, c]) => {
   return `1 : ${r(b)} : ${r(c)}`;
 };
 
-// The six kinds of block in a sequence. Library practices of the kind "visual" sit with meditation.
+// The kinds of block in a sequence.
 export const BLOCKS = [
   { id: 'pranayam', name: 'Pranayam', about: 'Calm or fast breathing, by count' },
   { id: 'dhyan', name: 'Meditation', about: 'Silent, or with your own audio' },
+  { id: 'visual', name: 'Visualisation', about: 'Seeing within, silent or with your own audio' },
   { id: 'yoga', name: 'Yoga', about: 'Surya Namaskar and asanas, in rounds' },
   { id: 'ritual', name: 'Ritual', about: 'Mantra, offering, puja' },
   { id: 'bhajan', name: 'Bhakti', about: 'Stotra and song' },
@@ -36,6 +37,8 @@ export const BLOCKS = [
 ];
 export const blockOf = (kind) => BLOCKS.find((b) => b.id === kind) || BLOCKS[1];
 
+// Calm breaths with a hold.
+export const CALM = ['Nadi Shodhan', 'Matrika-baddha'];
 // Fast breaths: seconds in, seconds out. No breath in means it comes by itself.
 export const FAST = [
   { name: 'Kapalbhati', way: 'kapalbhati', in: 0, out: 0.5 },
@@ -133,6 +136,7 @@ export function stepsOf(sequence, settle = 10) {
         voice: by === 'voice' ? `my:${st.voice.id}` : by === 'item' ? `lib:${st.item}` : null,
         music: bed === 'own' && st.music ? `my:${st.music.id}` : null,
         ...(st.flower && { flower: st.flower, colour: st.colour }),
+        ...(st.fig && { fig: st.fig, naam: st.naam }),
       };
       const quiet = (i ? b.gap : b.ready) ?? settle;
       if (quiet > 0) out.push({ ...base, k: 'settle', sec: quiet });
