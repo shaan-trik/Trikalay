@@ -101,7 +101,12 @@ export default function Practice({ id }) {
   const openId = params.get('part');
   // From inside a group a part opens on top of it, so Done leads back to the group.
   const show = (part, replace) => setParams({ part }, { state: { from: true }, replace: replace || !!openId, preventScrollReset: true });
-  const close = () => (state?.from ? go(-1) : setParams({}, { replace: true }));
+  // `then`: the group a new part was put into from the list, which opens when that part is done.
+  const close = () => {
+    if (state?.then && seq.blocks.some((b) => b.id === state.then)) show(state.then, true);
+    else if (state?.from) go(-1);
+    else setParams({}, { replace: true });
+  };
   const group = seq.blocks.find((b) => b.id === openId && isGroup(b));
   const home = seq.blocks.find((b) => b.steps.some((x) => x.id === openId));
   const part = home?.steps.find((x) => x.id === openId);
@@ -127,7 +132,9 @@ export default function Practice({ id }) {
     setAdding(null);
     if (gid && gid !== 'end') { // the very first part is chosen on the page itself, so nothing is open for adding
       edit((q) => ({ ...q, blocks: addInto(q.blocks, gid, st) }));
-      if (openId !== gid) show(gid);
+      setFresh(st.id);
+      const inside = openId === gid;
+      setParams({ part: st.id }, { state: { from: true, ...(!inside && { then: gid }) }, replace: !!openId && !inside, preventScrollReset: true });
       return;
     }
     edit((q) => ({ ...q, blocks: [...q.blocks, blockWith(st)], ...(!q.blocks.length && q.name === 'My practice' && { name: st.name }) }));
@@ -145,7 +152,7 @@ export default function Practice({ id }) {
     const st = newPart(blockOf(part.kind).id);
     edit((q) => ({ ...q, blocks: isGroup(home) ? addInto(q.blocks, home.id, st, part.id) : q.blocks.toSpliced(q.blocks.findIndex((b) => b.id === home.id) + 1, 0, blockWith(st)) }));
     setFresh(st.id);
-    show(st.id, true);
+    setParams({ part: st.id }, { state, replace: true, preventScrollReset: true });
   };
   const named = (name) => {
     const gid = newId();
@@ -210,7 +217,7 @@ export default function Practice({ id }) {
       );
     } else if (r.end) {
       if (lock || ticked) return <li key={r.id} className={look} style={slide(i)} />;
-      body = <button type="button" className="add-in" onClick={() => setAdding(g.id)}><Icon name="plus" />Add to this group</button>;
+      body = <button type="button" className="add-in" onClick={() => setAdding(g.id)}><Icon name="plus" />{g.steps.length ? 'Add another practice to this group' : 'Add a practice to this group'}</button>;
     } else {
       const { st } = r;
       const on = ticked?.includes(st.id);
@@ -236,7 +243,7 @@ export default function Practice({ id }) {
         </div>
         <p className="sub">
           {lock && <><Icon name="lock" />Locked. </>}
-          {parts.length ? lasting(seqLength(seq, plan.settle)) : groups.length ? 'Fill your group, one part at a time.' : 'What do you begin with?'}
+          {parts.length ? lasting(seqLength(seq, plan.settle)) : groups.length ? 'Fill your group, one practice at a time.' : 'What do you begin with?'}
           {places.length > 0 && `, in ${places.join(' and ')}`}
         </p>
         {ticked && <p className="tick-ask">Tick the parts that belong together.</p>}

@@ -301,7 +301,7 @@ export function PartPanel({ st, block, settle, locked, fresh, set, setBlock, gro
   );
 }
 
-export const countOf = (b) => (b.steps.length ? `${b.steps.length} ${b.steps.length === 1 ? 'part' : 'parts together'}` : 'Empty, for now');
+export const countOf = (b) => (b.steps.length ? `${b.steps.length} ${b.steps.length === 1 ? 'practice' : 'practices together'}` : 'Empty, for now');
 
 export function GroupPanel({ block, settle, locked, setBlock, onOpen, onAdd, onUngroup, onRemove, onClose }) {
   return (
@@ -312,17 +312,17 @@ export function GroupPanel({ block, settle, locked, setBlock, onOpen, onAdd, onU
             {block.steps.map((x) => <li key={x.id}><button type="button" onClick={() => onOpen(x.id)}><Icon name={blockOf(x.kind).id} /><b>{x.name || 'Unnamed'}</b><small>{long(practiceSec(x))}</small></button></li>)}
           </ul>
         )}
-        {!locked && <button type="button" className={`btn${block.steps.length ? '' : ' main'}`} onClick={onAdd}><Icon name="plus" />Add to this group</button>}
+        {!locked && <button type="button" className={`btn${block.steps.length ? '' : ' main'}`} onClick={onAdd}><Icon name="plus" />{block.steps.length ? 'Add another practice' : 'Add a practice to this group'}</button>}
       </section>
       <fieldset disabled={locked} className="plain">
         <label className="field"><span>Name of this group</span><input value={block.name ?? blockName(block)} maxLength={60} onChange={(e) => setBlock({ name: e.target.value })} /></label>
         <Quiet label="Quiet before it begins" value={block.ready} usual={settle} onChange={(ready) => setBlock({ ready })} />
-        <Quiet label="Rest between its parts" value={block.gap} usual={settle} onChange={(gap) => setBlock({ gap })} />
+        <Quiet label="Rest between its practices" value={block.gap} usual={settle} onChange={(gap) => setBlock({ gap })} />
       </fieldset>
       {!locked && (
         <footer>
-          {block.steps.length > 0 && <button type="button" className="quiet" onClick={onUngroup}>Ungroup, and keep its parts</button>}
-          <button type="button" className="quiet red" onClick={onRemove}>{block.steps.length ? 'Remove this group and its parts' : 'Remove this group'}</button>
+          {block.steps.length > 0 && <button type="button" className="quiet" onClick={onUngroup}>Ungroup, and keep its practices</button>}
+          <button type="button" className="quiet red" onClick={onRemove}>{block.steps.length ? 'Remove this group and its practices' : 'Remove this group'}</button>
         </footer>
       )}
     </Panel>
