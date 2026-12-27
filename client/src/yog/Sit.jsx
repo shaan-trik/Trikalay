@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { long, practicesIn, seconds, stepsOf, strokeAt } from '../../../shared/breath.js';
+import { freeIn, long, practicesIn, seconds, stepsOf, strokeAt } from '../../../shared/breath.js';
 import { PRAHARS, clock, lasting, roomAfter } from '../../../shared/day.js';
 import { figureName, momentAt, openingOf, storyOf } from '../../../shared/figure.js';
 import { arcs, isDone, start as startNow, wayOut } from '../../../shared/follow.js';
@@ -38,7 +38,7 @@ const readSound = () => {
 // What is happening now, in a word and a line under it. `one` is the breath of this practice, if it is counted, and
 // `quick` a round of it, if it is fast.
 function telling(s, one, quick) {
-  if (quick && s.k === 'settle') return ['Settle', `${quick.way === 'naag' ? 'Fists beside your shoulders' : s.name}, ${quick.of > 1 ? `${quick.of} rounds of ` : ''}${quick.reps} breaths`];
+  if (quick && s.k === 'settle') return ['Settle', `${{ naag: 'Fists beside your shoulders', pranoday: 'Stand, hands on your waist' }[quick.way] || s.name}, ${quick.of > 1 ? `${quick.of} rounds of ` : ''}${quick.reps} breaths`];
   if (quick && s.k === 'rest') return ['Rest', `Breathe as you like. Next, round ${s.next} of ${quick.of}`];
   if (s.k === 'settle') return ['Settle', one ? `${s.name}, ${one.of} ${one.of === 1 ? 'breath' : 'breaths'} of ${one.parts.map((p) => p.sec).join('-')}` : s.name];
   if (one && s.k === 'hold') return ['Hold', 'Only as long as it is easy'];
@@ -90,16 +90,23 @@ function Nostrils({ s, next, soon, fill }) {
 // What to do with a fast breath. When there is time to read, it changes with the breath.
 function doing({ way, in: wayIn, out }, k) {
   if (way === 'kapalbhati') return 'Throw it out. It comes in by itself';
+  if (way === 'pranoday') {
+    if (Math.min(wayIn, out) < 1.5) return 'Lean and empty the belly, then rise';
+    return k === 'out' ? 'Lean forward, empty the whole belly' : 'Rise up. The breath comes in by itself';
+  }
   if (way !== 'naag') return 'As much air as you can, with full force';
   if (Math.min(wayIn, out) < 2) return 'Hands up and open, then down in fists';
   return k === 'out' ? 'Hands down into fists, empty the lungs' : 'Hands straight up and open, fill the lungs';
 }
 // Fast breath: in and out stand side by side, and each fills for exactly as long as it lasts.
 function Strokes({ quick, now, fill }) {
+  const free = freeIn(quick);
+  const order = [['in', 'In'], ['out', 'Out']];
+  if (quick.way === 'pranoday') order.reverse(); // it begins with the breath out
   return (
-    <div className="strokes" role="img" aria-label={quick.in ? 'In and out, both with full force' : 'Out with full force'}>
-      {[['in', 'In'], ['out', 'Out']].map(([k, name]) => (
-        <div key={k} className={`${k}${now === k ? ' on' : ''}${k === 'in' && !quick.in ? ' by-itself' : ''}`}>
+    <div className="strokes" role="img" aria-label={!free ? 'In and out, both with full force' : 'Out with full force'}>
+      {order.map(([k, name]) => (
+        <div key={k} className={`${k}${now === k ? ' on' : ''}${k === 'in' && free ? ' by-itself' : ''}`}>
           <b>{name}</b>
           <i><u ref={(el) => (fill.current[k] = el)} /></i>
         </div>
@@ -232,7 +239,7 @@ function Sitting({ seq, entry, care, settle, back, trial }) {
       const quick = fasts[s.step];
       const stroke = s.k === 'fast' ? strokeAt(s, into) : null;
       const round = s.n ?? steps.slice(0, n.i).findLast((x) => x.step === s.step && x.n)?.n;
-      Object.assign(ball.current, { m, k: s.k, f, side: s.side, ring: breaths[s.step]?.parts, from: sides[n.i].from, to: sides[n.i].to, fast: quick, round, of: quick?.of, n: 0, soft: false }, stroke, stroke && { soft: !s.in });
+      Object.assign(ball.current, { m, k: s.k, f, side: s.side, ring: breaths[s.step]?.parts, from: sides[n.i].from, to: sides[n.i].to, fast: quick, round, of: quick?.of, n: 0, soft: false }, stroke, stroke && { soft: freeIn(s) });
       if (stroke) {
         for (const k of ['in', 'out']) if (strokes.current[k]) strokes.current[k].style.transform = `scaleX(${stroke.k === k ? stroke.f : 0})`;
         // Whole seconds for a long breath, and tenths for a short one.
@@ -425,7 +432,7 @@ function Sitting({ seq, entry, care, settle, back, trial }) {
       {phase === 'before' && (
         <div className="sit-card">
           <h1>{seq.name}</h1>
-          <p className="sub">{long(seconds(steps))}{many > 1 ? `, ${many} parts` : ''}. {trial ? 'A trial, so nothing is recorded.' : ''} Sit easy, spine upright, and let the shoulders drop.</p>
+          <p className="sub">{long(seconds(steps))}{many > 1 ? `, ${many} parts` : ''}. {trial ? 'A trial, so nothing is recorded.' : ''} {steps.every((x) => fasts[x.step]?.way === 'pranoday') ? 'Stand easy, feet apart, hands on your waist.' : 'Sit easy, spine upright, and let the shoulders drop.'}</p>
           {rest.length > 0 && !some && !left && <p className="mut">You sat {all.length - rest.length} of {all.length} parts today. This is what is left.</p>}
           {some && <Choose seq={seq} all={all} chosen={chosen} onChoose={setChosen} onClose={() => { setChosen(all); setSome(false); }} />}
           {care && <p className="care-line">{care}</p>}

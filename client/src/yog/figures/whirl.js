@@ -1,4 +1,4 @@
-// A fast breath of the person's own, or any without a figure of its own: a whirlwind. It says nothing of hands or belly, so
+// A fast breath of the person's own: a whirlwind. It says nothing of hands or belly, so
 // it fits every way of breathing fast. The air around is wound into the middle with the breath in, and flung out of it in
 // long arms with the breath out. With every breath of the round it turns faster and burns brighter.
 import { DEEP, calmFor, push, roundOf } from './force.js';

@@ -99,6 +99,7 @@ function HowLong({ st, set }) {
         <Num label="Breathe in, seconds" value={f.in} min={0} max={10} step={0.1} whole={false} onChange={(v) => to({ in: v })} />
         <Num label="Breathe out, seconds" value={f.out} min={0.2} max={10} step={0.1} whole={false} onChange={(v) => to({ out: v })} />
         {f.rounds > 1 && <Length label="Rest between rounds" sec={f.rest} min={0} max={1800} onChange={(rest) => to({ rest })} />}
+        {wayOf(st) === 'pranoday' && f.in > 0 && <p className="mut">It begins with the breath out. The seconds in are for rising up, while the breath comes in by itself.</p>}
         {f.in === 0 && <p className="mut">With 0 in, the breath comes back in by itself.</p>}
       </div>
     );

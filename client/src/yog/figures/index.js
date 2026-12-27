@@ -2,6 +2,7 @@ import { G, N, TAU, EMBER, LIGHT, ROSE, GOLD, sky, farOf, mix, clamp, ease, blen
 import { ball } from './ball.js';
 import { bellows } from './bellows.js';
 import { naag } from './naag.js';
+import { pranoday } from './pranoday.js';
 import { shine } from './shine.js';
 import { whirl } from './whirl.js';
 import { universe } from './universe.js';
@@ -41,8 +42,8 @@ const DRAW = { pranayam: wings, visual: universe };
 // Everything a sitting can show, on one canvas. `m` is the moment from shared/figure.js, with the time in it.
 export function figures(g) {
   // The live breath has a figure for each way of breathing, and one melts into the other.
-  const ways = { calm: ball(g), bhastrika: bellows(g), kapalbhati: shine(g), naag: naag(g), own: whirl(g) };
-  const seen = { calm: 0, bhastrika: 0, kapalbhati: 0, naag: 0, own: 0 };
+  const ways = { calm: ball(g), bhastrika: bellows(g), kapalbhati: shine(g), naag: naag(g), pranoday: pranoday(g), own: whirl(g) };
+  const seen = { calm: 0, bhastrika: 0, kapalbhati: 0, naag: 0, pranoday: 0, own: 0 };
   let first = true;
   const live = (box, look, dt, t) => {
     const now = !look.fast ? 'calm' : look.heart ? 'bhastrika' : ways[look.fast.way] ? look.fast.way : 'own';

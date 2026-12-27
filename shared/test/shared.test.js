@@ -140,6 +140,8 @@ test('a fast breath knows its way, its count and its time', async () => {
   const own = { in: 0, out: 0.5, reps: 30 }; // the breath in comes by itself, after the push
   assert.deepEqual([strokeAt(own, 0).k, strokeAt(own, 0.4).k, strokeAt(own, 0.5).n], ['out', 'in', 1]);
   assert.ok(Math.abs(strokeAt(own, 0.4).left - 0.1) < 1e-9);
+  const stand = { way: 'pranoday', in: 2, out: 3, reps: 4 }; // it begins with the breath out
+  assert.deepEqual([0, 2.9, 3.1, 5].map((t) => `${strokeAt(stand, t).k}${strokeAt(stand, t).n}`), ['out0', 'out0', 'in0', 'out1']);
 });
 
 test('a breath of their own runs in any ratio, and a fast one keeps its way under any name', async () => {

@@ -41,11 +41,13 @@ export const FAST = [
   { name: 'Kapalbhati', way: 'kapalbhati', in: 0, out: 0.5 },
   { name: 'Bhastrika', way: 'bhastrika', in: 0.5, out: 0.5 },
   { name: 'Naag Swas', way: 'naag', in: 3, out: 3 },
-  { name: 'Pranoday', way: 'pranoday', in: 1, out: 1 },
+  { name: 'Pranoday', way: 'pranoday', in: 2, out: 3 },
 ];
 // How it is done, and so which figure is seen. A person may give it a name of their own, and older ones hold only a name.
 export const wayOf = (st) => st.fast.way || FAST.find((f) => f.name === st.name)?.way || 'own';
 
+// Only the breath out is work, and the breath in comes by itself: always in Pranoday, and wherever it has no time of its own.
+export const freeIn = (s) => !s.in || s.way === 'pranoday';
 // Where a round of fast breaths is, `into` seconds after it began: `n` breaths are over, and this one is on its way in or
 // out. A breath that comes in by itself takes its time from the breath out, so there is one timer for both.
 export function strokeAt(s, into) {
@@ -56,6 +58,7 @@ export function strokeAt(s, into) {
     const out = s.out * 0.55;
     return { n, left: len - t, ...(t < out ? { k: 'out', f: t / out } : { k: 'in', f: (t - out) / (len - out) }) };
   }
+  if (s.way === 'pranoday') return t < s.out ? { n, k: 'out', f: t / s.out, left: s.out - t } : { n, k: 'in', f: (t - s.out) / s.in, left: len - t };
   return t < s.in ? { n, k: 'in', f: t / s.in, left: s.in - t } : { n, k: 'out', f: (t - s.in) / s.out, left: len - t };
 }
 

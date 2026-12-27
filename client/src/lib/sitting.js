@@ -2,6 +2,7 @@
 // Bells are given to the sound card ahead of time, and pausing freezes the clock itself.
 import { isBed, readyBed, startBed } from './beds.js';
 import { airy, bell, knock } from './bells.js';
+import { freeIn } from '../../../shared/breath.js';
 
 const AHEAD = 4;
 const AWAY = 75; // behind a locked screen the page may wake only once a minute, so more is given out
@@ -145,9 +146,11 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone, vol = 
     });
   }
   function pump(s, at) {
+    const free = freeIn(s);
+    const push = s.in ? s.out : s.out * 0.55; // see strokeAt
     for (let n = 0; n < s.reps; n++) {
       const t = at + n * (s.in + s.out);
-      const way = s.in || 0;
+      const way = free ? 0 : s.in; // the breath out waits for this long
       if (breath === 'bells') {
         if (way) tap(t, 440, 0.12);
         tap(t + way, 294, 0.22);
@@ -155,8 +158,8 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone, vol = 
       }
       const vol = breath === 'soft' ? 0.6 : 1;
       if (way) gust(t, way, true, vol);
-      gust(t + way, way ? s.out : s.out * 0.55, false, vol);
-      if (!way) gust(t + s.out * 0.55, s.out * 0.45, true, vol * 0.22); // it comes in by itself
+      gust(t + way, free ? push : s.out, false, vol);
+      if (free) gust(t + push, s.in + s.out - push, true, vol * 0.22); // it comes in by itself
       if (breath === 'full') tap(t + way, 98, 0.5); // the push of the belly
     }
     if (!airOnly && s.reps > 5) for (let n = 3; n; n--) ring(at + (s.reps - n) * (s.in + s.out), 784, 0.07, 0.3); // the last three

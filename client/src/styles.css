@@ -685,6 +685,7 @@ dialog .room { margin: 16px 0 4px; font-size: 14.5px; }
 .nadi.open i { border-color: var(--light); box-shadow: 0 0 26px color-mix(in srgb, var(--light), transparent 40%); }
 .ball-count.quick { animation: none; }
 .ball-count.naag { top: calc(var(--ball-y) + var(--ball-r) * .42); font-size: clamp(30px, calc(var(--ball-r) * .32), 58px); font-weight: 600; text-shadow: 0 0 10px #000, 0 0 22px #000; }
+.ball-count.pranoday { left: calc(var(--ball-x) - var(--ball-r) * .82); top: calc(var(--ball-y) + var(--ball-r) * .1); font-size: clamp(36px, calc(var(--ball-r) * .4), 68px); }
 .strokes { display: flex; justify-content: center; gap: 26px; }
 .strokes div { width: clamp(104px, 30vw, 150px); color: #7d7f88; }
 .strokes b { display: block; font-size: clamp(32px, 9vw, 46px); font-weight: 700; letter-spacing: -.03em; line-height: 1.15; }
