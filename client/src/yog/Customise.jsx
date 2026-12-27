@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { long, practicesIn } from '../../../shared/breath.js';
 import { PRAHARS, basePlan, clock, lasting, onDay } from '../../../shared/day.js';
+import { asks, followOf } from '../../../shared/only.js';
 import { usingOf } from '../../../shared/plans.js';
 import { TYPES, moveTo, sleepOf, troubles, typeOf } from '../../../shared/shape.js';
 import { Dialog } from '../account/ui.jsx';
@@ -13,6 +14,7 @@ import { useDrag } from '../ui/Sortable.jsx';
 import { Waiting, toast } from '../ui/bits.jsx';
 import { Length } from '../ui/numbers.jsx';
 import { ItemPanel, PraharPanel, SleepPanel } from './Item.jsx';
+import { AskWay, OnlyCustomise, Ways } from './Only.jsx';
 import PraharHead, { Times } from './PraharHead.jsx';
 import { DayMenu, PlansDialog } from './Plans.jsx';
 import { addToDay, changeDayPlan as change, madeFrom, newSequence, saveSequence, seqLength, stepOf, faceOf } from './sequences.js';
@@ -23,7 +25,7 @@ const aboutPractice = (q, settle) => {
   return `${lasting(seqLength(q, settle))}${n > 1 ? `, ${n} parts` : ''}${q.lock ? ', locked' : ''}`;
 };
 
-function AddDialog({ prahar, onAdded, onNew, onClose }) {
+function AddDialog({ prahar, only, onAdded, onNew, onClose }) {
   const { plan } = useSession();
   const { data } = useLibrary();
   const put = (seq) => onAdded({ name: seq.name, seq: seq.id, prahar, dur: seqLength(seq, plan.settle) });
@@ -42,10 +44,10 @@ function AddDialog({ prahar, onAdded, onNew, onClose }) {
           <ul className="picklist">{library.map((x) => <li key={x.id}><button type="button" onClick={() => { const seq = newSequence(x.title, [stepOf(x)]); saveSequence(seq); put(seq); }}><b>{x.title}</b><small>{x.minutes} min</small></button></li>)}</ul>
         </details>
       )}
-      <h3>The rest of your day</h3>
-      <ul className="kinds small">
+      {!only && <h3>The rest of your day</h3>}
+      {!only && <ul className="kinds small">
         {TYPES.map((t) => <li key={t.id}><button type="button" onClick={() => onAdded({ name: t.first, type: t.id, prahar, dur: t.dur })}><Icon name={t.id} /><span><b>{t.name}</b><small>{t.about}</small></span></button></li>)}
-      </ul>
+      </ul>}
       <button type="button" className="quiet" onClick={onClose}>Cancel</button>
     </Dialog>
   );
@@ -60,14 +62,37 @@ function Trouble({ t, onFix, locked }) {
   );
 }
 
-export default function YogCustomise() {
+// Every practice they have made, wherever it is used.
+function Yours({ onMake }) {
+  const { plan } = useSession();
+  return (
+    <section className="yours">
+      <h2>Your practices</h2>
+      <ul className="picklist">
+        {plan.sequences.map((q) => <li key={q.id}><Link to={`/yog/customise/${q.id}`}><b>{q.name}</b><small>{aboutPractice(q, plan.settle)}</small></Link></li>)}
+      </ul>
+      <button type="button" className="btn add" onClick={() => whenIn(onMake, 'Sign in to make a practice')}><Icon name="plus" />New practice</button>
+      {plan.sequences.length > 0 && (
+        <details className="fine">
+          <summary>Quiet before each part, {plan.settle ? long(plan.settle) : 'none'}</summary>
+          <div>
+            <p className="mut">A few seconds to put the last part down and arrive in the next. Any practice can have its own.</p>
+            <Length label="It lasts" sec={plan.settle} min={0} max={600} onChange={(settle) => changePlan((p) => ({ ...p, settle, yog: p.yog.map((x) => { const q = x.seq && p.sequences.find((y) => y.id === x.seq); return q ? { ...x, dur: seqLength(q, settle) } : x; }) }))} />
+          </div>
+        </details>
+      )}
+    </section>
+  );
+}
+
+function DayCustomise() {
   const s = useSession();
   const { plan } = s;
   const go = useNavigate();
   const { state } = useLocation();
   const [params, setParams] = useSearchParams();
   const [adding, setAdding] = useState(null);
-  const [menu, setMenu] = useState(''); // plans | day
+  const [menu, setMenu] = useState(''); // plans | day | ways
   const [fresh, setFresh] = useState(null);
   const list = useRef(null);
   const now = usingOf(plan);
@@ -103,8 +128,6 @@ export default function YogCustomise() {
     const t = setTimeout(() => setOpen([...open, waits]), 550);
     return () => clearTimeout(t);
   }, [waits]);
-  if (s.auth === 'starting' || (s.auth === 'in' && !s.ready && !s.problem)) return <Waiting />;
-
   const openId = params.get('open');
   const show = (id, isNew) => {
     setFresh(isNew ? id : null);
@@ -196,29 +219,46 @@ export default function YogCustomise() {
         {!sleep && !lock && <button type="button" className="bead at still ghost" onClick={() => whenIn(() => { changePlan((p) => ({ ...p, sleep: { dur: 480 } })); setOpen([2]); show('sleep'); }, 'Sign in to set your day')}><time /><i><Icon name="moon" /></i><span><b>Add your sleep</b></span></button>}
         {line.length > 1 && open.length > 0 && !lock && <p className="mut hint">Hold and drag anything to move it.</p>}
 
-        <section className="yours">
-          <h2>Your practices</h2>
-          <ul className="picklist">
-            {plan.sequences.map((q) => <li key={q.id}><Link to={`/yog/customise/${q.id}`}><b>{q.name}</b><small>{aboutPractice(q, plan.settle)}</small></Link></li>)}
-          </ul>
-          <button type="button" className="btn add" onClick={() => whenIn(() => make(), 'Sign in to make a practice')}><Icon name="plus" />New practice</button>
-          {plan.sequences.length > 0 && (
-            <details className="fine">
-              <summary>Quiet before each part, {plan.settle ? long(plan.settle) : 'none'}</summary>
-              <div>
-                <p className="mut">A few seconds to put the last part down and arrive in the next. Any practice can have its own.</p>
-                <Length label="It lasts" sec={plan.settle} min={0} max={600} onChange={(settle) => changePlan((p) => ({ ...p, settle, yog: p.yog.map((x) => { const q = x.seq && p.sequences.find((y) => y.id === x.seq); return q ? { ...x, dur: seqLength(q, settle) } : x; }) }))} />
-              </div>
-            </details>
-          )}
-        </section>
+        <div className="page-foot"><button type="button" className="text" onClick={() => whenIn(() => setMenu('ways'), 'Sign in to choose it')}>Follow only my sadhana</button></div>
+        <Yours onMake={() => make()} />
       </div>
       {opened && <ItemPanel key={opened.id} x={opened} line={line} fresh={fresh === opened.id} trouble={wrong.filter((t) => t.id === opened.id).map((t) => <Trouble key={t.text} t={t} onFix={fix} locked={lock} />)} change={change} onClose={close} />}
       {praharOpen != null && <PraharPanel key={openId} i={praharOpen} change={change} onAdd={() => setAdding(praharOpen)} onClose={close} />}
       {openId === 'sleep' && sleep && <SleepPanel sleep={sleep} trouble={wrong.filter((t) => t.id === 'sleep').map((t) => <Trouble key={t.text} t={t} onFix={fix} locked={lock} />)} change={change} onClose={close} />}
       {menu === 'plans' && <PlansDialog onClose={() => setMenu('')} />}
+      {menu === 'ways' && <Ways onClose={() => setMenu('')} />}
       {menu === 'day' && <DayMenu onClose={() => setMenu('')} />}
       {adding != null && <AddDialog prahar={adding} onAdded={add} onNew={() => make(adding)} onClose={() => setAdding(null)} />}
     </div>
   );
+}
+
+function SadhanaCustomise() {
+  const go = useNavigate();
+  const [adding, setAdding] = useState(null);
+  const make = (prahar) => {
+    const seq = newSequence('My practice', []);
+    saveSequence(seq);
+    if (prahar != null) addToDay({ seq: seq.id, prahar });
+    go(`/yog/customise/${seq.id}`);
+  };
+  const add = (entry) => {
+    addToDay(entry);
+    setAdding(null);
+    toast(`${entry.name} is in your ${PRAHARS[entry.prahar].name}`);
+  };
+  return (
+    <>
+      <OnlyCustomise onAdd={setAdding}><Yours onMake={() => make()} /></OnlyCustomise>
+      {adding != null && <AddDialog only prahar={adding} onAdded={add} onNew={() => make(adding)} onClose={() => setAdding(null)} />}
+    </>
+  );
+}
+
+// Someone new is asked first what to follow. Whoever looks around without signing in sees the whole day.
+export default function YogCustomise() {
+  const s = useSession();
+  if (s.auth === 'starting' || (s.auth === 'in' && !s.ready && !s.problem)) return <Waiting />;
+  if (s.auth === 'in' && asks(s.plan) && !s.plan.yog.length && !s.plan.sequences.length) return <AskWay />;
+  return followOf(s.plan) === 'sadhana' ? <SadhanaCustomise /> : <DayCustomise />;
 }

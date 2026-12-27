@@ -520,7 +520,7 @@ summary::after { content: ''; margin-left: auto; width: 9px; height: 9px; border
 .circle-lines { position: absolute; inset: 0; opacity: .8; transition: opacity 1.5s; }
 .circle.whole .circle-lines { opacity: 1; }
 .circle-symbol { position: absolute; transform: translate(-50%, -50%); display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: var(--soft); background: #07080acc; transition: color 1s, background 1s, box-shadow 1s; }
-.circle-symbol .icon { width: 22px; height: 22px; }
+.circle-symbol .icon { position: static; width: 22px; height: 22px; }
 .circle-symbol.lit { color: #ffb48c; filter: drop-shadow(0 0 8px var(--accent)); }
 .circle-words { position: absolute; inset: 17%; border-radius: 50%; display: grid; place-content: center; justify-items: center; gap: 8px; text-align: center; background: radial-gradient(closest-side, #07080af2 45%, #07080aa8 75%, #07080a00); }
 .circle-words p { color: var(--accent); font-weight: 700; font-size: 15.5px; }
@@ -809,7 +809,7 @@ dialog .room { margin: 16px 0 4px; font-size: 14.5px; }
 .steps3 { display: grid; gap: 10px; }
 .steps3 button { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 14px; padding: 14px 16px 14px 10px; border-radius: 16px; border: 1px solid #343944; text-align: left; transition: border-color .2s, background .2s; }
 .steps3 button:hover { border-color: #6a5a52; }
-.steps3 [aria-checked='true'] { border-color: var(--accent); background: color-mix(in srgb, var(--accent), transparent 88%); }
+.steps3 [aria-checked='true'], .steps3 [aria-pressed='true'] { border-color: var(--accent); background: color-mix(in srgb, var(--accent), transparent 88%); }
 .steps3 b { display: block; font-size: 17px; }
 .steps3 span > small { display: block; font-size: 14.5px; line-height: 1.4; color: var(--muted); }
 .steps3 em { font-style: normal; font-size: 14.5px; font-weight: 600; color: var(--soft); text-align: right; }
@@ -1145,7 +1145,7 @@ footer { padding: 30px var(--gutter); border-top: 1px solid var(--line); font-si
 .doors > button:hover b { text-decoration: underline; text-underline-offset: 4px; }
 dialog .pick + .pick, dialog .pick + .moves { margin-top: 16px; }
 .page-foot { display: flex; flex-wrap: wrap; gap: 4px 24px; margin: 14px 0 40px; }
-.page-foot button { min-height: 44px; }
+.page-foot button, .page-foot a { min-height: 44px; display: inline-flex; align-items: center; }
 .today-foot { margin-bottom: 0; }
 .present .whyline { width: min(100%, 400px); margin-bottom: 18px; }
 .circle .wA { stroke-width: 5; }
@@ -1165,3 +1165,21 @@ dialog .pick + .pick, dialog .pick + .moves { margin-top: 16px; }
 .madeup details ol { padding-left: 16px; }
 @media (min-width: 900px) { .desk.abhyas.list-first { grid-template-columns: minmax(0, 1fr) minmax(0, 460px); } .list-first .thread { order: -1; } }
 .stays { position: sticky; bottom: -24px; margin: 0 -24px -24px; padding: 14px 24px 24px; background: #101318; }
+
+/* Only my sadhana: the choice, and the page without hours */
+.ways button > .icon { flex: none; width: 28px; height: 28px; color: var(--accent); }
+.steps3.ways + .check { margin-top: 20px; }
+.check small { display: block; font-size: 14.5px; font-weight: 400; color: var(--muted); }
+.only-foot { min-height: 0; padding-top: 0; }
+.only-foot .text { justify-self: start; min-height: 44px; }
+.just-today { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 16px; padding: 4px 14px; margin: 6px 0 10px; border-radius: 12px; background: #ffffff0a; color: var(--soft); }
+.just-today .text { min-height: 44px; }
+.own-part h3 { display: flex; align-items: center; gap: 12px; min-height: 48px; margin: 10px 0 0; font-size: 18px; }
+.own-part h3 .icon { width: 24px; height: 24px; margin-left: 10px; color: var(--muted); }
+.own-part.lit h3 .icon { color: #ffb48c; filter: drop-shadow(0 0 8px var(--accent)); }
+.own-part h3 em { font-style: normal; font-size: 14.5px; font-weight: 600; color: var(--accent); }
+.own-part h3 .icon-btn { margin-left: auto; }
+.own-part h3 .icon-btn .icon { margin: 0; color: var(--soft); }
+.own-part .bead { width: 100%; }
+.own-part .bead > .icon { width: 18px; color: var(--muted); }
+.own-part .bead.done > .icon { color: var(--accent); }

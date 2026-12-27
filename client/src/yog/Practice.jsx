@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react
 import { blockOf, blockSec, long, practiceSec, practicesIn } from '../../../shared/breath.js';
 import { PRAHARS, basePlan, clock, lasting } from '../../../shared/day.js';
 import { addInto, dropPart, groupAt, groupParts, homeOf, isGroup, kindOf, makeGroup, moveBlock, moveInto, removePart, rowsOf, takeOut, ungroup, unitsOf } from '../../../shared/groups.js';
+import { followOf, onlyOf } from '../../../shared/only.js';
 import { plansIn, usingOf } from '../../../shared/plans.js';
 import { Dialog } from '../account/ui.jsx';
 import Icon from '../Icon.jsx';
@@ -175,7 +176,9 @@ export default function Practice({ id }) {
     toast(`${seq.name} deleted`, () => changePlan((p) => ({ ...p, ...kept })));
     return go('/yog/customise');
   };
-  const places = basePlan(plan.yog, plan.starts).filter((x) => x.seq === id).map((x) => `${PRAHARS[x.prahar].name}, ${clock(x.start)}`);
+  const only = followOf(plan) === 'sadhana';
+  const places = only ? onlyOf(plan).filter((x) => x.seq === id).map((x) => PRAHARS[x.prahar].name) : basePlan(plan.yog, plan.starts).filter((x) => x.seq === id).map((x) => `${PRAHARS[x.prahar].name}, ${clock(x.start)}`);
+  const addWord = only ? 'Add to my sadhana' : 'Add to my day';
   // One group open at a time, like the parts of the day. A lone group begins open, and so does the one being worked in.
   const openGroup = unfolded !== undefined ? unfolded : groups.length === 1 ? groups[0].id : (home && isGroup(home) && home.id) || null;
   const folded = (r) => !r.head && !!(r.home || r.end) && !ticked && (r.home || r.end).id !== openGroup;
@@ -238,7 +241,7 @@ export default function Practice({ id }) {
   return (
     <div className={`desk maker${part || group ? ' opened' : ''}`}>
       <div className="thread">
-        <Back to="/yog/customise">Your day</Back>
+        <Back to="/yog/customise">{only ? 'My sadhana' : 'Your day'}</Back>
         <div className="maker-head">
           <input className="title-input" value={seq.name} maxLength={60} disabled={lock} onChange={(e) => edit((q) => ({ ...q, name: e.target.value }))} aria-label="Name of this practice" />
           <button type="button" className="icon-btn" onClick={() => setMenu(true)} aria-label="More for this practice"><Icon name="more" /></button>
@@ -273,7 +276,7 @@ export default function Practice({ id }) {
               </div>
             )}
             {parts.length > 0 && <div className="act">
-              {places.length ? <Link className="btn main" to={`/sit/seq-${id}`}><Icon name="play" />Sit now</Link> : <button type="button" className="btn main" onClick={() => dayOpen() && setPick(true)}>Add to my day</button>}
+              {places.length ? <Link className="btn main" to={`/sit/seq-${id}`}><Icon name="play" />Sit now</Link> : <button type="button" className="btn main" onClick={() => dayOpen() && setPick(true)}>{addWord}</button>}
               <Link className="btn" to={`/sit/try-${id}`}>Try it</Link>
             </div>}
           </>
@@ -314,7 +317,7 @@ export default function Practice({ id }) {
         <Dialog title={seq.name} onClose={() => setMenu(false)}>
           <div className="stack">
             {parts.length > 0 && <Link className="btn" to={`/sit/seq-${id}`}>Sit now</Link>}
-            {parts.length > 0 && <button type="button" className="btn" onClick={() => { setMenu(false); if (dayOpen()) setPick(true); }}>{places.length ? 'Add it to another time' : 'Add to my day'}</button>}
+            {parts.length > 0 && <button type="button" className="btn" onClick={() => { setMenu(false); if (dayOpen()) setPick(true); }}>{places.length ? 'Add it to another time' : addWord}</button>}
             <button type="button" className="btn" onClick={() => { const c = copySequence(seq); setMenu(false); go(`/yog/customise/${c.id}`); toast('This is your copy'); }}>Make a copy</button>
             <button type="button" className="btn" onClick={() => { lockSequence(id, !lock); setMenu(false); toast(lock ? 'Unlocked. You can change it again.' : 'Locked. It stays as it is until you unlock it.'); }}>{lock ? 'Unlock it' : 'Lock it as it is'}</button>
           </div>

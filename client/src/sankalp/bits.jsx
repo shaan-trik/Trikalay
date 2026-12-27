@@ -1,6 +1,7 @@
 // The sankalp as the other pages show it: which day it is, and the way to begin one.
 import { Link } from 'react-router';
 import { addDays, clock, onDay } from '../../../shared/day.js';
+import { followOf } from '../../../shared/only.js';
 import { askedOn, gapOf, isLit, lengthOf, litDays, sankalpOf } from '../../../shared/sankalp.js';
 import { PATHS, showedUp } from '../../../shared/track.js';
 import { TABS } from '../content.js';
@@ -55,7 +56,7 @@ export function DayLine({ path }) {
 export function waitingWords({ v, state, key, n, lit, plan }) {
   if (state === 'soon') return [`Begins ${whenWord(v.from, key)}`, `Day 1 of ${n}`, `Your day opens at ${clock(onDay(plan.starts[0], plan.starts))}`];
   if (state === 'over') return [v.trial ? 'Your trial is complete' : 'Your sankalp is complete', `${lit} of ${daysWord(n)}`, lit === n ? 'Every day lit' : 'lived and lit'];
-  return ['Your day is ready', 'Not begun yet', 'Nothing counts until you begin'];
+  return [followOf(plan) === 'sadhana' ? 'Your sadhana is ready' : 'Your day is ready', 'Not begun yet', 'Nothing counts until you begin'];
 }
 export function WaitingActs({ path, s }) {
   if (s.state === 'soon') {

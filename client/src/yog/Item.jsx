@@ -12,7 +12,7 @@ import { toast } from '../ui/bits.jsx';
 import { TierPick } from './Refit.jsx';
 import { Ask, Panel } from './Part.jsx';
 
-function Time({ label, value, onChange, onLeave }) {
+export function Time({ label, value, onChange, onLeave }) {
   // A time field gives nothing back while it is half typed, so it keeps its own text until it is whole.
   const [text, setText] = useState(null);
   return (
