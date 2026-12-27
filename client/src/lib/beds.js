@@ -9,10 +9,31 @@ import stream from '../assets/naam/stream.mp3';
 import om from '../assets/beds/om.mp3';
 import santoor from '../assets/beds/santoor.mp3';
 import water from '../assets/beds/water.mp3';
+import beesP from '../assets/places/bees.mp3';
+import bowlsP from '../assets/places/bowls.mp3';
+import caveP from '../assets/places/cave.mp3';
+import choirP from '../assets/places/choir.mp3';
+import fireP from '../assets/places/fire.mp3';
+import forestP from '../assets/places/forest.mp3';
+import heartP from '../assets/places/heart.mp3';
+import nightP from '../assets/places/night.mp3';
+import oceanP from '../assets/places/ocean.mp3';
+import rainP from '../assets/places/rain.mp3';
+import riverP from '../assets/places/river.mp3';
+import stormP from '../assets/places/storm.mp3';
+import stringsP from '../assets/places/strings.mp3';
+import windP from '../assets/places/wind.mp3';
 
-const FILES = { water, bowls, flute, santoor, keys, om };
-const LOOP = 64; // seconds of music in a file. It has half a second more on both sides, so the join is never at its edge
-const LIFT = 2; // the files are quieter than what is made in code
+const FILES = {
+  water, bowls, flute, santoor, keys, om,
+  ocean: oceanP, river: riverP, rain: rainP, storm: stormP, forest: forestP, night: nightP, fire: fireP, gusts: windP, cave: caveP,
+  choir: choirP, great: bowlsP, bees: beesP, heart: heartP, strings: stringsP,
+};
+const MUSIC = ['water', 'bowls', 'flute', 'santoor', 'keys', 'om'];
+// Seconds in a file. It has half a second more on both sides, so the join is never at its edge.
+const lengthOf = (kind) => (MUSIC.includes(kind) ? 64 : 40);
+// The files are quieter than what is made in code. A place lies a little under the music, and one with sharp sounds in it lower still.
+const liftOf = (kind) => (MUSIC.includes(kind) ? 2 : ['fire', 'storm', 'cave', 'gusts'].includes(kind) ? 3 : 4);
 // Behind Naam Sumiran: a sound that nobody strikes. Three layers of unequal length go round, so together they never repeat.
 // No beat, no voice and no word in it. Each has half a second more on both sides too. `from` and `to`: how loud it is as
 // the practice begins and as it ends, for it goes from the great sound to the subtle one (Hatha Yoga Pradipika, ch. 4).
@@ -89,7 +110,7 @@ export function makeBed(kind) {
   return made.get(kind);
 }
 const coming = new Map();
-function bring(link) {
+export function bring(link) {
   if (!coming.has(link)) {
     const got = fetch(link).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status))))
       .then((data) => new OfflineAudioContext(1, 1, 44100).decodeAudioData(data));
@@ -141,10 +162,10 @@ export function startBed(ctx, kind, to, way = {}) {
     return node;
   }
   const lift = ctx.createGain();
-  lift.gain.value = LIFT;
+  lift.gain.value = liftOf(kind);
   node.connect(lift).connect(to);
   node.loopStart = 0.5;
-  node.loopEnd = 0.5 + LOOP;
+  node.loopEnd = 0.5 + lengthOf(kind);
   let on = false;
   let gone = false;
   bringBed(kind).then((buffer) => {

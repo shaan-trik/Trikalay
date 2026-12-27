@@ -76,7 +76,16 @@ export const practicesIn = (q) => withBlocks(q).blocks.flatMap((b) => b.steps);
 // What a person hears: a recording that guides the practice, and something behind it.
 export const ownWay = (st) => !!st.breath || !!st.fast || !!st.rounds; // timed by its own count, not by a clock
 export const guideOf = (st) => (st.guide === 'bells' ? null : st.voice ? 'voice' : st.item && !ownWay(st) ? 'item' : null);
-export const bedOf = (st) => st.bed || (guideOf(st) ? 'silence' : 'drone');
+// The background made for each practice. It plays until the person chooses another one.
+const BEST = { dhyan: 'strings', visual: 'great', yoga: 'forest', ritual: 'fire', bhajan: 'santoor', timer: 'rain' };
+const BEST_FAST = { bhastrika: 'fire', kapalbhati: 'great', naag: 'night', pranoday: 'forest', own: 'gusts' };
+const BEST_FIG = { sumiran: 'unstruck', tide: 'ocean', jyoti: 'heart', sky: 'strings' };
+export function bestBed(st) {
+  if (st.fast) return BEST_FAST[wayOf(st)] || 'gusts';
+  if (st.breath) return /matrika/i.test(st.name || '') ? 'choir' : st.breath.alternate ? 'river' : 'ocean';
+  return BEST_FIG[st.fig] || BEST[st.kind] || 'drone';
+}
+export const bedOf = (st) => st.bed || (guideOf(st) ? 'silence' : bestBed(st));
 
 // The ways to split a number into equal parts, for sets.
 export const partsOf = (n, most = n) => Array.from({ length: Math.max(1, Math.min(n, most)) }, (_, i) => i + 1).filter((d) => n % d === 0);
@@ -132,7 +141,7 @@ export function stepsOf(sequence, settle = 10) {
       const by = guideOf(st);
       const bed = bedOf(st);
       const base = {
-        step: step++, name: st.name, kind: st.kind, bed,
+        step: step++, name: st.name, kind: st.kind, bed, ...(!st.bed && { auto: true }),
         voice: by === 'voice' ? `my:${st.voice.id}` : by === 'item' ? `lib:${st.item}` : null,
         music: bed === 'own' && st.music ? `my:${st.music.id}` : null,
         ...(st.flower && { flower: st.flower, colour: st.colour }),

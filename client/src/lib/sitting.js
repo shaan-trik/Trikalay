@@ -2,6 +2,7 @@
 // Bells are given to the sound card ahead of time, and pausing freezes the clock itself.
 import { isBed, readyBed, startBed } from './beds.js';
 import { airy, bell, knock } from './bells.js';
+import { CLOSE, STROKE, bringCues, cueOf } from './cues.js';
 import { freeIn } from '../../../shared/breath.js';
 
 const AHEAD = 4;
@@ -25,7 +26,7 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone, vol = 
   // One practice may be many steps. Its recording and its background run across all of them.
   const units = [];
   steps.forEach((s, i) => {
-    const u = (units[s.step] ||= { from: null, to: 0, voice: files[s.voice], bed: s.bed || 'drone', music: files[s.music] });
+    const u = (units[s.step] ||= { from: null, to: 0, voice: files[s.voice], bed: s.auto && !tone ? 'silence' : s.bed || 'drone', music: files[s.music] });
     if (s.k !== 'settle' && u.from == null) u.from = starts[i];
     u.to = starts[i] + s.sec;
   });
@@ -79,6 +80,28 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone, vol = 
     });
   }
   const ring = (at, freq, vol, len) => strike(at, bell(freq, len), vol);
+  // One of our own short sounds. `plain` plays instead while its file is not here.
+  function cue(at, name, vol, plain, { rate = 1, side = 0 } = {}) {
+    const buffer = cueOf(name);
+    if (!buffer) return plain?.();
+    return due(at, () => {
+      const o = ctx.createBufferSource();
+      const g = ctx.createGain();
+      o.buffer = buffer;
+      o.playbackRate.value = rate;
+      g.gain.value = vol;
+      o.connect(g);
+      if (!side) return start(o, g, at);
+      const pan = ctx.createStereoPanner();
+      pan.pan.value = side;
+      g.connect(pan);
+      return start(o, pan, at);
+    });
+  }
+  // The last three seconds of a quiet time, each a little nearer.
+  const hearts = (end) => {
+    for (let n = 3; n; n--) cue(end - n, 'heart', 0.5 - n * 0.09, () => ring(end - n, 784, 0.035, 0.3));
+  };
   const tap = (at, freq, vol) => strike(at, knock(freq), vol);
   // The breath as air: rising as it comes in, falling as it goes out, for exactly as long as it lasts.
   function air(at, len, up, side, vol) {
@@ -160,8 +183,16 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone, vol = 
       if (way) gust(t, way, true, vol);
       gust(t + way, free ? push : s.out, false, vol);
       if (free) gust(t + push, s.in + s.out - push, true, vol * 0.22); // it comes in by itself
-      if (breath === 'full') tap(t + way, 98, 0.5); // the push of the belly
+      if (breath === 'full') { // the stroke grows with the round
+        const k = s.reps > 1 ? n / (s.reps - 1) : 1;
+        const climbs = s.way === 'kapalbhati';
+        const lands = s.way === 'naag' ? s.out - 0.04 : 0;
+        cue(t + way + lands, STROKE[s.way] || 'turn', 0.32 + 0.34 * k, () => tap(t + way, 98, 0.5), climbs ? { rate: 2 ** (Math.floor(k * 4.99) / 5), side: 0.7 * Math.sin((n * Math.PI) / 4) } : {});
+      }
     }
+    const end = at + s.reps * (s.in + s.out);
+    const close = s.way in CLOSE ? CLOSE[s.way] : 'stop';
+    if (breath === 'full' && close) cue(end, close, 0.6);
     if (!airOnly && s.reps > 5) for (let n = 3; n; n--) ring(at + (s.reps - n) * (s.in + s.out), 784, 0.07, 0.3); // the last three
   }
   function breathe(s, at) {
@@ -176,10 +207,15 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone, vol = 
     // Two notes up, one held, two notes down, and one low for the hold after it. The last three seconds of a hold are counted.
     if (s.k === 'in') ring(at, 392, 0.12, 1.6);
     if (s.k === 'in') ring(at + 0.13, 523.25, 0.1, 1.6);
-    if (s.k === 'hold') ring(at, 523.25, 0.12, 2.4);
+    if (s.k === 'hold') {
+      // A long hold is climbed in four steps, so one always knows how much is left.
+      if (s.sec >= 8) for (let n = 0; n < 4; n++) cue(at + (s.sec * n) / 4, `step${n + 1}`, 0.2, n ? null : () => ring(at, 523.25, 0.12, 2.4), { side: [-0.3, 0.3, -0.15, 0][n] });
+      else ring(at, 523.25, 0.12, 2.4);
+    }
     if (s.k === 'hold' && s.sec > 5) for (let n = 3; n; n--) ring(at + s.sec - n, 784, 0.035, 0.3);
     if (s.k === 'out') ring(at, 523.25, 0.1, 1.6);
     if (s.k === 'out') ring(at + 0.13, 349.23, 0.12, 2);
+    if (s.k === 'out') cue(at, 'pour', 0.2);
     if (s.k === 'empty') ring(at, 261.63, 0.1, 1.6);
   }
   function soundsOf(i) {
@@ -187,21 +223,27 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone, vol = 
     const at = zero + starts[i];
     const first = i === 0 || steps[i - 1].step !== s.step;
     if (at < ctx.currentTime - 0.05) return;
-    if (first) ring(at, 174.6, 0.3, 6);
-    else if (s.k === 'sit' || (s.k === 'round' && s.n === 1)) ring(at, 220, 0.24, 5);
+    const before = steps[i - 1];
+    const begins = !before || before.step !== s.step || before.k === 'settle';
+    if (first && s.k === 'settle') {
+      if (!before) cue(at, 'arrive', 0.3, () => ring(at, 174.6, 0.3, 6)); // later ones follow the strings of the practice before
+    } else if (begins) cue(at, 'begin', BREATH.includes(s.k) ? 0.3 : 0.46, () => ring(at, first ? 174.6 : 220, 0.24, 5));
     else if (s.k === 'round') ring(at, 523.25, 0.1, 1.6);
     breathe(s, at);
     // With closed eyes too, one hears that a quiet time is about to end.
-    if (['settle', 'rest'].includes(s.k) && s.sec > 5 && !airOnly) for (let n = 3; n; n--) ring(at + s.sec - n, 784, 0.035, 0.3);
+    if (['settle', 'rest'].includes(s.k) && s.sec > 5 && !airOnly) hearts(at + s.sec);
     if (cues) {
-      if (s.k === 'rest') ring(at, 220, 0.18, 4);
+      if (s.k === 'rest' && !(before?.k === 'fast' && breath === 'full')) ring(at, 220, 0.18, 4);
       if (s.k === 'fast') {
         if (!airOnly) ring(at, 392, 0.2, 2.2);
         pump(s, at);
       }
     }
     if (tick && BREATH.includes(s.k)) for (let n = 1; n < s.sec; n++) ring(at + n, 880, 0.022, 0.12);
-    if (i === steps.length - 1) [0, 3, 6].forEach((d) => ring(at + s.sec + d, 174.6, 0.32, 8));
+    // Over: three strings climb home. After the whole sitting a low bowl follows them into the quiet.
+    const last = i === steps.length - 1;
+    if (last || steps[i + 1].step !== s.step) cue(at + s.sec, 'home', last ? 0.62 : 0.42, () => ring(at + s.sec, 174.6, 0.3, 6));
+    if (last) cue(at + s.sec + 5, 'begin', 0.4, () => ring(at + s.sec + 5, 174.6, 0.32, 8));
   }
   const elapsed = () => (ctx ? Math.min(total, Math.max(0, ctx.currentTime - zero)) : 0);
   // The sound clock moves on a buffer at a time, about eight times a second. The eye needs it even, so what is seen
@@ -332,6 +374,7 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone, vol = 
     // Made while the person still reads the card, so nothing has to be worked out in the middle of a breath.
     prepare() {
       airy();
+      bringCues();
       for (const [f, len] of [[174.6, 6], [174.6, 8], [220, 5], [392, 1.6], [523.25, 1.6], [523.25, 2.4], [784, 0.3], [349.23, 2], [261.63, 1.6]]) bell(f, len);
       for (const u of units) if (!u.music) readyBed(u.bed);
     },

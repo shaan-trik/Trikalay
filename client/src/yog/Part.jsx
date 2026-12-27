@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { COUNTS, EMPTY, FAST, GRADES, LEAST, bedOf, blockOf, byCount, guideOf, isByCount, long, ownWay, partsOf, practiceSec, setsOf, wayOf } from '../../../shared/breath.js';
+import { COUNTS, EMPTY, FAST, GRADES, LEAST, bedOf, bestBed, blockOf, byCount, guideOf, isByCount, long, ownWay, partsOf, practiceSec, setsOf, wayOf } from '../../../shared/breath.js';
 import { isGroup } from '../../../shared/groups.js';
 import { NAAMS, NAAM_LONG, calmWays, fastWays, oneNaam, takenOf } from '../../../shared/ready.js';
 import Icon from '../Icon.jsx';
@@ -242,9 +242,14 @@ function Hear({ st, set }) {
   const { sounds } = useSounds();
   const coming = useBringing();
   const [pick, setPick] = useState(null); // voice | music
+  const [all, setAll] = useState(false);
   useEffect(() => hush, []);
   const by = guideOf(st);
   const bed = bedOf(st);
+  // What was made for this practice, what is chosen now, and the door to all the others.
+  const best = bestBed(st);
+  const named = (id) => BEDS.find((b) => b.id === id);
+  const ways = [{ ...named(best), name: `${named(best).name}, made for it` }, ...(bed !== best && named(bed)?.of ? [named(bed)] : []), named('own'), named('silence'), { id: 'more', name: all ? 'Fewer' : 'All sounds' }];
   const guide = (id) => {
     hush();
     if (id !== 'voice') leaveOpen(`${st.id} voice`);
@@ -292,7 +297,8 @@ function Hear({ st, set }) {
       />
       {by === 'voice' && <Row s={st.voice} what="voice" />}
       {Coming({ what: 'voice' })}
-      <Pick label="What plays behind it" value={bed} onPick={behind} options={BEDS} />
+      <Pick label="What plays behind it" value={ways.some((x) => x.id === bed) ? bed : 'more'} onPick={(id) => (id === 'more' ? setAll(!all) : behind(id))} options={ways} />
+      {all && ['Places', 'Deep sounds', 'Music'].map((of) => <Pick key={of} label={of} value={bed} onPick={behind} options={BEDS.filter((b) => b.of === of)} />)}
       {bed === 'own' && st.music && <Row s={st.music} what="music" />}
       {Coming({ what: 'music' })}
       {pick && <SoundPicker title={pick === 'voice' ? 'Your recording' : 'Your music'} onPick={chosen} onBring={(file, sec) => { bring({ file, sec, into: `${st.id} ${pick}`, onDone: put(pick) }); setPick(null); }} onClose={() => setPick(null)} />}

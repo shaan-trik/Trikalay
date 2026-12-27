@@ -442,7 +442,7 @@ function Sitting({ seq, entry, care, settle, back, trial }) {
           {(counted || quicks) && <Pick label="What guides your breath" value={sound.breath} options={GUIDES} onPick={(b) => setSound({ ...sound, breath: b })} />}
           <div className="sounds" role="group" aria-label="Sound">
             {counted && <button aria-pressed={sound.tick} onClick={() => setSound({ ...sound, tick: !sound.tick })}>Count each second</button>}
-            {steps.some((x) => x.bed === 'drone') && <button aria-pressed={sound.tone} onClick={() => setSound({ ...sound, tone: !sound.tone })}>Soft drone</button>}
+            {steps.some((x) => x.bed === 'drone' || (x.auto && x.bed !== 'silence')) && <button aria-pressed={sound.tone} onClick={() => setSound({ ...sound, tone: !sound.tone })}>Sound behind it</button>}
           </div>
           {loud}
           {problem && <p className="problem" role="alert">{problem}</p>}

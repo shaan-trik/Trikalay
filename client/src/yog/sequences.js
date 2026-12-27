@@ -8,17 +8,31 @@ import { newId } from '../lib/marks.js';
 import { changePlan, getSession } from '../lib/session.js';
 
 export const BEDS = [
-  { id: 'drone', name: 'Soft drone' },
-  { id: 'unstruck', name: 'Unstruck sound' },
-  { id: 'water', name: 'Still water' },
-  { id: 'flute', name: 'Evening flute' },
-  { id: 'santoor', name: 'Soft santoor' },
-  { id: 'keys', name: 'Slow keys' },
-  { id: 'bowls', name: 'Singing bowls' },
-  { id: 'om', name: 'Om' },
-  { id: 'hum', name: 'Deep hum' },
-  { id: 'wind', name: 'Soft wind' },
-  { id: 'tanpura', name: 'Tanpura' },
+  { id: 'ocean', name: 'Ocean', of: 'Places' },
+  { id: 'river', name: 'River', of: 'Places' },
+  { id: 'rain', name: 'Rain', of: 'Places' },
+  { id: 'storm', name: 'Far storm', of: 'Places' },
+  { id: 'forest', name: 'Forest dawn', of: 'Places' },
+  { id: 'night', name: 'Village night', of: 'Places' },
+  { id: 'fire', name: 'Sacred fire', of: 'Places' },
+  { id: 'gusts', name: 'Mountain wind', of: 'Places' },
+  { id: 'cave', name: 'Cave', of: 'Places' },
+  { id: 'unstruck', name: 'Unstruck sound', of: 'Deep sounds' },
+  { id: 'heart', name: 'Heart', of: 'Deep sounds' },
+  { id: 'choir', name: 'Deep choir', of: 'Deep sounds' },
+  { id: 'great', name: 'Great bowls', of: 'Deep sounds' },
+  { id: 'strings', name: 'Long strings', of: 'Deep sounds' },
+  { id: 'bees', name: 'Bees', of: 'Deep sounds' },
+  { id: 'drone', name: 'Soft drone', of: 'Deep sounds' },
+  { id: 'water', name: 'Still water', of: 'Music' },
+  { id: 'flute', name: 'Evening flute', of: 'Music' },
+  { id: 'santoor', name: 'Soft santoor', of: 'Music' },
+  { id: 'keys', name: 'Slow keys', of: 'Music' },
+  { id: 'bowls', name: 'Singing bowls', of: 'Music' },
+  { id: 'om', name: 'Om', of: 'Music' },
+  { id: 'hum', name: 'Deep hum', of: 'Deep sounds' },
+  { id: 'wind', name: 'Soft wind', of: 'Places' },
+  { id: 'tanpura', name: 'Tanpura', of: 'Music' },
   { id: 'own', name: 'My music' },
   { id: 'silence', name: 'Silence' },
 ];
@@ -69,7 +83,7 @@ export function aboutPart(st) {
   } else if (st.rounds) out.push(st.rounds.n === 1 ? '1 round' : `${st.rounds.n} rounds`);
   else if (setsOf(st) > 1) out.push(`${st.sets} sets of ${long(st.sec / st.sets)}`);
   const bed = bedOf(st);
-  if (!['drone', 'silence'].includes(bed)) out.push(bed === 'own' ? 'your music' : BEDS.find((b) => b.id === bed).name.toLowerCase());
+  if (st.bed && !['drone', 'silence'].includes(bed)) out.push(bed === 'own' ? 'your music' : BEDS.find((b) => b.id === bed).name.toLowerCase());
   return out.join(', ');
 }
 export const blockName = (b) => b.name || BLOCKS.find((x) => x.id === b.kind)?.name || 'My group';
