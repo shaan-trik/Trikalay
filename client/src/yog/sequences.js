@@ -1,5 +1,5 @@
 // A person's own practices. In the saved plan they are `sequences`, each with blocks that hold its parts.
-import { BLOCKS, EMPTY, bedOf, blockOf, breathsIn, guideOf, long, minutesOf, practicesIn, setWords, setsIn, setsOf } from '../../../shared/breath.js';
+import { BLOCKS, EMPTY, bedOf, bestBed, bestDesign, blockOf, breathsIn, designOf, guideOf, long, minutesOf, practicesIn, setWords, setsIn, setsOf, soundId } from '../../../shared/breath.js';
 import { NAAMS } from '../../../shared/ready.js';
 import { DAY, basePlan, livePlan, onDay } from '../../../shared/day.js';
 import { addOnly, followOf, sitsOf, wholeOf } from '../../../shared/only.js';
@@ -7,36 +7,7 @@ import { dropPractices, usingOf } from '../../../shared/plans.js';
 import { toast } from '../ui/bits.jsx';
 import { newId } from '../lib/marks.js';
 import { changePlan, getSession } from '../lib/session.js';
-
-export const BEDS = [
-  { id: 'ocean', name: 'Ocean', of: 'Places' },
-  { id: 'river', name: 'River', of: 'Places' },
-  { id: 'rain', name: 'Rain', of: 'Places' },
-  { id: 'storm', name: 'Far storm', of: 'Places' },
-  { id: 'forest', name: 'Forest dawn', of: 'Places' },
-  { id: 'night', name: 'Village night', of: 'Places' },
-  { id: 'fire', name: 'Sacred fire', of: 'Places' },
-  { id: 'gusts', name: 'Mountain wind', of: 'Places' },
-  { id: 'cave', name: 'Cave', of: 'Places' },
-  { id: 'unstruck', name: 'Unstruck sound', of: 'Deep sounds' },
-  { id: 'heart', name: 'Heart', of: 'Deep sounds' },
-  { id: 'choir', name: 'Deep choir', of: 'Deep sounds' },
-  { id: 'great', name: 'Great bowls', of: 'Deep sounds' },
-  { id: 'strings', name: 'Long strings', of: 'Deep sounds' },
-  { id: 'bees', name: 'Bees', of: 'Deep sounds' },
-  { id: 'drone', name: 'Soft drone', of: 'Deep sounds' },
-  { id: 'water', name: 'Still water', of: 'Music' },
-  { id: 'flute', name: 'Evening flute', of: 'Music' },
-  { id: 'santoor', name: 'Soft santoor', of: 'Music' },
-  { id: 'keys', name: 'Slow keys', of: 'Music' },
-  { id: 'bowls', name: 'Singing bowls', of: 'Music' },
-  { id: 'om', name: 'Om', of: 'Music' },
-  { id: 'hum', name: 'Deep hum', of: 'Deep sounds' },
-  { id: 'wind', name: 'Soft wind', of: 'Places' },
-  { id: 'tanpura', name: 'Tanpura', of: 'Music' },
-  { id: 'own', name: 'My music' },
-  { id: 'silence', name: 'Silence' },
-];
+import { DESIGNS, bedNamed } from './pieces.js';
 
 // A new part can be sat with as it is. Every question already has a gentle answer.
 const START = {
@@ -59,7 +30,7 @@ export const stepOf = (x) => ({
   ...(x.fast ? { fast: { ...x.fast } } : x.breath ? { breath: { ...x.breath, matra: 1, sets: 1, rest: 30 } } : { sec: x.sec || 600 }),
   ...(x.hasAudio && { item: x.id }),
   ...(x.fig && { fig: x.fig }),
-  ...(x.fig === 'sumiran' && { naam: NAAMS[0], ...(!x.hasAudio && { bed: 'unstruck' }) }),
+  ...(x.fig === 'sumiran' && { naam: NAAMS[0] }),
 });
 export const seqLength = (seq, settle) => (practicesIn(seq).length ? minutesOf(seq, settle) : 1);
 export const newSequence = (name, parts) => ({ id: newId(), name, blocks: parts.map(blockWith) });
@@ -82,7 +53,8 @@ export function aboutPart(st) {
   } else if (st.rounds) out.push(st.rounds.n === 1 ? '1 round' : `${st.rounds.n} rounds`);
   else if (setsOf(st) > 1) out.push(`${st.sets} sets of ${long(st.sec / st.sets)}`);
   const bed = bedOf(st);
-  if (st.bed && !['drone', 'silence'].includes(bed)) out.push(bed === 'own' ? 'your music' : BEDS.find((b) => b.id === bed).name.toLowerCase());
+  if ((st.breath || st.fast) && !by && designOf(st) !== bestDesign(st)) out.push(DESIGNS[soundId(st)][designOf(st)][0]);
+  if (bed !== 'silence' && bed !== bestBed(st)) out.push(bed === 'own' ? 'your music' : bedNamed(bed).name);
   return out.join(', ');
 }
 export const blockName = (b) => b.name || BLOCKS.find((x) => x.id === b.kind)?.name || 'My group';

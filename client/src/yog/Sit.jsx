@@ -129,6 +129,7 @@ function Sitting({ seq, entry, care, settle, back, trial }) {
   const [feel, setFeel] = useState(null);
   const [sound, setSound] = useState(readSound);
   const [problem, setProblem] = useState('');
+  const [coming, setComing] = useState(false); // begun, and its sounds are on their way
   const run = useRef(null);
   const began = useRef(min);
   const ended = useRef(null);
@@ -224,9 +225,9 @@ function Sitting({ seq, entry, care, settle, back, trial }) {
 
   // The sounds are worked out while the card is still being read.
   useEffect(() => {
-    const t = setTimeout(() => createSitting(steps, {}).prepare(), 300);
+    const t = setTimeout(() => createSitting(steps, sound).prepare(), 300);
     return () => clearTimeout(t);
-  }, [steps]);
+  }, [steps, sound.breath, sound.tone]);
 
   useEffect(() => {
     if (phase !== 'on') return undefined;
@@ -339,8 +340,9 @@ function Sitting({ seq, entry, care, settle, back, trial }) {
     if (story.parts[0].kind !== 'pranayam') ball.current.cut += 1; // from the picture on the card to the beginning
     run.current = createSitting(steps, { ...sound, cues: true, files: files.current, onEnd: finish });
     began.current = (place && day.live?.[entry.id]?.s) || min;
+    setComing(true);
     try {
-      await run.current.begin(place);
+      if (!await run.current.begin(place)) return;
       setPhase('on');
       if (entry && !again && (!place || day.live?.[entry.id]?.s == null)) {
         const { live } = dayNow(plan, day, min);
@@ -349,6 +351,8 @@ function Sitting({ seq, entry, care, settle, back, trial }) {
     } catch {
       maySleep('sitting');
       setProblem('Your browser did not let the sound begin. Please tap Begin once more.');
+    } finally {
+      setComing(false);
     }
   };
   const stop = async () => {
@@ -448,8 +452,8 @@ function Sitting({ seq, entry, care, settle, back, trial }) {
           {loud}
           {problem && <p className="problem" role="alert">{problem}</p>}
           <div className="act">
-            {left && <button className="btn main" onClick={() => begin(left.at)} disabled={!chosen.length || (!loaded && !problem)}>Continue from {time(left.at)}</button>}
-            <button className={`btn${left ? '' : ' main'}`} onClick={() => begin(0)} disabled={!chosen.length || (!loaded && !problem)}>{left ? 'Begin again' : 'Begin'}</button>
+            {left && <button className="btn main" onClick={() => begin(left.at)} disabled={coming || !chosen.length || (!loaded && !problem)}>Continue from {time(left.at)}</button>}
+            <button className={`btn${left ? '' : ' main'}`} onClick={() => begin(0)} disabled={coming || !chosen.length || (!loaded && !problem)}>{coming ? 'Bringing the sound' : left ? 'Begin again' : 'Begin'}</button>
             <Link className="btn" to={back}>Not now</Link>
           </div>
           {all.length > 1 && !some && <button type="button" className="quiet" onClick={() => { setChosen(all); setSome(true); }}>{rest.length ? 'Choose the parts yourself' : 'Not able to sit the whole of it today?'}</button>}
