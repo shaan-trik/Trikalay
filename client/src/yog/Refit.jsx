@@ -6,9 +6,10 @@ import { TIERS, gapFor, onlyToday, refit, tierOf, wallOf } from '../../../shared
 import { Dialog } from '../account/ui.jsx';
 import Icon from '../Icon.jsx';
 import { newId, setDay } from '../lib/marks.js';
-import { useSession } from '../lib/session.js';
+import { followOf, onlyOf, weighOnly } from '../../../shared/only.js';
+import { useSession, useToday } from '../lib/session.js';
 import { Pick } from '../ui/numbers.jsx';
-import { changeDayPlan, dayOpen } from './sequences.js';
+import { changeDayPlan, changeOnly, dayOpen } from './sequences.js';
 
 const list = (names) => new Intl.ListFormat('en-GB').format(names);
 export const Tier = ({ x }) => <em className={`tier t${tierOf(x)}`} title={TIERS.find((t) => t.id === tierOf(x)).name}>{tierOf(x)}</em>;
@@ -23,8 +24,7 @@ export function TierPick({ name, value, onPick }) {
 
 // What today will look like. `how` is what happened, `choices` are the few things one may still choose about it.
 export function Preview({ title, now, how, extra, up, yes, no = 'Not now', done, first, onNo, onClose }) {
-  const { plan } = useSession();
-  const { key, min, day, base } = now;
+  const { key, min, day, base, plan } = now;
   const [level, setLevel] = useState(how.level || 0);
   const [keep, setKeep] = useState(how.keep || []);
   const [later, setLater] = useState(0);
@@ -73,7 +73,7 @@ export function Preview({ title, now, how, extra, up, yes, no = 'Not now', done,
 const LOST = [10, 20, 30, 60, 120, 180];
 
 function Add({ now, onSee, onClose }) {
-  const { plan } = useSession();
+  const { plan } = now;
   const [name, setName] = useState('');
   const [dur, setDur] = useState(30);
   const [t, setT] = useState('B');
@@ -103,11 +103,14 @@ function Add({ now, onSee, onClose }) {
 // How much each thing of the day matters, for every day.
 export function Tiers({ onClose }) {
   const { plan } = useSession();
-  const set = (id, t) => dayOpen() && changeDayPlan((p) => ({ ...p, yog: p.yog.map((x) => (x.id === id ? { ...x, t } : x)) }));
+  const { day } = useToday();
+  const only = followOf(plan, day) === 'sadhana';
+  const items = only ? onlyOf(plan) : plan.yog;
+  const set = (id, t) => (only ? changeOnly((p) => weighOnly(p, id, t)) : dayOpen() && changeDayPlan((p) => ({ ...p, yog: p.yog.map((x) => (x.id === id ? { ...x, t } : x)) })));
   return (
     <Dialog title="What matters most" onClose={onClose}>
       <ul className="tier-words">{TIERS.map((t) => <li key={t.id}><em className={`tier t${t.id}`}>{t.id}</em><span><b>{t.name}</b>{t.about}</span></li>)}</ul>
-      <ul className="tier-list">{plan.yog.map((x) => <li key={x.id}><b>{x.name}</b><TierPick name={x.name} value={tierOf(x)} onPick={(t) => set(x.id, t)} /></li>)}</ul>
+      <ul className="tier-list">{items.map((x) => <li key={x.id}><b>{x.name}</b><TierPick name={x.name} value={tierOf(x)} onPick={(t) => set(x.id, t)} /></li>)}</ul>
       <div className="act"><button type="button" className="btn main" onClick={onClose}>Done</button></div>
     </Dialog>
   );

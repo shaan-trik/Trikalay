@@ -113,7 +113,9 @@ export function livePlan(plan, changes = {}, dayEnd = Infinity, now = null) {
   // Moved or begun earlier: it goes ahead of what it now comes before. Later: it keeps its place.
   const early = (x) => changes[x.id]?.at != null || changes[x.id]?.s != null;
   // What the day was laid again with (shared/refit.js) already has its place.
-  const key = (x) => (changes[x.id]?.laid ? x.start : early(x) ? Math.min(x.start, x.was) : x.was);
+  // On such a day the usual hours say nothing about the order any more, so a thing moved by hand stands where it was put.
+  const again = Object.values(changes).some((c) => c.laid);
+  const key = (x) => (changes[x.id]?.laid || (again && changes[x.id]?.at != null) ? x.start : early(x) ? Math.min(x.start, x.was) : x.was);
   line = line.map((x, i) => [x, i]).sort(([a, i], [b, j]) => key(a) - key(b) || b.real - a.real || (b.start < b.was) - (a.start < a.was) || i - j).map(([x]) => x);
 
   const out = [];

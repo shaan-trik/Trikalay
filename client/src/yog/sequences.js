@@ -2,7 +2,7 @@
 import { BLOCKS, EMPTY, bedOf, blockOf, breathsIn, guideOf, long, minutesOf, practicesIn, setWords, setsIn, setsOf } from '../../../shared/breath.js';
 import { NAAMS } from '../../../shared/ready.js';
 import { DAY, basePlan, livePlan, onDay } from '../../../shared/day.js';
-import { addOnly, followOf, onlyNow, wholeOf } from '../../../shared/only.js';
+import { addOnly, followOf, sitsOf, wholeOf } from '../../../shared/only.js';
 import { dropPractices, usingOf } from '../../../shared/plans.js';
 import { toast } from '../ui/bits.jsx';
 import { newId } from '../lib/marks.js';
@@ -153,8 +153,7 @@ export const addToDay = (entry) => changePlan((p) => (followOf(p) === 'sadhana' 
 
 // The day as it stands now, with today's delays in it. A practice that has no parts yet waits outside the day.
 export function dayNow(plan, day, min) {
-  if (followOf(plan, day) === 'sadhana') return onlyNow(plan, day);
-  const ready = wholeOf(plan).filter((x) => !x.seq || plan.sequences.some((q) => q.id === x.seq && practicesIn(q).length));
+  const ready = followOf(plan, day) === 'sadhana' ? sitsOf(plan, day) : wholeOf(plan).filter((x) => !x.seq || plan.sequences.some((q) => q.id === x.seq && practicesIn(q).length));
   const base = basePlan([...ready, ...(day.extra || [])], plan.starts);
   const end = onDay(plan.starts[0], plan.starts) + DAY;
   // Marked in Track without being begun here: it happened in its own time, so nothing moves it.

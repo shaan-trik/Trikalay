@@ -65,7 +65,7 @@ function Shift({ x, more, now, onClose }) {
   );
 }
 
-function About({ x, now, saved, only, onShift, onClose }) {
+function About({ x, now, saved, onShift, onClose }) {
   const { plan } = useSession();
   const { key, min, day } = now;
   const c = day.live?.[x.id] || {};
@@ -87,7 +87,7 @@ function About({ x, now, saved, only, onShift, onClose }) {
   };
   return (
     <Dialog title={x.name} onClose={onClose}>
-      <p>{PRAHARS[x.prahar].name}{!only ? `, ${clock(x.start)} to ${clock(x.end)}` : x.timed ? `, from ${clock(x.start)}` : ''}, {lasting(x.end - x.start)}</p>
+      <p>{PRAHARS[x.prahar].name}, {clock(x.start)} to {clock(x.end)}, {lasting(x.end - x.start)}</p>
       {x.note && <p className="mind">{x.note}</p>}
       {parts.length > 1 && (seq.blocks.some(isGroup) ? (
         <div className="madeup">
@@ -114,9 +114,9 @@ function About({ x, now, saved, only, onShift, onClose }) {
         <>
           <h3>For today only</h3>
           <ul className="picklist">
-            {!only && !doing && <li><button type="button" onClick={() => onShift(x, false)}><b>Another time</b><Icon name="next" /></button></li>}
-            {!only && <li><button type="button" onClick={() => onShift(x, true)}><b>More time</b><Icon name="next" /></button></li>}
-            {!only && (c.at != null || c.more) && <li><button type="button" onClick={() => { shiftToday(key, x.id, { at: null, more: null, laid: null, want: null }); onClose(); }}><b>Back to its own time</b></button></li>}
+            {!doing && <li><button type="button" onClick={() => onShift(x, false)}><b>Another time</b><Icon name="next" /></button></li>}
+            <li><button type="button" onClick={() => onShift(x, true)}><b>More time</b><Icon name="next" /></button></li>
+            {(c.at != null || c.more) && <li><button type="button" onClick={() => { shiftToday(key, x.id, { at: null, more: null, laid: null, want: null }); onClose(); }}><b>Back to its own time</b></button></li>}
             <li><button type="button" onClick={and(leaveOut)}><b>Leave it out</b></button></li>
           </ul>
           {!x.seq && !x.pin && <label className="check"><input type="checkbox" checked={!!c.flex} onChange={(e) => shiftToday(key, x.id, { flex: e.target.checked })} /><span>Shorten this first if I run late</span></label>}
