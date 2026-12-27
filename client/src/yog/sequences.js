@@ -2,6 +2,7 @@
 import { BLOCKS, EMPTY, bedOf, blockOf, guideOf, long, minutesOf, practicesIn, setsOf } from '../../../shared/breath.js';
 import { NAAMS } from '../../../shared/ready.js';
 import { DAY, basePlan, livePlan, onDay } from '../../../shared/day.js';
+import { addOnly, followOf, onlyNow, wholeOf } from '../../../shared/only.js';
 import { usingOf } from '../../../shared/plans.js';
 import { toast } from '../ui/bits.jsx';
 import { newId } from '../lib/marks.js';
@@ -123,8 +124,16 @@ export function spreadCount({ ratio, matra }) {
   changePlan((p) => p.sequences.map(all).reduce(withSequence, p));
   return () => changePlan((p) => before.reduce(withSequence, p));
 }
+export const followsOnly = () => followOf(getSession().plan) === 'sadhana';
+// Every change to what is followed when it is only the sadhana, with Undo.
+export function changeOnly(fn, text) {
+  const { only } = getSession().plan;
+  changePlan(fn);
+  if (text) toast(text, () => changePlan((p) => ({ ...p, only })));
+}
 // Is the day open to changes? A locked plan says so instead.
 export function dayOpen() {
+  if (followsOnly()) return true;
   const now = usingOf(getSession().plan);
   if (now.lock) toast(`${now.name} is locked. Unlock it in Customise to change it.`);
   return !now.lock;
@@ -135,11 +144,13 @@ export function changeDayPlan(fn, text, evenLocked) {
   changePlan(evenLocked ? fn : (p) => (usingOf(p).lock && usingOf(fn(p)).id === usingOf(p).id ? p : fn(p)));
   if (text) toast(text, () => changePlan((p) => ({ ...p, yog, starts, sleep, plans, using })));
 }
-export const addToDay = (entry) => changePlan((p) => ({ ...p, yog: [...p.yog, { id: newId(), ...entry }] }));
+// A place for a practice: in the sadhana when only that is followed, else in the day.
+export const addToDay = (entry) => changePlan((p) => (followOf(p) === 'sadhana' ? addOnly(p, { id: newId(), ...entry }) : { ...p, yog: [...p.yog, { id: newId(), ...entry }] }));
 
 // The day as it stands now, with today's delays in it. A practice that has no parts yet waits outside the day.
 export function dayNow(plan, day, min) {
-  const ready = plan.yog.filter((x) => !x.seq || plan.sequences.some((q) => q.id === x.seq && practicesIn(q).length));
+  if (followOf(plan, day) === 'sadhana') return onlyNow(plan, day);
+  const ready = wholeOf(plan).filter((x) => !x.seq || plan.sequences.some((q) => q.id === x.seq && practicesIn(q).length));
   const base = basePlan([...ready, ...(day.extra || [])], plan.starts);
   const end = onDay(plan.starts[0], plan.starts) + DAY;
   // Marked in Track without being begun here: it happened in its own time, so nothing moves it.

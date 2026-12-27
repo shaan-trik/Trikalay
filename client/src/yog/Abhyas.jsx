@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { practicesIn } from '../../../shared/breath.js';
 import { PRAHARS, basePlan, clock, lasting, praharAt } from '../../../shared/day.js';
 import { arcs, finish, inFront, isDoing, isDone, wayOut } from '../../../shared/follow.js';
+import { asks, followOf } from '../../../shared/only.js';
 import { plansIn, usingOf } from '../../../shared/plans.js';
 import { roseLate } from '../../../shared/refit.js';
 import { leftOf } from '../../../shared/some.js';
@@ -12,14 +12,16 @@ import Icon from '../Icon.jsx';
 import { setDay, setToday, shiftToday } from '../lib/marks.js';
 import { beforeBegan } from '../../../shared/sankalp.js';
 import { savedSitting } from '../lib/paused.js';
-import { changeDay, changePlan, useSession, useToday } from '../lib/session.js';
+import { changePlan, useSession, useToday } from '../lib/session.js';
 import { DayLine, WaitingActs, useSankalp, waitingWords } from '../sankalp/bits.jsx';
 import Yesterday from '../ui/Yesterday.jsx';
-import { Empty, Note, Waiting } from '../ui/bits.jsx';
+import { Empty, Waiting } from '../ui/bits.jsx';
 import PraharHead, { Free, Times } from './PraharHead.jsx';
 import DayCircle from './DayCircle.jsx';
+import { AskWay, JustToday, OnlyToday, Ways } from './Only.jsx';
 import { PlansDialog } from './Plans.jsx';
 import { Arrange, Changed, Door, Preview, Tier, Tiers } from './Refit.jsx';
+import { Rest } from './Rest.jsx';
 import { TodaySheet, begin, done, leaveOut } from './Today.jsx';
 import { blockName, dayNow, faceOf } from './sequences.js';
 
@@ -115,19 +117,8 @@ function Prahar({ i, part, items, now, front, here, sleep, sleepAt, shown, onTog
   );
 }
 
-function Rest({ day, dayKey, tomorrow, kept, sits, open, onOpen }) {
-  const keep = (better) => changeDay(dayKey, (d) => ({ ...d, notes: { ...d.notes, yog: { ...d.notes?.yog, better: better.trim() } } }));
-  return (
-    <div className="resting">
-      {sits > 0 && kept < sits && open.length > 0 && <p className="mut">One sitting is a complete day. If you still want to sit, <button className="text" onClick={() => onOpen(open[0])}>{open[0].name}</button> is here.</p>}
-      <Note rows={2} max={400} label="One line about today, for tomorrow’s you" hint="I sat before looking at the phone." value={day.notes?.yog?.better || ''} onSave={keep} />
-      {tomorrow && <p className="mut">Tomorrow opens with {tomorrow.name} at {clock(tomorrow.start)}.</p>}
-    </div>
-  );
-}
-
 // The day as it was made, before its sankalp begins: nothing in it is late, and any practice can still be sat.
-function Ahead({ s, choose }) {
+function Ahead({ s, choose, onWays }) {
   const { plan, day, min } = s;
   const { base } = dayNow(plan, {}, min);
   const [when, title, text] = waitingWords(s);
@@ -163,6 +154,7 @@ function Ahead({ s, choose }) {
             ];
           })}
         </ol>
+        <div className="page-foot"><button className="text" onClick={onWays}>Follow only my sadhana</button></div>
       </section>
     </div>
   );
@@ -175,12 +167,16 @@ export default function YogAbhyas() {
   const [sheet, setSheet] = useState(null);
   const [plans, setPlans] = useState(false);
   const [unfolded, setUnfolded] = useState(null); // null follows the day: the prahar of now is open
+  const [ways, setWays] = useState(false);
+  const waysOpen = ways && <Ways onClose={() => setWays(false)} />;
   const [changing, setChanging] = useState(null); // changed | rise | room | page | { back }
   const vow = useSankalp('yog');
   const many = plansIn(plan).length > 1;
   const choose = many && <button className="plan-pick" onClick={() => setPlans(true)}>{usingOf(plan).name}<Icon name="down" /></button>;
   const chooser = plans && <PlansDialog make={false} onClose={() => setPlans(false)} />;
   if (s.auth === 'starting' || (s.auth === 'in' && !s.ready && !s.problem)) return <Waiting />;
+  if (asks(plan)) return <AskWay />;
+  if (followOf(plan, day) === 'sadhana') return <OnlyToday vow={vow} ahead={vow.state !== 'on'} />;
   if (!plan.yog.length) {
     return (
       <>
@@ -188,11 +184,13 @@ export default function YogAbhyas() {
         <Empty title="Give your sadhana a place in the day" to="/yog/browse" act="Find a practice">
           Choose one practice and one part of the day. A few minutes that you truly keep is a real beginning.
         </Empty>
+        <div className="desk only-foot"><button className="text" onClick={() => setWays(true)}>Follow only my sadhana instead</button></div>
+        {waysOpen}
         {chooser}
       </>
     );
   }
-  if (vow.state !== 'on') return <><Ahead s={vow} choose={choose} />{chooser}</>;
+  if (vow.state !== 'on') return <><Ahead s={vow} choose={choose} onWays={() => setWays(true)} />{chooser}{waysOpen}</>;
   const { base, end, live: whole } = dayNow(plan, day, min);
   // On a first day begun in the middle, what came before is left out, unless it was lived anyway.
   const before = base.filter((y) => beforeBegan(vow.v, key, y) && !isDone(y, day) && !isDoing(y, day, min));
@@ -271,6 +269,7 @@ export default function YogAbhyas() {
 
       <section className="thread" aria-label="Your day">
         <header><h2>Today</h2>{choose}</header>
+        <JustToday />
         {out?.over >= SLIGHT && (
           <p className="trouble">
             <span>{out.stuck.pin ? `Your day now runs ${lasting(out.over)} into ${out.wall.name} at ${clock(out.wall.at)}` : `Your day now runs ${lasting(out.over)} into tomorrow`}</span>
@@ -292,9 +291,10 @@ export default function YogAbhyas() {
             {shifted && <button className="text" onClick={asPlanned}>Put today back as planned</button>}
           </div>
         )}
-        <div className="page-foot"><button className="text" onClick={() => setChanging('tiers')}>Set A, B and C</button><button className="text" onClick={() => setChanging('page')}>Arrange this page</button></div>
+        <div className="page-foot"><button className="text" onClick={() => setChanging('tiers')}>Set A, B and C</button><button className="text" onClick={() => setChanging('page')}>Arrange this page</button><button className="text" onClick={() => setWays(true)}>Follow only my sadhana</button></div>
       </section>
       {chooser}
+      {waysOpen}
       {changing === 'changed' && <Changed now={now} open={[...(x && front.how === 'open' ? [x] : []), ...front.open]} shifted={shifted} onLeave={(y) => leaveOut(now, y)} onBack={asPlanned} onClose={stop} />}
       {changing === 'rise' && <Preview first up title="Your day, from now" now={now} how={{ all: true }} yes="Begin my day" no="My usual times" done="Good morning. Your day is laid." onNo={usual} onClose={stop} />}
       {changing === 'room' && <Preview title="Make room" now={now} how={{}} onClose={stop} />}

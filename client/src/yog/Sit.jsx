@@ -4,6 +4,7 @@ import { freeIn, long, practicesIn, seconds, stepsOf, strokeAt } from '../../../
 import { PRAHARS, clock, lasting, roomAfter } from '../../../shared/day.js';
 import { figureName, momentAt, openingOf, storyOf } from '../../../shared/figure.js';
 import { arcs, isDone, start as startNow, wayOut } from '../../../shared/follow.js';
+import { sitOf } from '../../../shared/only.js';
 import { leftOf, onlyParts, partIds, satTo } from '../../../shared/some.js';
 import Icon from '../Icon.jsx';
 import { maySleep, stayAwake } from '../lib/awake.js';
@@ -524,6 +525,7 @@ export default function Sit() {
   const { what } = useParams();
   const s = useSession();
   const { plan } = s;
+  const { day } = useToday();
   const cut = what.indexOf('-');
   const kind = cut < 0 ? what : what.slice(0, cut);
   const id = what.slice(cut + 1);
@@ -537,7 +539,7 @@ export default function Sit() {
   if (kind === 'minute') found = { seq: MINUTE, settle: 6, back: '/' };
   else if (kind === 'item' && item) found = { seq: { name: item.title, steps: [stepOf(item)] }, settle: 10, care: item.body.care, back: `/yog/browse/${id}` };
   else if (!waiting && ['seq', 'try', 'day'].includes(kind)) {
-    const entry = kind === 'day' ? plan.yog.find((x) => x.id === id) : null;
+    const entry = kind === 'day' ? sitOf(plan, day, id) : null;
     const seq = plan.sequences.find((x) => x.id === (entry ? entry.seq : id));
     if (seq && practicesIn(seq).length) found = { seq, entry, trial: kind === 'try', settle: plan.settle, back: entry ? '/yog/abhyas' : `/yog/customise/${id}` };
   }

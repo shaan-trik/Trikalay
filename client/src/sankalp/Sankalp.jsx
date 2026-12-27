@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { addDays, basePlan, clock, dateKey, lasting } from '../../../shared/day.js';
+import { PRAHARS, addDays, basePlan, clock, dateKey, lasting } from '../../../shared/day.js';
 import { LENGTHS, LONGEST, earlier, lastDay, lastOfMonths, lengthOf, litDays, sankalpOf, stateOf } from '../../../shared/sankalp.js';
 import { PATHS } from '../../../shared/track.js';
+import { followOf, sitsOf } from '../../../shared/only.js';
 import { plansIn, usingOf } from '../../../shared/plans.js';
 import { TABS } from '../content.js';
 import Icon from '../Icon.jsx';
@@ -23,7 +24,7 @@ const levelsFor = (path) =>
     path !== 'gyan' && { paths: ['yog', 'charya'], name: 'Better', about: 'You practise, and you live it for the rest of the day.' },
     { paths: ALL, name: 'The whole path', about: 'You know it, practise it and live it.', best: true },
   ].filter(Boolean);
-const isMade = (plan, p) => (p === 'yog' ? plan.yog.some((x) => x.seq) : plan[p].length > 0);
+const isMade = (plan, p) => (p === 'yog' ? sitsOf(plan).length > 0 : plan[p].length > 0);
 const same = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
 
 function Lamps({ paths }) {
@@ -34,6 +35,7 @@ function Lamps({ paths }) {
 function holds(plan, p) {
   if (p === 'gyan') return plan.gyan.map((x) => ({ id: x.id, name: x.name }));
   if (p === 'charya') return plan.charya.toSorted((a, b) => !!b.core - !!a.core).map((x) => ({ id: x.id, name: x.name, note: x.core && 'Core' }));
+  if (followOf(plan) === 'sadhana') return sitsOf(plan).map((x) => ({ id: x.id, name: x.name, note: `${PRAHARS[x.prahar].name}, ${lasting(x.dur)}` }));
   return basePlan(plan.yog, plan.starts).filter((x) => x.seq).map((x) => ({ id: x.id, name: x.name, note: `${clock(x.start)}, ${lasting(x.dur)}` }));
 }
 const inShort = (list) => `${list.slice(0, 2).map((x) => x.name).join(', ')}${list.length > 2 ? `, and ${list.length - 2} more` : ''}`;
@@ -48,7 +50,8 @@ function Holds({ path, plan, onGo }) {
   const [plans, setPlans] = useState(false);
   const list = holds(plan, path);
   const w = WORDS[path];
-  const others = path === 'yog' ? plan.yog.length - list.length : 0;
+  const only = followOf(plan) === 'sadhana';
+  const others = path === 'yog' && !only ? plan.yog.length - list.length : 0;
   return (
     <li className={`holds t-${path}${list.length ? '' : ' empty-path'}`}>
       <header>
@@ -57,7 +60,7 @@ function Holds({ path, plan, onGo }) {
       </header>
       {list.length > 0 ? (
         <>
-          {path === 'yog' && plansIn(plan).length > 1 && <button className="plan-pick" onClick={() => setPlans(true)}>{usingOf(plan).name}<Icon name="down" /></button>}
+          {path === 'yog' && !only && plansIn(plan).length > 1 && <button className="plan-pick" onClick={() => setPlans(true)}>{usingOf(plan).name}<Icon name="down" /></button>}
           <ul>{(all ? list : list.slice(0, FEW)).map((x) => <li key={x.id}><span>{x.name}</span>{x.note && <small>{x.note}</small>}</li>)}</ul>
           {list.length > FEW && <button className="text" onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${list.length}`}</button>}
           {others > 0 && <p className="mut">And {others} other {others === 1 ? 'thing' : 'things'} in your day, which {others === 1 ? 'is' : 'are'} not counted.</p>}

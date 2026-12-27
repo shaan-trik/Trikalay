@@ -54,3 +54,40 @@ export default function DayCircle({ parts, live, kept, front, min, still, childr
     </div>
   );
 }
+
+// Only the sadhana: every chosen practice is one equal piece of the ring, and the ring is whole when all are kept.
+// No hour is shown, because none is asked for.
+const turn = (t, r = R) => [C + Math.sin(t * Math.PI * 2) * r, C - Math.cos(t * Math.PI * 2) * r];
+export function SitCircle({ items, kept, front, children }) {
+  const n = Math.max(1, items.length);
+  const done = items.filter(kept).length;
+  const whole = items.length > 0 && done === items.length;
+  const look = useRef({ shape: 1, open: 1, glow: 0.45 });
+  look.current.glow = 0.45 + (0.55 * done) / n;
+  const space = Math.min(0.05, 0.3 / n);
+  return (
+    <div className={`circle sits${whole ? ' whole' : ''}`}>
+      <div className="circle-lines"><Lines look={look} /></div>
+      <svg viewBox="0 0 400 400" aria-hidden="true">
+        {items.map((x, i) => {
+          const from = i / n;
+          const to = (i + 1) / n - space;
+          const [x1, y1] = turn(from);
+          const [x2, y2] = turn(to);
+          return (
+            <g key={x.id} className={`light${kept(x) ? ' kept' : ''}${front?.id === x.id ? ' front' : ''}`}>
+              <path d={`M${x1.toFixed(2)} ${y1.toFixed(2)}A${R} ${R} 0 ${to - from > 0.5 ? 1 : 0} 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`} />
+              <circle cx={x1} cy={y1} r="10" />
+            </g>
+          );
+        })}
+      </svg>
+      {items.map((x, i) => {
+        if (i && items[i - 1].prahar === x.prahar) return null;
+        const [a, b] = turn(i / n, INSIDE);
+        return <span key={x.id} className={`circle-symbol${kept(x) ? ' lit' : ''}`} style={{ left: `${a / 4}%`, top: `${b / 4}%` }}><Icon name={PRAHARS[x.prahar].id} /></span>;
+      })}
+      <div className="circle-words">{children}</div>
+    </div>
+  );
+}

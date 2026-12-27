@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { addDays } from '../../../shared/day.js';
+import { allSits } from '../../../shared/only.js';
 import { LEVELS, PATHS, dayScore, growth } from '../../../shared/track.js';
 import { earlier, isLit, lengthOf, litDays, sankalpOf } from '../../../shared/sankalp.js';
 import { Lights, daysWord, pageOf, pathsName, shortDate, useSankalp, whenWord } from '../sankalp/bits.jsx';
@@ -112,7 +113,7 @@ export default function Track({ tab }) {
   const keys = Array.from({ length: 28 }, (_, i) => addDays(first, i)).filter((k) => !on || k <= vow.v.to || k <= key);
   const any = on || keys.some((k) => score(days[k]) != null);
   const seen = days[at] || {};
-  const mine = tab === 'yog' ? plan.yog.filter((x) => x.seq) : plan[tab];
+  const mine = tab === 'yog' ? allSits(plan) : plan[tab];
   const week = Array.from({ length: 7 }, (_, i) => addDays(key, i - 6));
   const rows = mine.filter((x) => week.some((k) => days[k]?.[tab]?.[x.id] != null));
   const sat = tab === 'yog' ? seen.sat || [] : [];
