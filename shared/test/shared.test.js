@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { basePlan, beginAt, clashes, fits, livePlan, praharAt, praharsFit, roomAfter, today, toMin } from '../day.js';
-import { bedOf, guideOf, long, minutesOf, partsOf, practiceSec, ratioText, seconds, setWords, setsIn, splitsOf, stepsOf, withBlocks } from '../breath.js';
+import { bedOf, designOf, guideOf, long, minutesOf, partsOf, practiceSec, ratioText, seconds, setWords, setsIn, soundId, splitsOf, stepsOf, withBlocks } from '../breath.js';
 import { dayScore, growth, wholeScore } from '../track.js';
 
 const S = ['08:00', '12:00', '18:00'];
@@ -109,7 +109,7 @@ test('fast breath and yoga run in rounds', () => {
 test('own audio leads the breath, and bells bring the count back', () => {
   const st = { kind: 'pranayam', breath: { ratio: [4, 0, 4], rounds: 2 }, voice: { id: 'x', sec: 95 }, sec: 95 };
   assert.deepEqual([practiceSec(st), guideOf(st), bedOf(st)], [95, 'voice', 'silence']);
-  assert.deepEqual([practiceSec({ ...st, guide: 'bells' }), bedOf({ ...st, guide: 'bells' })], [20, 'water']);
+  assert.deepEqual([practiceSec({ ...st, guide: 'bells' }), bedOf({ ...st, guide: 'bells' })], [20, 'made']);
 });
 test('an older sequence opens as blocks', () => {
   const q = withBlocks({ id: 'q', name: 'Old', steps: [{ name: 'a', kind: 'visual', sec: 60 }, { name: 'b', kind: 'pranayam' }] });
@@ -156,10 +156,17 @@ test('a breath of their own runs in any ratio, and a fast one keeps its way unde
   assert.equal(wayOf({ name: 'Fire', fast: { in: 2, out: 2 } }), 'own');
 });
 test('each practice has its own background until the person chooses another', () => {
-  assert.equal(bedOf({ kind: 'pranayam', name: 'Nadi Shodhan', breath: { ratio: [4, 16, 8], rounds: 2, alternate: true } }), 'water');
-  assert.equal(bedOf({ kind: 'pranayam', name: 'Bhastrika', fast: { in: 0.5, out: 0.5 } }), 'om');
-  assert.equal(bedOf({ kind: 'dhyan', sec: 60, fig: 'tide' }), 'bowls');
-  assert.equal(bedOf({ kind: 'visual', sec: 60 }), 'bowls', 'one kind, one background');
+  const nadi = { kind: 'pranayam', name: 'Nadi Shodhan', breath: { ratio: [4, 16, 8], rounds: 2, alternate: true } };
+  assert.deepEqual([soundId(nadi), designOf(nadi), bedOf(nadi)], ['nadi', 0, 'made']);
+  assert.equal(designOf({ ...nadi, sound: 'nadi.2' }), 2);
+  const even = { ...nadi, name: 'Even breath', sound: 'nadi.2', breath: { ratio: [4, 0, 4], rounds: 2, alternate: false } };
+  assert.deepEqual([soundId(even), designOf(even)], ['even', 0], 'a design stays with the practice it was chosen for');
+  assert.equal(designOf({ kind: 'pranayam', name: 'Kapalbhati', fast: { in: 0, out: 0.5 } }), 1);
+  assert.equal(bedOf({ kind: 'dhyan', sec: 60, fig: 'tide' }), 'tide.0');
+  assert.equal(bedOf({ kind: 'visual', sec: 60 }), 'within.0');
+  assert.equal(bedOf({ kind: 'bhajan', sec: 60 }), 'bhajan.1');
+  assert.equal(bedOf({ kind: 'dhyan', sec: 60, fig: 'sumiran', bed: 'unstruck' }), 'bhajan.1', 'an old default is not a choice');
+  assert.equal(bedOf({ kind: 'dhyan', sec: 60, bed: 'unstruck' }), 'sumiran.0');
   assert.equal(bedOf({ kind: 'dhyan', sec: 60, bed: 'drone' }), 'drone');
   const [own] = stepsOf({ steps: [{ kind: 'dhyan', sec: 60 }] }, 0);
   assert.equal(own.auto, true);

@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { long } from '../../../shared/breath.js';
 import { Dialog, Problem } from '../account/ui.jsx';
 import Icon from '../Icon.jsx';
-import { hush, listen } from '../lib/beds.js';
 import { dropSound, lengthOfAudio, useSounds } from '../lib/sounds.js';
+import { hush, listen } from '../lib/taste.js';
 
 const mb = (n) => (n < 1048576 ? 'under 1 MB' : `${Math.round(n / 1048576)} MB`);
 
@@ -45,7 +45,7 @@ export default function SoundPicker({ title, onPick, onBring, onClose }) {
           <ul className="soundlist">
             {sounds.files.map((f) => (
               <li key={f.id}>
-                <button type="button" className="icon-btn" onClick={() => listen(null, f.link)} aria-label={`Listen to ${f.name}`}><Icon name="play" /></button>
+                <button type="button" className="icon-btn" onClick={() => listen(f.link)} aria-label={`Listen to ${f.name}`}><Icon name="play" /></button>
                 <button type="button" className="say" onClick={() => onPick(f)}><b>{f.name}</b><small>{long(f.sec)}</small></button>
                 <button type="button" className={sure === f.id ? 'quiet red' : 'icon-btn'} onClick={() => drop(f)} aria-label={`Delete ${f.name}`}>{sure === f.id ? 'Delete for good?' : <Icon name="close" />}</button>
               </li>

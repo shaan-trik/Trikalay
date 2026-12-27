@@ -1,20 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { COUNTS, EMPTY, FAST, GRADES, LEAST, bedOf, bestBed, blockOf, breathsIn, byCount, figOf, guideOf, isByCount, long, ownWay, partsOf, practiceSec, setWords, setsIn, setsOf, splitsOf, wayOf } from '../../../shared/breath.js';
+import { COUNTS, EMPTY, FAST, GRADES, LEAST, bedOf, bestBed, bestDesign, blockOf, breathsIn, byCount, designOf, figOf, guideOf, isByCount, long, ownWay, partsOf, practiceSec, setWords, setsIn, setsOf, soundId, splitsOf, wayOf } from '../../../shared/breath.js';
 import { isGroup } from '../../../shared/groups.js';
 import { NAAMS, NAAM_LONG, calmWays, fastWays, oneNaam, takenOf } from '../../../shared/ready.js';
 import Icon from '../Icon.jsx';
-import { hush, listen } from '../lib/beds.js';
 import { bring, leaveOpen, useBringing } from '../lib/bringing.js';
 import { useLibrary } from '../lib/library.js';
 import { useSession } from '../lib/session.js';
 import { useSounds } from '../lib/sounds.js';
+import { hush, taste } from '../lib/taste.js';
 import { toast } from '../ui/bits.jsx';
 import { howFar } from '../ui/Bringing.jsx';
 import { Length, Num, Pick } from '../ui/numbers.jsx';
 import Flower, { flowerWords } from './Flower.jsx';
 import SoundPicker from './Sound.jsx';
-import { BEDS, aboutPart, blockName, newFast, spreadCount, startOf } from './sequences.js';
+import { BEDS, DESIGNS, GROUPS, bedNamed } from './pieces.js';
+import { aboutPart, blockName, newFast, spreadCount, startOf } from './sequences.js';
 
 // One breath, drawn as long as it lasts.
 function Bar({ ratio }) {
@@ -250,13 +251,21 @@ function Hear({ st, set }) {
   const coming = useBringing();
   const [pick, setPick] = useState(null); // voice | music
   const [all, setAll] = useState(false);
+  const [heard, setHeard] = useState(null); // coming | on
   useEffect(() => hush, []);
   const by = guideOf(st);
   const bed = bedOf(st);
-  // What was made for this practice, what is chosen now, and the door to all the others.
+  // A counted breath has a sound of its own, in three designs, and music under it. Any other practice is its music.
+  const own = !by && (st.breath || st.fast) ? DESIGNS[soundId(st)] : null;
+  const design = designOf(st);
   const best = bestBed(st);
-  const named = (id) => BEDS.find((b) => b.id === id);
-  const ways = [{ ...named(best), name: `${named(best).name}, made for it` }, ...(bed !== best && named(bed)?.of ? [named(bed)] : []), named('own'), named('silence'), { id: 'more', name: all ? 'Fewer' : 'All sounds' }];
+  const mine = own ? [{ id: 'made', name: 'Its own' }] : [...new Set([best, ...(by || st.breath || st.fast ? [] : [0, 1, 2].map((n) => `${soundId(st)}.${n}`))])].map(bedNamed);
+  const named = bedNamed(bed);
+  const ways = [...mine, ...(named && !mine.includes(named) ? [named] : []), { id: 'own', name: 'My music' }, { id: 'silence', name: own ? 'None' : 'Silence' }, { id: 'more', name: all ? 'Fewer' : 'All the music' }];
+  const choose = (p) => {
+    set(p);
+    taste({ ...st, ...p }, setHeard);
+  };
   const guide = (id) => {
     hush();
     if (id !== 'voice') leaveOpen(`${st.id} voice`);
@@ -273,8 +282,10 @@ function Hear({ st, set }) {
       else setPick('music');
       return;
     }
-    set({ bed: id });
-    listen(id);
+    if (id === 'silence') {
+      hush();
+      set({ bed: id });
+    } else choose({ bed: id === best && !by ? undefined : id });
   };
   const put = (what) => (f) => {
     const s = { id: f.id, name: f.name, sec: f.sec };
@@ -300,12 +311,20 @@ function Hear({ st, set }) {
     <>
       <Pick
         label="What guides you" value={by || 'bells'} onPick={guide}
-        options={[{ id: 'bells', name: st.breath || st.fast ? 'Bells for the breath' : 'Bells' }, ...(st.item && !ownWay(st) ? [{ id: 'item', name: 'Its own audio' }] : []), { id: 'voice', name: 'My recording' }]}
+        options={[{ id: 'bells', name: st.breath || st.fast ? 'Sound of the breath' : 'Bells' }, ...(st.item && !ownWay(st) ? [{ id: 'item', name: 'Its own audio' }] : []), { id: 'voice', name: 'My recording' }]}
       />
       {by === 'voice' && <Row s={st.voice} what="voice" />}
       {Coming({ what: 'voice' })}
-      <Pick label="What plays behind it" value={ways.some((x) => x.id === bed) ? bed : 'more'} onPick={(id) => (id === 'more' ? setAll(!all) : behind(id))} options={ways} />
-      {all && ['Places', 'Deep sounds', 'Music'].map((of) => <Pick key={of} label={of} value={bed} onPick={behind} options={BEDS.filter((b) => b.of === of)} />)}
+      {own && (
+        <>
+          <Pick label="Its sound" value={design} options={own.map(([name], n) => ({ id: n, name }))} onPick={(n) => choose({ sound: n === bestDesign(st) ? undefined : `${soundId(st)}.${n}` })} />
+          <p className="mut">{own[design][1]}</p>
+        </>
+      )}
+      <Pick label={own ? 'Music under it' : by ? 'What plays behind it' : 'What plays'} value={ways.some((x) => x.id === bed) ? bed : 'more'} onPick={(id) => (id === 'more' ? setAll(!all) : behind(id))} options={ways} />
+      {named?.about && <p className="mut">{named.about}</p>}
+      <p className="mut hearing" role="status">{heard ? <>{heard === 'coming' ? 'Bringing the sound' : 'You hear a little of it'}<button type="button" className="quiet" onClick={hush}>Stop</button></> : 'Tap a sound to hear a little of it.'}</p>
+      {all && GROUPS.map((of) => <Pick key={of} label={of} value={bed} onPick={behind} options={BEDS.filter((b) => b.of === of)} />)}
       {bed === 'own' && st.music && <Row s={st.music} what="music" />}
       {Coming({ what: 'music' })}
       {pick && <SoundPicker title={pick === 'voice' ? 'Your recording' : 'Your music'} onPick={chosen} onBring={(file, sec) => { bring({ file, sec, into: `${st.id} ${pick}`, onDone: put(pick) }); setPick(null); }} onClose={() => setPick(null)} />}
@@ -315,8 +334,9 @@ function Hear({ st, set }) {
 const heard = (st) => {
   const by = guideOf(st);
   const bed = bedOf(st);
-  const first = by === 'voice' ? st.voice.name : by === 'item' ? 'Its own audio' : 'Bells';
-  return bed === 'silence' ? first : `${first}, ${bed === 'own' ? st.music?.name || 'my music' : BEDS.find((b) => b.id === bed).name.toLowerCase()}`;
+  const first = by === 'voice' ? st.voice.name : by === 'item' ? 'Its own audio' : st.breath || st.fast ? DESIGNS[soundId(st)][designOf(st)][0] : null;
+  const music = bed === 'silence' || bed === 'made' ? null : bed === 'own' ? st.music?.name || 'My music' : bedNamed(bed).name;
+  return [first, music].filter(Boolean).join(', over ') || 'Bells';
 };
 
 export function Panel({ title, sub, onClose, children }) {
@@ -348,7 +368,7 @@ export function PartPanel({ st, block, find, settle, locked, fresh, set, setBloc
   return (
     <Panel title={st.name || 'Unnamed'} sub={`${blockOf(st.kind).name}, ${total}`} onClose={onClose}>
       <Ask q="What is it?" answer={st.name || 'Give it a name'} open={open === 'what'} onOpen={flip('what')} locked={locked}><What st={st} set={set} find={find} /></Ask>
-      <Ask q="How long?" answer={[total, guideOf(st) ? '' : aboutPart({ ...st, bed: 'drone' })].filter(Boolean).join(', ')} open={open === 'long'} onOpen={flip('long')} locked={locked}><HowLong st={st} set={set} /></Ask>
+      <Ask q="How long?" answer={[total, guideOf(st) ? '' : aboutPart({ ...st, bed: 'silence', sound: undefined })].filter(Boolean).join(', ')} open={open === 'long'} onOpen={flip('long')} locked={locked}><HowLong st={st} set={set} /></Ask>
       <Ask q="What do you hear?" answer={heard(st)} open={open === 'hear'} onOpen={flip('hear')} locked={locked}><Hear st={st} set={set} /></Ask>
       {st.kind === 'bhajan' && <Ask q="Which flower?" answer={flowerWords(st)} open={open === 'flower'} onOpen={flip('flower')} locked={locked}><Flower st={st} set={set} /></Ask>}
       <Fine locked={locked} st={st} set={set} block={block} setBlock={setBlock} settle={settle} />

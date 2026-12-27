@@ -3,9 +3,6 @@
 import bowls from '../assets/beds/bowls.mp3';
 import flute from '../assets/beds/flute.mp3';
 import keys from '../assets/beds/keys.mp3';
-import light from '../assets/naam/light.mp3';
-import ground from '../assets/naam/ground.mp3';
-import stream from '../assets/naam/stream.mp3';
 import om from '../assets/beds/om.mp3';
 import santoor from '../assets/beds/santoor.mp3';
 import water from '../assets/beds/water.mp3';
@@ -35,11 +32,6 @@ const MUSIC = ['water', 'bowls', 'flute', 'santoor', 'keys', 'om'];
 const lengthOf = (kind) => (MUSIC.includes(kind) ? 64 : 40);
 // The files are quieter than what is made in code. A place lies a little under the music, and one with sharp sounds in it lower still.
 const liftOf = (kind) => (MUSIC.includes(kind) ? 2 : ['fire', 'storm', 'cave', 'gusts'].includes(kind) ? 3 : 4);
-// Behind Naam Sumiran: a sound that nobody strikes. Three layers of unequal length go round, so together they never repeat.
-// No beat, no voice and no word in it. Each has half a second more on both sides too. `from` and `to`: how loud it is as
-// the practice begins and as it ends, for it goes from the great sound to the subtle one (Hatha Yoga Pradipika, ch. 4).
-const LAYERS = { unstruck: [{ link: ground, len: 45, from: 0.95, to: 0.6 }, { link: stream, len: 59, from: 0.9, to: 0.35 }, { link: light, len: 71, from: 0.35, to: 1 }] };
-const LAYERS_LIFT = 4;
 const made = new Map();
 
 function tanpura(n, RATE) {
@@ -110,20 +102,21 @@ export function makeBed(kind) {
   }
   return made.get(kind);
 }
+// Opened up at the rate of the sound card.
+export const decode = (link) => fetch(link).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status))))
+  .then((data) => new OfflineAudioContext(1, 1, soundRate()).decodeAudioData(data));
 const coming = new Map();
 export function bring(link) {
   if (!coming.has(link)) {
-    const got = fetch(link).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status))))
-      .then((data) => new OfflineAudioContext(1, 1, soundRate()).decodeAudioData(data));
+    const got = decode(link);
     got.catch(() => coming.delete(link)); // it may be asked for again
     coming.set(link, got);
   }
   return coming.get(link);
 }
-const bringBed = (kind) => (LAYERS[kind] ? Promise.all(LAYERS[kind].map((x) => bring(x.link))) : bring(FILES[kind]));
-export const isBed = (kind) => !!(MAKE[kind] || FILES[kind] || LAYERS[kind]);
+export const isBed = (kind) => !!(MAKE[kind] || FILES[kind]);
 // Have it at hand before it is needed.
-export const readyBed = (kind) => (FILES[kind] || LAYERS[kind] ? bringBed(kind).catch(() => {}) : makeBed(kind));
+export const readyBed = (kind) => (FILES[kind] ? bring(FILES[kind]).catch(() => {}) : makeBed(kind));
 
 // It comes out of the quiet at the moment it truly begins, also when its file arrives late, so it can never burst in.
 const RISE = 1.8;
@@ -133,35 +126,7 @@ function rise(ctx, gain, to) {
   gain.linearRampToValueAtTime(to, at + RISE);
   return at;
 }
-// Each layer comes in when it is ready, somewhere in its middle, so it is never the same twice.
-function startLayers(ctx, kind, to, { done = 0, left = 0 }) {
-  const on = [];
-  let gone = false;
-  for (const { link, len, from, to: end } of LAYERS[kind]) {
-    const g = ctx.createGain();
-    g.connect(to);
-    const over = ctx.currentTime + left;
-    bring(link).then((buffer) => {
-      if (gone || ctx.state === 'closed') return;
-      const node = ctx.createBufferSource();
-      Object.assign(node, { buffer, loop: true, loopStart: 0.5, loopEnd: 0.5 + len });
-      node.connect(g);
-      const at = rise(ctx, g.gain, (from + (end - from) * done) * LAYERS_LIFT);
-      if (over > at + RISE) g.gain.linearRampToValueAtTime(end * LAYERS_LIFT, over);
-      node.start(at, 0.5 + Math.floor(Math.random() * (len - 1)));
-      on.push(node);
-    }, () => {});
-  }
-  return {
-    stop(at) {
-      gone = true;
-      on.forEach((node) => node.stop(at));
-    },
-  };
-}
-// `way`: how far into its practice it begins, from 0 to 1, and how many seconds are left.
-export function startBed(ctx, kind, to, way = {}) {
-  if (LAYERS[kind]) return startLayers(ctx, kind, to, way);
+export function startBed(ctx, kind, to) {
   const node = ctx.createBufferSource();
   node.loop = true;
   const lift = ctx.createGain();
@@ -176,7 +141,7 @@ export function startBed(ctx, kind, to, way = {}) {
   node.loopEnd = 0.5 + lengthOf(kind);
   let on = false;
   let gone = false;
-  bringBed(kind).then((buffer) => {
+  bring(FILES[kind]).then((buffer) => {
     if (gone || ctx.state === 'closed') return;
     node.buffer = buffer;
     node.start(rise(ctx, lift.gain, liftOf(kind)), 0.5);
@@ -187,45 +152,5 @@ export function startBed(ctx, kind, to, way = {}) {
       gone = true;
       if (on) node.stop(at);
     },
-  };
-}
-
-/* ---- a few seconds of a sound, to choose it by ear ---- */
-let sample = null;
-export function hush() {
-  sample?.();
-  sample = null;
-}
-export async function listen(kind, link) {
-  hush();
-  const len = 7;
-  if (link) {
-    const el = new Audio(link);
-    el.play().catch(() => {});
-    const t = setTimeout(hush, len * 1000);
-    sample = () => {
-      clearTimeout(t);
-      el.pause();
-    };
-    return;
-  }
-  if (!isBed(kind)) return;
-  let left = false;
-  sample = () => (left = true);
-  await readyBed(kind);
-  if (left) return;
-  const ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: soundRate() });
-  const gain = ctx.createGain();
-  gain.connect(ctx.destination);
-  startBed(ctx, kind, gain);
-  const now = ctx.currentTime;
-  gain.gain.setValueAtTime(0, now);
-  gain.gain.linearRampToValueAtTime(0.5, now + 0.5);
-  gain.gain.setValueAtTime(0.5, now + len - 1.5);
-  gain.gain.linearRampToValueAtTime(0, now + len);
-  const t = setTimeout(hush, len * 1000);
-  sample = () => {
-    clearTimeout(t);
-    ctx.close().catch(() => {});
   };
 }

@@ -4,7 +4,10 @@ import { isBed, readyBed, startBed } from './beds.js';
 import { airy, bell, knock } from './bells.js';
 import { CLOSE, STROKE, bringCues, cueOf } from './cues.js';
 import { soundRate } from './rate.js';
-import { freeIn } from '../../../shared/breath.js';
+import { bringVoices, haveVoices, keepOnly, theseVoices } from './sound/files.js';
+import { isPiece, isPieceOf, levelOf, needsOf, needsOfPiece, pieceLevel, playPiece, score } from './sound/score.js';
+import { voices } from './sound/voices.js';
+import { calmBed, freeIn } from '../../../shared/breath.js';
 
 const AHEAD = 4;
 const AWAY = 75; // behind a locked screen the page may wake only once a minute, so more is given out
@@ -12,13 +15,17 @@ const FADE = 0.06; // a sound cut off at once clicks
 const PATIENCE = 12000; // how long a sitting waits for a recording that is still coming in
 const BED = 0.42;
 const UNDER = 0.16; // behind a recording
+const OVER = 0.2; // under the sounds of a practice that has other music
+const PIECE = 0.7; // the same for one of our pieces
+const TAIL = 14; // how long the end of a practice rings
+const BRING = 8000; // how long a sitting waits for its sounds before it begins with plain ones
 const FRONT = 1.15; // bells and breath, over the background
 const DRONE = 0.11;
 const SIDE = { left: -0.75, right: 0.75 }; // where the breath is heard, with earphones
 const BREATH = ['in', 'hold', 'out', 'empty'];
 
 // `breath` is what guides a counted breath: 'full' (its air, bells and the end of a hold), 'soft' (its air alone) or 'bells'.
-export function createSitting(steps, { cues, breath = 'full', tick, tone, vol = 1, files = {}, onEnd }) {
+export function createSitting(steps, { cues, breath = 'full', tick, tone = true, vol = 1, files = {}, onEnd }) {
   const starts = [];
   let total = 0;
   for (const s of steps) {
@@ -32,6 +39,24 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone, vol = 
     if (s.k !== 'settle' && u.from == null) u.from = starts[i];
     u.to = starts[i] + s.sec;
   });
+  // A practice plays its own design (lib/sound), unless a recording guides it or the person wants only air or bells.
+  // Then, and wherever the files did not arrive in time, plain sounds guide it.
+  steps.forEach((s, i) => {
+    const u = units[s.step];
+    (u.steps ||= []).push(s);
+    u.first ??= i;
+  });
+  for (const u of units) {
+    const { id, design } = u.steps[0].sound;
+    const kind = u.steps.some((s) => s.k === 'in') ? 'breath' : u.steps.some((s) => s.k === 'fast') ? 'fast' : null;
+    u.designed = !u.voice && (!kind || breath === 'full');
+    if (u.bed === 'made' && !u.designed) u.bed = calmBed({ [kind]: true });
+    u.itself = !kind && isPieceOf(u.bed, id); // the music is the practice, so it moves with its rounds
+    u.how = { id, design, plain: u.bed !== 'made' && !u.itself, piece: u.itself ? u.bed : null, opening: u.first === 0 };
+    u.level = u.itself ? pieceLevel(u.bed) : kind ? levelOf(id, design) : 1;
+    u.over = !!kind;
+  }
+  const needed = (u) => (u.needs ||= [...new Set([...(u.designed ? needsOf(u.steps, u.how) : []), ...(isPiece(u.bed) ? needsOfPiece(u.bed) : [])])]);
   const airOnly = breath === 'soft' && steps.some((s) => s.k === 'in' || s.k === 'fast');
   let ctx = null;
   let master = null;
@@ -54,6 +79,9 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone, vol = 
   let paused = true;
   let voice = null;
   let voiceStep = -1;
+  let piece = null; // the music that plays now, if it is one of our pieces
+  let stocked = -1;
+  let closed = false;
 
   // Sounds go to the sound card a few seconds before they are due, never a whole step at once.
   const ahead = () => ctx.currentTime + (document.hidden ? AWAY : AHEAD);
@@ -247,6 +275,46 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone, vol = 
     if (last || steps[i + 1].step !== s.step) cue(at + s.sec, 'home', last ? 0.62 : 0.42, () => ring(at + s.sec, 174.6, 0.3, 6));
     if (last) cue(at + s.sec + 5, 'begin', 0.4, () => ring(at + s.sec + 5, 174.6, 0.32, 8));
   }
+  // The design of one practice, from step `i` on. Someone who comes back into the middle of a step gets the rest of it.
+  function openUnit(u, i, into = 0) {
+    const gain = ctx.createGain();
+    gain.gain.value = u.level;
+    gain.connect(master);
+    const V = voices(ctx, gain, theseVoices(needed(u)));
+    const own = u.steps.slice(i - u.first);
+    if (into) own[0] = { ...own[0], sec: own[0].sec - into };
+    u.live = { gain, V, play: score(V, own, zero + starts[i] + into, u.how) };
+  }
+  // On a skip it closes at once. After its own end only the last of its ringing is left to fade.
+  function shutUnit(u, skipped) {
+    if (!u.live) return;
+    const { gain, V } = u.live;
+    const fade = skipped ? FADE / 4 : 0.4;
+    u.live = null;
+    gain.gain.setTargetAtTime(0, ctx.currentTime, fade);
+    V.stop(ctx.currentTime + fade * 7);
+    setTimeout(() => gain.disconnect(), fade * 8000 + 200);
+  }
+  // The files of this practice and of the next one are here, and what is over is let go.
+  function stock(at) {
+    if (at === stocked) return;
+    stocked = at;
+    const want = units.slice(at, at + 2).flatMap(needed);
+    keepOnly([...want, ...units.slice(0, at).filter((u) => u.live).flatMap(needed)]);
+    bringVoices(want).catch(() => {});
+  }
+  function give(i) {
+    const s = steps[i];
+    const u = units[s.step];
+    if (u.live === undefined) {
+      if (u.designed && haveVoices(needed(u))) openUnit(u, i);
+      else u.live = null;
+      u.plain = !u.live;
+    }
+    if (u.plain) return soundsOf(i);
+    if (tick && BREATH.includes(s.k)) for (let n = 1; n < s.sec; n++) ring(zero + starts[i] + n, 880, 0.022, 0.12);
+    return undefined;
+  }
   const elapsed = () => (ctx ? Math.min(total, Math.max(0, ctx.currentTime - zero)) : 0);
   // The sound clock moves on a buffer at a time, about eight times a second. The eye needs it even, so what is seen
   // runs on the page's own clock and is drawn gently towards the sound.
@@ -291,7 +359,8 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone, vol = 
   }
   // What plays behind one practice: it fades in, and it fades out when the practice ends.
   function play(u) {
-    const level = u.voice ? UNDER : BED;
+    const level = u.voice ? UNDER : u.over && !u.plain ? OVER : BED;
+    if (isPiece(u.bed)) return u.itself && !u.plain ? () => {} : playMusic(u);
     if (u.music && song) {
       if (!song.src.endsWith(u.music)) song.src = u.music;
       song.currentTime = 0;
@@ -308,12 +377,33 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone, vol = 
     const g = ctx.createGain();
     g.gain.value = 0;
     g.connect(master);
-    const t = elapsed();
-    const node = startBed(ctx, u.bed, g, { done: (t - u.from) / (u.to - u.from), left: u.to - t });
+    const node = startBed(ctx, u.bed, g);
     g.gain.setTargetAtTime(level, ctx.currentTime, 0.9);
     return () => {
       g.gain.setTargetAtTime(0, ctx.currentTime, 0.7);
       node.stop(ctx.currentTime + 4);
+    };
+  }
+  function playMusic(u) {
+    const g = ctx.createGain();
+    g.gain.value = pieceLevel(u.bed) * (u.voice ? UNDER / BED : u.over ? PIECE : 1);
+    g.connect(master);
+    let V = null;
+    let gone = false;
+    let mine = null;
+    const names = needsOfPiece(u.bed);
+    bringVoices(names).then(() => {
+      if (gone || closed) return;
+      V = voices(ctx, g, theseVoices(names));
+      mine = playPiece(V, u.bed, ctx.currentTime + 0.1, u.to - elapsed());
+      piece = mine;
+      work();
+    }, () => {});
+    return () => {
+      gone = true;
+      if (piece === mine) piece = null;
+      g.gain.setTargetAtTime(0, ctx.currentTime, 1.2);
+      V?.stop(ctx.currentTime + 7);
     };
   }
   // Where sounds go. A skip closes this one softly and opens another.
@@ -356,13 +446,20 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone, vol = 
   function work() {
     if (!ctx || paused || ended) return;
     const until = ahead();
-    while (next < steps.length && zero + starts[next] < until) soundsOf(next++);
+    while (next < steps.length && zero + starts[next] < until) give(next++);
     if (later.length) {
       const ready = later.filter(([at]) => at <= until);
       later = later.filter(([at]) => at > until);
       ready.forEach(([at, go]) => due(at, go));
     }
     guide();
+    for (const u of units) {
+      if (!u.live) continue;
+      u.live.play.until(until);
+      if (ctx.currentTime - zero > u.to + TAIL) shutUnit(u);
+    }
+    piece?.until(until);
+    if (elapsed() < total) stock(steps[indexAt(elapsed())].step);
     if (ctx.currentTime - zero >= total) {
       ended = true;
       clearInterval(timer);
@@ -379,9 +476,11 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone, vol = 
       airy();
       bringCues();
       for (const [f, len] of [[174.6, 6], [174.6, 8], [220, 5], [392, 1.6], [523.25, 1.6], [523.25, 2.4], [784, 0.3], [349.23, 2], [261.63, 1.6]]) bell(f, len);
-      for (const u of units) if (!u.music) readyBed(u.bed);
+      for (const u of units) if (!u.music && isBed(u.bed)) readyBed(u.bed);
+      stock(0);
     },
     // `from`: seconds into the sitting, when someone comes back to one they had left.
+    // Gives false if it was closed before it could begin.
     async begin(from = 0) {
       // Room to breathe for the sound card: this is not a game, so a steady sound matters more than an instant one.
       ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 0.2, sampleRate: soundRate() });
@@ -441,6 +540,10 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone, vol = 
       }
       behind.step = -2;
       await ctx.resume();
+      const step = steps[indexAt(from)].step;
+      stock(step);
+      await Promise.race([bringVoices(needed(units[step])).catch(() => {}), new Promise((go) => setTimeout(go, BRING))]);
+      if (closed) return false;
       // A breath is never joined in its middle.
       if (from) {
         let i = indexAt(from);
@@ -449,11 +552,15 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone, vol = 
       }
       zero = ctx.currentTime + 0.15 - from;
       next = Math.max(0, starts.findIndex((x) => x >= from));
+      const i = indexAt(from);
+      const u = units[steps[i].step];
+      if (from > starts[i] + 0.01 && u.designed && haveVoices(needed(u))) openUnit(u, i, from - starts[i]);
       paused = false;
       ctx.onstatechange = wake;
       document.addEventListener('visibilitychange', wake);
       timer = setInterval(work, 250);
       work();
+      return true;
     },
     at: elapsed,
     now() {
@@ -497,6 +604,8 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone, vol = 
       nodes.clear();
       setTimeout(() => gone.disconnect(), 400);
       later = [];
+      units.forEach((u) => shutUnit(u, true));
+      units[steps[to].step].live = undefined;
       out = open();
       zero = ctx.currentTime - starts[to] + 0.1;
       next = to;
@@ -504,7 +613,9 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone, vol = 
       work();
     },
     close() {
+      closed = true;
       clearInterval(timer);
+      keepOnly([]);
       voice?.pause();
       song?.pause();
       // After a full sitting the last bells ring out before the sound is let go.

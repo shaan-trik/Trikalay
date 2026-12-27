@@ -78,15 +78,43 @@ export const practicesIn = (q) => withBlocks(q).blocks.flatMap((b) => b.steps);
 // What a person hears: a recording that guides the practice, and something behind it.
 export const ownWay = (st) => !!st.breath || !!st.fast || !!st.rounds; // timed by its own count, not by a clock
 export const guideOf = (st) => (st.guide === 'bells' ? null : st.voice ? 'voice' : st.item && !ownWay(st) ? 'item' : null);
-// The background made for each practice. It plays until the person chooses another one.
-const BEST = { dhyan: 'bowls', yoga: 'flute', ritual: 'om', bhajan: 'santoor', timer: 'keys' };
-const BEST_FIG = { sumiran: 'unstruck' };
-export function bestBed(st) {
-  if (st.fast) return 'om'; // low and even, so the breath itself stays in front
-  if (st.breath) return 'water';
-  return BEST_FIG[st.fig] || BEST[kindId(st.kind)] || 'drone';
+// Every practice has sounds of its own, three designs of each. Which practice it is, for the ear:
+const HEARD = ['tide', 'jyoti', 'sky', 'sumiran', 'within'];
+export function soundId(st) {
+  if (st.fast) return wayOf(st);
+  if (st.breath) {
+    if (/matrika/i.test(st.name)) return 'matrika';
+    if (st.breath.own) return 'custom';
+    return st.breath.by || st.breath.alternate !== false ? 'nadi' : 'even';
+  }
+  const kind = kindId(st.kind);
+  if (kind === 'dhyan') return HEARD.includes(figOf(st)) ? figOf(st) : 'light';
+  return ['yoga', 'ritual', 'bhajan'].includes(kind) ? kind : 'timer';
 }
-export const bedOf = (st) => st.bed || (guideOf(st) ? 'silence' : bestBed(st));
+// The one each practice begins with, as Shaan chose them by ear. Where nothing is said it is the first.
+const BEST_DESIGN = { matrika: 1, custom: 2, kapalbhati: 1, naag: 1, bhajan: 1 };
+const BEST_PIECE = { sumiran: 'bhajan.1' };
+const isBreath = (st) => !!(st.breath || st.fast);
+export const bestDesign = (st) => BEST_DESIGN[soundId(st)] || 0;
+// A chosen design is kept as `practice.design`, so it does not follow a part that becomes another practice.
+export const designOf = (st) => {
+  const [id, n] = String(st.sound).split('.');
+  return id === soundId(st) && n in [0, 1, 2] ? Number(n) : bestDesign(st);
+};
+// The music of a practice. A breath brings its own, which moves with it: 'made'. With a recording it has none, so there
+// something still is offered. Every other practice is a piece, written `practice.design`.
+export const calmBed = (st) => (st.fast ? 'om' : 'water');
+export function bestBed(st) {
+  if (isBreath(st)) return guideOf(st) ? calmBed(st) : 'made';
+  const id = soundId(st);
+  return BEST_PIECE[id] || `${id}.${bestDesign(st)}`;
+}
+// What the person chose by hand. Naam Sumiran once wrote its default down as if it had been chosen.
+export const handBed = (st) => (st.bed !== 'unstruck' ? st.bed : soundId(st) === 'sumiran' ? undefined : 'sumiran.0');
+export function bedOf(st) {
+  const bed = handBed(st) || (guideOf(st) ? 'silence' : bestBed(st));
+  return bed === 'made' && (!isBreath(st) || guideOf(st)) ? bestBed(st) : bed;
+}
 
 // The ways to split a number into equal parts, for sets.
 export const partsOf = (n, most = n) => Array.from({ length: Math.max(1, Math.min(n, most)) }, (_, i) => i + 1).filter((d) => n % d === 0);
@@ -168,7 +196,7 @@ export function stepsOf(sequence, settle = 10) {
       const by = guideOf(st);
       const bed = bedOf(st);
       const base = {
-        step: step++, name: st.name, kind: st.kind, bed, ...(!st.bed && { auto: true }),
+        step: step++, name: st.name, kind: st.kind, bed, ...(!handBed(st) && { auto: true }), sound: { id: soundId(st), design: designOf(st) },
         voice: by === 'voice' ? `my:${st.voice.id}` : by === 'item' ? `lib:${st.item}` : null,
         music: bed === 'own' && st.music ? `my:${st.music.id}` : null,
         ...(st.flower && { flower: st.flower, colour: st.colour }),
