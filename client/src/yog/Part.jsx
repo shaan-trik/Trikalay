@@ -8,6 +8,7 @@ import { useSounds } from '../lib/sounds.js';
 import { toast } from '../ui/bits.jsx';
 import { howFar } from '../ui/Bringing.jsx';
 import { Length, Num, Pick } from '../ui/numbers.jsx';
+import Flower, { flowerWords } from './Flower.jsx';
 import SoundPicker from './Sound.jsx';
 import { BEDS, CALM, aboutPart, blockName, spreadCount, startOf } from './sequences.js';
 
@@ -286,6 +287,7 @@ export function PartPanel({ st, block, settle, locked, fresh, set, setBlock, gro
       <Ask q="What is it?" answer={st.name || 'Give it a name'} open={open === 'what'} onOpen={flip('what')} locked={locked}><What st={st} set={set} /></Ask>
       <Ask q="How long?" answer={[total, guideOf(st) ? '' : aboutPart({ ...st, bed: 'drone' })].filter(Boolean).join(', ')} open={open === 'long'} onOpen={flip('long')} locked={locked}><HowLong st={st} set={set} /></Ask>
       <Ask q="What do you hear?" answer={heard(st)} open={open === 'hear'} onOpen={flip('hear')} locked={locked}><Hear st={st} set={set} /></Ask>
+      {st.kind === 'bhajan' && <Ask q="Which flower?" answer={flowerWords(st)} open={open === 'flower'} onOpen={flip('flower')} locked={locked}><Flower st={st} set={set} /></Ask>}
       <Fine locked={locked} st={st} set={set} block={block} setBlock={setBlock} settle={settle} />
       {!locked && (
         <footer>

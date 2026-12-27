@@ -1,0 +1,41 @@
+import { G, N, TAU, EMBER, LIGHT, ROSE, GOLD, sky, farOf, mix, clamp, ease, blend, wave, few, tools } from './grains.js';
+import { ball } from './ball.js';
+import { universe } from './universe.js';
+import { wings } from './wings.js';
+import { stepBack } from './worlds.js';
+
+const TONE = { pranayam: [255, 160, 110], visual: [178, 150, 255], dhyan: [255, 214, 170], yoga: GOLD, ritual: EMBER, bhajan: ROSE, timer: [255, 200, 110] };
+
+// The last level: the kinds make the sitting.
+function sitting(g, box, kinds, { t, p }) {
+  const { X, Y, R } = box;
+  const { glow, dot } = tools(g);
+  const reach = farOf(box);
+  const n = kinds.length, join = ease((p - 0.4) / 0.28);
+  const at = (i) => { const an = -TAU / 4 + (i / n) * TAU; const r = R * 1.02 * (1 - join); return [X + Math.cos(an + join * 1.2) * r, Y + R * 0.12 + Math.sin(an + join * 1.2) * r]; };
+  sky(g, box, t, (d) => 1.2 * wave(clamp((p - 0.6) / 0.4), d, reach), 1.5);
+  const run = ease((p - 0.1) / 0.3);
+  glow(X, Y + R * 0.12, R * 3.2 * join, EMBER, 0.6 * join);
+  g.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < few(900); i++) {
+    const q = G[i], j = i % n, v = q.a;
+    if (v > run) continue;
+    const [x0, y0] = at(j), [x1, y1] = at((j + 1) % n);
+    dot(mix(x0, x1, v) + Math.sin(t + q.b * 30) * 3, mix(y0, y1, v) + Math.cos(t * 0.8 + q.c * 30) * 3, 0.9 + q.c * 1.6, blend(blend(TONE[kinds[j]], TONE[kinds[(j + 1) % n]], v), LIGHT, 0.3), 0.3 + 0.6 * q.d);
+  }
+  kinds.forEach((k, i) => {
+    const [x, y] = at(i), come = ease(p * 8 - i * 0.5);
+    glow(x, y, R * 0.75 * come, TONE[k], 0.6);
+    for (let j = 0; j < few(260); j++) { const q = G[(j + i * 260) % N]; const an = q.a * TAU + t * 0.15, r = R * mix(0.2, 0.34, join) * Math.sqrt(q.b) * come; dot(x + Math.cos(an) * r, y + Math.sin(an) * r, 0.9 + q.c * 1.7, blend(TONE[k], LIGHT, q.d * 0.7), 0.35 + 0.6 * q.e); }
+    glow(x, y, R * 0.2 * come, LIGHT, 0.7);
+  });
+  g.globalCompositeOperation = 'source-over';
+  glow(X, Y + R * 0.12, R * 1.1 * join, LIGHT, 0.95 * join);
+}
+
+const DRAW = { pranayam: wings, visual: universe };
+// Everything a sitting can show, on one canvas. `m` is the moment from shared/figure.js, with the time in it.
+export function figures(g) {
+  const live = ball(g);
+  return (box, m) => (m.phase === 'sitting' ? sitting(g, box, m.kinds, m) : (DRAW[m.kind] || stepBack)(g, box, m.kind, m, live));
+}
