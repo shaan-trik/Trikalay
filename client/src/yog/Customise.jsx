@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { long, practicesIn } from '../../../shared/breath.js';
 import { PRAHARS, basePlan, clock, lasting, onDay } from '../../../shared/day.js';
 import { asks, followOf } from '../../../shared/only.js';
-import { usingOf } from '../../../shared/plans.js';
+import { mayDrop, usingOf } from '../../../shared/plans.js';
 import { TYPES, moveTo, sleepOf, troubles, typeOf } from '../../../shared/shape.js';
 import { Dialog } from '../account/ui.jsx';
 import Icon from '../Icon.jsx';
@@ -17,7 +17,7 @@ import { ItemPanel, PraharPanel, SleepPanel } from './Item.jsx';
 import { AskWay, OnlyCustomise, Ways } from './Only.jsx';
 import PraharHead, { Times } from './PraharHead.jsx';
 import { DayMenu, PlansDialog } from './Plans.jsx';
-import { addToDay, changeDayPlan as change, madeFrom, newSequence, saveSequence, seqLength, stepOf, faceOf } from './sequences.js';
+import { addToDay, changeDayPlan as change, deleteSequences, madeFrom, newSequence, saveSequence, seqLength, stepOf, faceOf } from './sequences.js';
 
 const aboutPractice = (q, settle) => {
   const n = practicesIn(q).length;
@@ -65,9 +65,38 @@ function Trouble({ t, onFix, locked }) {
 // Every practice they have made, wherever it is used.
 function Yours({ onMake }) {
   const { plan } = useSession();
+  const [ticked, setTicked] = useState(null); // the chosen ones, while some are being chosen
+  const all = plan.sequences.map((q) => q.id);
+  const on = (ticked || []).filter((id) => all.includes(id));
+  const tick = (id) => setTicked(on.includes(id) ? on.filter((x) => x !== id) : [...on, id]);
+  const remove = () => {
+    const { go, stays } = mayDrop(plan, on);
+    const kept = stays.length === 1 ? `${plan.sequences.find((q) => q.id === stays[0].id).name} is locked and stays` : `${stays.length} are locked and stay`;
+    if (!go.length) return toast(kept);
+    const gone = go.length === 1 ? `${plan.sequences.find((q) => q.id === go[0]).name} deleted` : `${go.length} practices deleted`;
+    setTicked(null);
+    return deleteSequences(go, stays.length ? `${gone}. ${kept}` : gone);
+  };
+  if (ticked) {
+    return (
+      <section className="yours">
+        <div className="row-head"><h2>Your practices</h2><button type="button" className="text" onClick={() => setTicked(on.length === all.length ? [] : all)}>{on.length === all.length ? 'Choose none' : 'Choose all'}</button></div>
+        <ul className="picklist ticks">
+          {plan.sequences.map((q) => <li key={q.id}><button type="button" aria-pressed={on.includes(q.id)} onClick={() => tick(q.id)}><i className="tickmark"><Icon name="check" /></i><b>{q.name}</b><small>{aboutPractice(q, plan.settle)}</small></button></li>)}
+        </ul>
+        <div className="tickbar">
+          <b role="status">{on.length ? `${on.length} chosen` : 'None chosen yet'}</b>
+          <div>
+            <button type="button" className="btn" onClick={() => setTicked(null)}>Cancel</button>
+            <button type="button" className="btn main" disabled={!on.length} onClick={remove}>{on.length ? `Delete ${on.length}` : 'Delete'}</button>
+          </div>
+        </div>
+      </section>
+    );
+  }
   return (
     <section className="yours">
-      <h2>Your practices</h2>
+      <div className="row-head"><h2>Your practices</h2>{all.length > 1 && <button type="button" className="text" onClick={() => whenIn(() => setTicked([]), 'Sign in to change your practices')}>Select</button>}</div>
       <ul className="picklist">
         {plan.sequences.map((q) => <li key={q.id}><Link to={`/yog/customise/${q.id}`}><b>{q.name}</b><small>{aboutPractice(q, plan.settle)}</small></Link></li>)}
       </ul>

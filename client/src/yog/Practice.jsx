@@ -4,17 +4,17 @@ import { blockOf, blockSec, long, practiceSec, practicesIn } from '../../../shar
 import { PRAHARS, basePlan, clock, lasting } from '../../../shared/day.js';
 import { addInto, dropPart, groupAt, groupParts, homeOf, isGroup, kindOf, makeGroup, moveBlock, moveInto, removePart, rowsOf, takeOut, ungroup, unitsOf } from '../../../shared/groups.js';
 import { followOf, onlyOf } from '../../../shared/only.js';
-import { plansIn, usingOf } from '../../../shared/plans.js';
+import { mayDrop } from '../../../shared/plans.js';
 import { Dialog } from '../account/ui.jsx';
 import Icon from '../Icon.jsx';
 import { newId } from '../lib/marks.js';
-import { changePlan, useSession } from '../lib/session.js';
+import { useSession } from '../lib/session.js';
 import { useDrag } from '../ui/Sortable.jsx';
 import { Back, Waiting, toast } from '../ui/bits.jsx';
 import { PraharDialog } from './Browse.jsx';
 import Kinds, { findIn } from './Kinds.jsx';
 import { GroupPanel, PartPanel, countOf } from './Part.jsx';
-import { aboutPart, addToDay, blockName, blockWith, copySequence, dayOpen, editSequence, lockSequence, newPart, saveSequence, seqLength } from './sequences.js';
+import { aboutPart, addToDay, blockName, blockWith, copySequence, dayOpen, deleteSequences, editSequence, lockSequence, newPart, saveSequence, seqLength } from './sequences.js';
 
 // Tick some of these, then say what to do with them.
 function Ticks({ items, word, onDone }) {
@@ -165,15 +165,12 @@ export default function Practice({ id }) {
     change((bs) => (gid ? moveInto(bs, [part.id], gid) : takeOut(bs, part.id, newId())), `${part.name} is ${gid ? 'in' : 'out of'} ${blockName(g)}`);
   };
   const remove = () => {
-    const holds = plansIn(plan).find((x) => x.lock && (x.id === usingOf(plan).id ? plan : x.day).yog.some((y) => y.seq === id));
-    if (holds) {
+    const [kept] = mayDrop(plan, [id]).stays;
+    if (kept) {
       setMenu(false);
-      return toast(`${holds.name} is locked, and this practice is in it`);
+      return toast(`${kept.by} is locked, and this practice is in it`);
     }
-    const { sequences, yog, starts, sleep, plans, using } = plan;
-    const kept = { sequences, yog, starts, sleep, plans, using };
-    changePlan((p) => ({ ...p, sequences: p.sequences.filter((x) => x.id !== id), yog: p.yog.filter((x) => x.seq !== id) }));
-    toast(`${seq.name} deleted`, () => changePlan((p) => ({ ...p, ...kept })));
+    deleteSequences([id], `${seq.name} deleted`);
     return go('/yog/customise');
   };
   const only = followOf(plan) === 'sadhana';

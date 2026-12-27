@@ -14,8 +14,7 @@ const OWN = {
     { name: 'My own, calm', about: 'Any seconds, any nostril', make: () => newPart('pranayam') },
     { name: 'My own, fast', about: 'Any speed, any rounds', make: newFast },
   ],
-  dhyan: [{ name: 'My own meditation', about: 'Silent, or with your own audio', make: () => newPart('dhyan') }],
-  visual: [{ name: 'My own visualisation', about: 'Whatever you see within, silent or with your own audio', make: () => newPart('visual') }],
+  dhyan: [{ name: 'My own dharana', about: 'Whatever you hold within, silent or with your own audio', make: () => newPart('dhyan') }],
 };
 // Where ready-made ones are found. `into`: the group it goes into, `swap`: the part it takes the place of.
 export const findIn = (seq, kind, { into, swap } = {}) => `/yog/browse?${new URLSearchParams({ for: seq, kind, ...(into && { into }), ...(swap && { swap }) })}`;

@@ -1,8 +1,7 @@
 // Turns a sequence into timed steps. Pure logic, used by the player, the maker and the tests.
 export const KINDS = [
   { id: 'pranayam', name: 'Pranayam', about: 'Breath by count' },
-  { id: 'dhyan', name: 'Dhyan', about: 'Meditation' },
-  { id: 'visual', name: 'Visualisation', about: 'Inner seeing' },
+  { id: 'dhyan', name: 'Dharana', about: 'One thing held within' },
   { id: 'yoga', name: 'Yoga', about: 'Asana and movement' },
   { id: 'ritual', name: 'Ritual', about: 'Offering and mantra' },
   { id: 'bhajan', name: 'Bhajan', about: 'Song and stotra' },
@@ -28,14 +27,17 @@ export const ratioText = ([a, b, c]) => {
 // The kinds of block in a sequence.
 export const BLOCKS = [
   { id: 'pranayam', name: 'Pranayam', about: 'Calm or fast breathing, by count' },
-  { id: 'dhyan', name: 'Meditation', about: 'Silent, or with your own audio' },
-  { id: 'visual', name: 'Visualisation', about: 'Seeing within, silent or with your own audio' },
+  { id: 'dhyan', name: 'Dharana', about: 'Breath, light, a name or open space, held within' },
   { id: 'yoga', name: 'Yoga', about: 'Surya Namaskar and asanas, in rounds' },
   { id: 'ritual', name: 'Ritual', about: 'Mantra, offering, puja' },
   { id: 'bhajan', name: 'Bhakti', about: 'Stotra and song' },
   { id: 'timer', name: 'Timed task', about: 'Anything else you do in your sadhana' },
 ];
-export const blockOf = (kind) => BLOCKS.find((b) => b.id === kind) || BLOCKS[1];
+// Meditation and visualisation were two kinds once. Both are dharana, the practice; dhyan is the state it leads to.
+export const kindId = (kind) => (kind === 'visual' ? 'dhyan' : kind);
+export const blockOf = (kind) => BLOCKS.find((b) => b.id === kindId(kind)) || BLOCKS[1];
+// The figure of its own that a part is seen with. What was made as a visualisation keeps the one it had.
+export const figOf = (st) => st.fig || (st.kind === 'visual' ? 'within' : undefined);
 
 // Calm breaths with a hold.
 export const CALM = ['Nadi Shodhan', 'Matrika-baddha'];
@@ -77,13 +79,12 @@ export const practicesIn = (q) => withBlocks(q).blocks.flatMap((b) => b.steps);
 export const ownWay = (st) => !!st.breath || !!st.fast || !!st.rounds; // timed by its own count, not by a clock
 export const guideOf = (st) => (st.guide === 'bells' ? null : st.voice ? 'voice' : st.item && !ownWay(st) ? 'item' : null);
 // The background made for each practice. It plays until the person chooses another one.
-const BEST = { dhyan: 'strings', visual: 'great', yoga: 'forest', ritual: 'fire', bhajan: 'santoor', timer: 'rain' };
-const BEST_FAST = { bhastrika: 'fire', kapalbhati: 'great', naag: 'night', pranoday: 'forest', own: 'gusts' };
-const BEST_FIG = { sumiran: 'unstruck', tide: 'ocean', jyoti: 'heart', sky: 'strings' };
+const BEST = { dhyan: 'bowls', yoga: 'flute', ritual: 'om', bhajan: 'santoor', timer: 'keys' };
+const BEST_FIG = { sumiran: 'unstruck' };
 export function bestBed(st) {
-  if (st.fast) return BEST_FAST[wayOf(st)] || 'gusts';
-  if (st.breath) return /matrika/i.test(st.name || '') ? 'choir' : st.breath.alternate ? 'river' : 'ocean';
-  return BEST_FIG[st.fig] || BEST[st.kind] || 'drone';
+  if (st.fast) return 'om'; // low and even, so the breath itself stays in front
+  if (st.breath) return 'water';
+  return BEST_FIG[st.fig] || BEST[kindId(st.kind)] || 'drone';
 }
 export const bedOf = (st) => st.bed || (guideOf(st) ? 'silence' : bestBed(st));
 
@@ -145,7 +146,7 @@ export function stepsOf(sequence, settle = 10) {
         voice: by === 'voice' ? `my:${st.voice.id}` : by === 'item' ? `lib:${st.item}` : null,
         music: bed === 'own' && st.music ? `my:${st.music.id}` : null,
         ...(st.flower && { flower: st.flower, colour: st.colour }),
-        ...(st.fig && { fig: st.fig, naam: st.naam }),
+        ...(figOf(st) && { fig: figOf(st), naam: st.naam }),
       };
       const quiet = (i ? b.gap : b.ready) ?? settle;
       if (quiet > 0) out.push({ ...base, k: 'settle', sec: quiet });

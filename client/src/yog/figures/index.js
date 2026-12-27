@@ -13,7 +13,7 @@ import { universe } from './universe.js';
 import { wings } from './wings.js';
 import { stepBack } from './worlds.js';
 
-const TONE = { pranayam: [255, 160, 110], visual: [178, 150, 255], dhyan: [255, 214, 170], yoga: GOLD, ritual: EMBER, bhajan: ROSE, timer: [255, 200, 110] };
+const TONE = { pranayam: [255, 160, 110], dhyan: [255, 214, 170], yoga: GOLD, ritual: EMBER, bhajan: ROSE, timer: [255, 200, 110] };
 
 // The last level: the kinds make the sitting.
 function sitting(g, box, kinds, { t, p }) {
@@ -42,10 +42,11 @@ function sitting(g, box, kinds, { t, p }) {
   glow(X, Y + R * 0.12, R * 1.1 * join, LIGHT, 0.95 * join);
 }
 
-const DRAW = { pranayam: wings, visual: universe };
-// Some meditations and visualisations have a figure of their own. It is seen while they run, and when they end it becomes
+const DRAW = { pranayam: wings };
+// Some dharanas have a figure of their own. It is seen while they run, and when they end it becomes
 // a part of the bigger picture of its kind, as the live breath goes into the wings.
-const OWN = { sumiran, tide, jyoti, sky: opensky };
+const ALONE = [{ rounds: 1, amount: 1 }];
+const OWN = { sumiran, tide, jyoti, sky: opensky, within: (g, box, { t, u }) => universe(g, box, 'dhyan', { t, u, k: 0, n: 1, phase: 'run', p: 0, all: ALONE }) };
 const LEAVE = 0.3; // of the time in which a practice takes its place
 const COME = 1.4; // seconds
 // Everything a sitting can show, on one canvas. `m` is the moment from shared/figure.js, with the time in it.
@@ -85,7 +86,7 @@ export function figures(g) {
       wide(box, m);
     }
     if (own && gone < 1) {
-      const s = m.kind === 'dhyan' && m.phase !== 'run' ? 1 - 0.86 * gone : 1; // a meditation gathers into its light
+      const s = m.kind === 'dhyan' && m.phase !== 'run' ? 1 - 0.86 * gone : 1; // a dharana gathers into its light
       g.save();
       g.globalAlpha = keep * (1 - gone);
       g.translate(box.X, box.Y);

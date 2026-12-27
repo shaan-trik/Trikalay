@@ -14,7 +14,8 @@ const every = (s, look) => { for (let t = 0; t <= s.total + s.closing; t += 0.1)
 
 test('the same kind in a row is one row, and another kind between begins a new one', () => {
   const s = sit([dhyan, dhyan, nadi, dhyan, { kind: 'visual', sec: 60 }]);
-  assert.deepEqual(s.rows.map((r) => [r.kind, r.parts.length]), [['dhyan', 2], ['pranayam', 1], ['dhyan', 1], ['visual', 1]]);
+  assert.deepEqual(s.rows.map((r) => [r.kind, r.parts.length]), [['dhyan', 2], ['pranayam', 1], ['dhyan', 2]], 'what was a visualisation is a dharana too');
+  assert.deepEqual([s.parts[3].fig, s.parts[4].fig], [undefined, 'within'], 'and keeps the figure it had');
 });
 
 test('an ending lives in the quiet before the next practice, and the next begins on time', () => {
