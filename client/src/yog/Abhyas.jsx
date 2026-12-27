@@ -4,21 +4,23 @@ import { practicesIn } from '../../../shared/breath.js';
 import { PRAHARS, basePlan, clock, lasting, praharAt } from '../../../shared/day.js';
 import { arcs, finish, inFront, isDoing, isDone, wayOut } from '../../../shared/follow.js';
 import { plansIn, usingOf } from '../../../shared/plans.js';
+import { roseLate } from '../../../shared/refit.js';
 import { leftOf } from '../../../shared/some.js';
 import { sleepOf, typeOf } from '../../../shared/shape.js';
 import { LEVELS } from '../../../shared/track.js';
 import Icon from '../Icon.jsx';
-import { setToday, shiftToday } from '../lib/marks.js';
+import { setDay, setToday, shiftToday } from '../lib/marks.js';
 import { beforeBegan } from '../../../shared/sankalp.js';
 import { savedSitting } from '../lib/paused.js';
-import { changeDay, useSession, useToday } from '../lib/session.js';
+import { changeDay, changePlan, useSession, useToday } from '../lib/session.js';
 import { DayLine, WaitingActs, useSankalp, waitingWords } from '../sankalp/bits.jsx';
 import Yesterday from '../ui/Yesterday.jsx';
 import { Empty, Note, Waiting } from '../ui/bits.jsx';
 import PraharHead, { Free, Times } from './PraharHead.jsx';
 import DayCircle from './DayCircle.jsx';
 import { PlansDialog } from './Plans.jsx';
-import { TodaySheet, begin, done } from './Today.jsx';
+import { Arrange, Changed, Door, Preview, Tier, Tiers } from './Refit.jsx';
+import { TodaySheet, begin, done, leaveOut } from './Today.jsx';
 import { blockName, dayNow, faceOf } from './sequences.js';
 
 const SLIGHT = 5; // minutes of overlap that are not worth a word
@@ -97,6 +99,7 @@ function Prahar({ i, part, items, now, front, here, sleep, sleepAt, shown, onTog
               <i><Icon name={face(x)} /></i>
               <span><b>{x.name}</b><small>{about.join(', ')}</small></span>
               {!finished && x.pin && <Icon name="pin" />}
+              {!finished && <Tier x={x} />}
               {x.seq && finished && level > 0 && <Icon name="check" />}
             </button>
             {!x.seq && (finished || x.start <= min) && (
@@ -172,6 +175,7 @@ export default function YogAbhyas() {
   const [sheet, setSheet] = useState(null);
   const [plans, setPlans] = useState(false);
   const [unfolded, setUnfolded] = useState(null); // null follows the day: the prahar of now is open
+  const [changing, setChanging] = useState(null); // changed | rise | room | page | { back }
   const vow = useSankalp('yog');
   const many = plansIn(plan).length > 1;
   const choose = many && <button className="plan-pick" onClick={() => setPlans(true)}>{usingOf(plan).name}<Icon name="down" /></button>;
@@ -193,7 +197,7 @@ export default function YogAbhyas() {
   // On a first day begun in the middle, what came before is left out, unless it was lived anyway.
   const before = base.filter((y) => beforeBegan(vow.v, key, y) && !isDone(y, day) && !isDoing(y, day, min));
   const live = whole.filter((y) => !before.some((z) => z.id === y.id));
-  const now = { key, min, day, live };
+  const now = { key, min, day, live, base: base.filter((y) => !before.includes(y)) };
   const changes = day.live || {};
   const sleep = sleepOf(plan);
   const bed = sleep ? Math.max(sleep.start, ...live.map((x) => x.end)) : Infinity;
@@ -210,16 +214,27 @@ export default function YogAbhyas() {
   const out = wayOut(base, changes, end, min);
   const away = base.filter((y) => !whole.some((z) => z.id === y.id));
   const shifted = Object.values(changes).some((c) => (c.at != null || c.more || c.skip) && c.f == null);
+  const late = roseLate(live, day, min);
+  const page = plan.page || {};
+  const usual = () => setDay(key, { up: min });
   const asPlanned = () => setToday(key, Object.fromEntries(Object.entries(changes).filter(([, c]) => c.s != null).map(([id, c]) => [id, { s: c.s, ...(c.f != null && { f: c.f }) }])), 'Today is as you planned it');
   const opened = sheet && live.find((y) => y.id === sheet.x.id);
   const open = (y) => setSheet({ x: y, how: 'about' });
+  const stop = () => setChanging(null);
 
   return (
-    <div className="desk abhyas">
+    <div className={`desk abhyas${page.first === 'list' ? ' list-first' : ''}`}>
       <section className="present" aria-label="Now">
         <DayLine path="yog" />
+        {page.why && plan.why && <p className="whyline"><span>Why you began</span>{plan.why}</p>}
         <DayCircle parts={parts} live={live} kept={(y) => (y.seq ? day.yog?.[y.id] > 0 : isDone(y, day))} front={x} min={min}>
-          {x ? (
+          {late ? (
+            <>
+              <p>{clock(min)}</p>
+              <h1>A fresh start</h1>
+              <small>Your day was set for {clock(live[0].start)}</small>
+            </>
+          ) : x ? (
             <>
               <p>{when}</p>
               <h1 className={x.name.length > 13 ? 'long' : ''}>{x.name}</h1>
@@ -233,9 +248,14 @@ export default function YogAbhyas() {
             </>
           )}
         </DayCircle>
-        {x && blocks.length > 1 && <p className="made-of">{blocks.map(blockName).join(', ')}</p>}
-        {x?.note && <p className="mind">{x.note}</p>}
-        {x ? <div className="act"><Acts front={front} now={now} saved={saved} onSheet={setSheet} /></div>
+        {!late && x && blocks.length > 1 && <p className="made-of">{blocks.map(blockName).join(', ')}</p>}
+        {!late && x?.note && <p className="mind">{x.note}</p>}
+        {late ? (
+          <div className="act">
+            <button className="btn main" onClick={() => setChanging('rise')}>I’m up, lay my day</button>
+            {x && (x.seq ? <Link className="btn" to={`/sit/day-${x.id}`}>Begin {x.name}</Link> : <button className="btn" onClick={usual}>Keep my times</button>)}
+          </div>
+        ) : x ? <div className="act"><Acts front={front} now={now} saved={saved} onSheet={setSheet} /></div>
           : <Rest day={day} dayKey={key} kept={kept} sits={sits} open={front.open} onOpen={open} tomorrow={basePlan(plan.yog, plan.starts)[0]} />}
         {x && complete && <p className="complete">Today’s sadhana is complete.</p>}
         {x && front.open.length > 0 && (
@@ -245,6 +265,7 @@ export default function YogAbhyas() {
             <Icon name="next" />
           </button>
         )}
+        {!late && live.some((y) => !isDone(y, day)) && <Door onOpen={() => setChanging('changed')} />}
         {x && <Yesterday path="yog" />}
       </section>
 
@@ -253,7 +274,7 @@ export default function YogAbhyas() {
         {out?.over >= SLIGHT && (
           <p className="trouble">
             <span>{out.stuck.pin ? `Your day now runs ${lasting(out.over)} into ${out.wall.name} at ${clock(out.wall.at)}` : `Your day now runs ${lasting(out.over)} into tomorrow`}</span>
-            {out.next ? <button type="button" onClick={() => setToday(key, out.next, 'Your day fits again')}>{out.label}</button> : <button type="button" onClick={() => open(live.findLast((y) => !isDone(y, day) && y.start < out.wall.at && y !== out.stuck) || out.stuck)}>See what can move</button>}
+            <button type="button" onClick={() => setChanging('room')}>Make room</button>
           </p>
         )}
         <ol className="beads daythread">
@@ -267,12 +288,19 @@ export default function YogAbhyas() {
         {before.length > 0 && <p className="mut">{new Intl.ListFormat('en-GB').format(before.map((y) => y.name))} came before you began, so {before.length > 1 ? 'they join' : 'it joins'} tomorrow.</p>}
         {(away.length > 0 || shifted) && (
           <div className="today-foot">
-            {away.map((y) => <p key={y.id} className="mut">{y.name} is left out today. <button className="text" onClick={() => shiftToday(key, y.id, { skip: null, flex: null })}>Bring it back</button></p>)}
+            {away.map((y) => <p key={y.id} className="mut">{y.name} {changes[y.id]?.rest ? 'rests today, to make room.' : 'is left out today.'} <button className="text" onClick={() => setChanging({ back: y })}>Bring it back</button></p>)}
             {shifted && <button className="text" onClick={asPlanned}>Put today back as planned</button>}
           </div>
         )}
+        <div className="page-foot"><button className="text" onClick={() => setChanging('tiers')}>Set A, B and C</button><button className="text" onClick={() => setChanging('page')}>Arrange this page</button></div>
       </section>
       {chooser}
+      {changing === 'changed' && <Changed now={now} open={[...(x && front.how === 'open' ? [x] : []), ...front.open]} shifted={shifted} onLeave={(y) => leaveOut(now, y)} onBack={asPlanned} onClose={stop} />}
+      {changing === 'rise' && <Preview first up title="Your day, from now" now={now} how={{ all: true }} yes="Begin my day" no="My usual times" done="Good morning. Your day is laid." onNo={usual} onClose={stop} />}
+      {changing === 'room' && <Preview title="Make room" now={now} how={{}} onClose={stop} />}
+      {changing === 'tiers' && <Tiers onClose={stop} />}
+      {changing === 'page' && <Arrange page={page} onChange={(p) => changePlan((q) => ({ ...q, page: p }))} onClose={stop} />}
+      {changing?.back && <Preview title={`${changing.back.name}, back today`} now={now} how={{ keep: [changing.back.id], ...(changing.back.end <= min && { put: [changing.back.id] }) }} yes="Bring it back" done={`${changing.back.name} is back`} onClose={stop} />}
       {opened && <TodaySheet sheet={{ ...sheet, x: opened }} now={now} saved={savedSitting(key, opened.id)} onShift={(y, more) => setSheet({ x: y, how: more ? 'more' : 'later' })} onClose={() => setSheet(null)} />}
     </div>
   );

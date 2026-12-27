@@ -126,7 +126,7 @@ export const addToDay = (entry) => changePlan((p) => ({ ...p, yog: [...p.yog, { 
 // The day as it stands now, with today's delays in it. A practice that has no parts yet waits outside the day.
 export function dayNow(plan, day, min) {
   const ready = plan.yog.filter((x) => !x.seq || plan.sequences.some((q) => q.id === x.seq && practicesIn(q).length));
-  const base = basePlan(ready, plan.starts);
+  const base = basePlan([...ready, ...(day.extra || [])], plan.starts);
   const end = onDay(plan.starts[0], plan.starts) + DAY;
   // Marked in Track without being begun here: it happened in its own time, so nothing moves it.
   const changes = { ...day.live };

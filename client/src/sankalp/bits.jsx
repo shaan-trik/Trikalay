@@ -38,7 +38,7 @@ export function DayLine({ path }) {
   return (
     <div className="dayline">
       <Link to={pageOf(path)} aria-label={`Day ${at} of ${n}. Open your sankalp`}>
-        <b>Day {at}</b> of {n}<Icon name="next" />
+        <b>{v.trial ? 'Trial, day' : 'Day'} {at}</b> of {n}{v.trial && v.to === key && '. How does it feel?'}<Icon name="next" />
       </Link>
       {asked.length > 1 && (
         <ul>
@@ -54,7 +54,7 @@ export function DayLine({ path }) {
 // The words and buttons while no sankalp is going on. Yog puts the words inside its circle.
 export function waitingWords({ v, state, key, n, lit, plan }) {
   if (state === 'soon') return [`Begins ${whenWord(v.from, key)}`, `Day 1 of ${n}`, `Your day opens at ${clock(onDay(plan.starts[0], plan.starts))}`];
-  if (state === 'over') return ['Your sankalp is complete', `${lit} of ${daysWord(n)}`, lit === n ? 'Every day lit' : 'lived and lit'];
+  if (state === 'over') return [v.trial ? 'Your trial is complete' : 'Your sankalp is complete', `${lit} of ${daysWord(n)}`, lit === n ? 'Every day lit' : 'lived and lit'];
   return ['Your day is ready', 'Not begun yet', 'Nothing counts until you begin'];
 }
 export function WaitingActs({ path, s }) {
@@ -66,7 +66,7 @@ export function WaitingActs({ path, s }) {
       </>
     );
   }
-  return <Link className="btn main" to={pageOf(path)}>{s.state === 'over' ? 'Take your next sankalp' : 'Take your sankalp'}</Link>;
+  return <Link className="btn main" to={pageOf(path)}>{s.state === 'over' ? (s.v.trial ? 'Go on, or change it' : 'Take your next sankalp') : 'Take your sankalp'}</Link>;
 }
 export function Gate({ path, s, ready }) {
   const [when, title, text] = waitingWords(s);
