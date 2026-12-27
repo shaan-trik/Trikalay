@@ -28,7 +28,6 @@ export function storyOf(steps) {
     let p = parts[s.step];
     if (!p) {
       p = parts[s.step] = { name: s.name, kind: kindOf(s), begins: at, from: at, to: at, rounds: 1, steps: [] };
-      if (steps.some((x) => x.step === s.step && x.k === 'fast')) p.fast = true;
       if (rows.at(-1)?.kind !== p.kind) rows.push({ kind: p.kind, parts: [] });
       p.row = rows.at(-1);
       p.k = p.row.parts.push(p) - 1;
@@ -44,7 +43,7 @@ export function storyOf(steps) {
   for (const r of rows) {
     // Counted in rounds when all of them are, and in minutes when not.
     const counted = r.parts.every((p) => p.rounds > 1);
-    r.all = r.parts.map((p) => ({ rounds: p.rounds, amount: p.breaths ? Math.min(MANY, p.breaths) : counted || r.kind === 'pranayam' ? p.rounds : Math.max(0.5, (p.to - p.from) / 60), flower: p.flower, colour: p.colour, ...(p.fast && { fast: true }) }));
+    r.all = r.parts.map((p) => ({ rounds: p.rounds, amount: p.breaths ? Math.min(MANY, p.breaths) : counted || r.kind === 'pranayam' ? p.rounds : Math.max(0.5, (p.to - p.from) / 60), flower: p.flower, colour: p.colour }));
   }
   return { parts, rows, total: at, closing: LAST + WHOLE + (rows.length > 1 ? SITTING : 0) };
 }

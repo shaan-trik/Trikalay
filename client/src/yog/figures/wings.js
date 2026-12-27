@@ -1,7 +1,7 @@
 // Pranayam: the wings of the breath. It is called hamsa, the swan: ham as it goes, sa as it comes. While a person breathes there is only the live
 // ball, exactly as it is on our site. When a practice ends the ball rests in the heart, and one row of feathers opens on
 // both sides, the moon on the left and the sun on the right: a feather for every breath. At the end the wings fly.
-import { G, N, EMBER, GOLD, LIGHT, PALE, bump, softly, sky, farOf, mix, clamp, ease, blend, wave, few, tools } from './grains.js';
+import { G, N, LIGHT, PALE, bump, softly, sky, farOf, mix, clamp, ease, blend, wave, few, tools } from './grains.js';
 
 const MOON = [190, 172, 255], SUN = [255, 178, 56];
 const cubic = (a, b, c, d, v) => (1 - v) ** 3 * a + 3 * (1 - v) ** 2 * v * b + 3 * (1 - v) * v * v * c + v ** 3 * d;
@@ -38,7 +38,6 @@ export function wings(g, box, kind, m, live) { // `live` is the ball
     };
     const bone = (v) => [cubic(0.1, 0.22, 0.56, 0.73, v), cubic(0.02, -0.62, -0.78, -0.6, v)];
     for (let i = n - 1; i >= 0; i--) {
-      const own = m.all[i].fast ? (side < 0 ? EMBER : GOLD) : c; // fast breath leaves feathers of fire
       const has = i < k || whole ? 1 : i > k ? 0 : clamp((p - 0.22) / 0.42);
       const lit = i === k && phase === 'place' ? bump((p - 0.25) / 0.5) : 0;
       const breaths = m.all[i].amount;
@@ -68,7 +67,7 @@ export function wings(g, box, kind, m, live) { // `live` is the ball
           const at = Math.hypot(x, y);
           const near = Math.exp(-(((at - sweep) / 0.17) ** 2));
           const shine = clamp(lit * 0.5 + near);
-          const tone = blend(blend(own, LIGHT, 0.55 - 0.5 * u + e.d * 0.25), LIGHT, shine * 0.7);
+          const tone = blend(blend(c, LIGHT, 0.55 - 0.5 * u + e.d * 0.25), LIGHT, shine * 0.7);
           dot(px, py, 0.75 + e.c * 1.25 + shine * 0.7, has ? tone : PALE, has ? ((shaft ? 0.55 : rim ? 0.34 + 0.55 * e.d : 0.1 + 0.3 * e.d) * out * (0.82 + 0.18 * Math.sin(t * 1.4 + v * 5 + i)) + shine * 0.3) : 0.08);
         }
       }
