@@ -4,6 +4,7 @@ import { practicesIn } from '../../../shared/breath.js';
 import { PRAHARS, basePlan, clock, lasting, praharAt } from '../../../shared/day.js';
 import { arcs, finish, inFront, isDoing, isDone, wayOut } from '../../../shared/follow.js';
 import { plansIn, usingOf } from '../../../shared/plans.js';
+import { leftOf } from '../../../shared/some.js';
 import { sleepOf, typeOf } from '../../../shared/shape.js';
 import { LEVELS } from '../../../shared/track.js';
 import Icon from '../Icon.jsx';
@@ -79,8 +80,10 @@ function Prahar({ i, part, items, now, front, here, sleep, sleepAt, shown, onTog
         const isFront = front?.id === x.id;
         const doing = isDoing(x, day, min);
         const missed = x.seq && !finished && !doing && x.end <= min;
+        const left = finished ? leftOf(x.seq && plan.sequences.find((q) => q.id === x.seq), x.id, day).length : 0;
         const about = [
           level != null ? LEVELS[level].name : finished ? 'Done' : missed ? 'Still open' : lasting(x.end - x.start),
+          left > 0 && `${left} ${left === 1 ? 'part' : 'parts'} left`,
           doing ? 'going on' : isFront && x.start <= min && !missed && 'now',
           !finished && !doing && x.start !== x.was && `moved from ${clock(x.was)}`,
           !finished && x.end - x.start < x.dur && `${lasting(x.dur - (x.end - x.start))} shorter`,

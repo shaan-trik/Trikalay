@@ -1,8 +1,9 @@
 // What a person can change about one thing today. The plan itself is never touched here.
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { long, practiceSec, practicesIn } from '../../../shared/breath.js';
+import { long, minutesOf, practiceSec, practicesIn } from '../../../shared/breath.js';
 import { PRAHARS, clock, hhmm, isTime, lasting, livePlan, onDay } from '../../../shared/day.js';
+import { leftOf, onlyParts } from '../../../shared/some.js';
 import { finish, isDoing, isDone, moved, start, wayOut } from '../../../shared/follow.js';
 import { Dialog } from '../account/ui.jsx';
 import Icon from '../Icon.jsx';
@@ -69,7 +70,9 @@ function About({ x, now, saved, onShift, onClose }) {
   const c = day.live?.[x.id] || {};
   const finished = isDone(x, day);
   const doing = isDoing(x, day, min);
-  const parts = x.seq ? practicesIn(plan.sequences.find((q) => q.id === x.seq)) : [];
+  const seq = x.seq && plan.sequences.find((q) => q.id === x.seq);
+  const parts = seq ? practicesIn(seq) : [];
+  const left = leftOf(seq, x.id, day); // of a practice sat only in part
   const and = (fn) => () => {
     fn(now, x);
     onClose();
@@ -84,9 +87,10 @@ function About({ x, now, saved, onShift, onClose }) {
     <Dialog title={x.name} onClose={onClose}>
       <p>{PRAHARS[x.prahar].name}, {clock(x.start)} to {clock(x.end)}, {lasting(x.end - x.start)}</p>
       {x.note && <p className="mind">{x.note}</p>}
-      {parts.length > 1 && <ol className="madeup">{parts.map((p) => <li key={p.id}><b>{p.name}</b><span>{long(practiceSec(p))}</span></li>)}</ol>}
+      {parts.length > 1 && <ol className="madeup">{parts.map((p) => <li key={p.id}><b>{p.name}</b><span>{left.length > 0 && !left.includes(p.id) ? 'Sat today' : long(practiceSec(p))}</span></li>)}</ol>}
       <div className="act">
         {!finished && x.seq && <Link className="btn main" to={`/sit/day-${x.id}`}><Icon name="play" />{saved ? 'Continue' : 'Begin'}</Link>}
+        {finished && left.length > 0 && <Link className="btn main" to={`/sit/day-${x.id}`}><Icon name="play" />Sit what is left, {lasting(minutesOf(onlyParts(seq, left), plan.settle))}</Link>}
         {!finished && !x.seq && (doing
           ? <button type="button" className="btn main" onClick={and(done)}>Done</button>
           : <><button type="button" className="btn main" onClick={and(begin)}>Start now</button>{x.start <= min && <button type="button" className="btn" onClick={and(done)}>Already done</button>}</>)}
