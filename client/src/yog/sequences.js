@@ -1,5 +1,5 @@
 // A person's own practices. In the saved plan they are `sequences`, each with blocks that hold its parts.
-import { BLOCKS, EMPTY, bedOf, blockOf, guideOf, long, minutesOf, practicesIn, setsOf } from '../../../shared/breath.js';
+import { BLOCKS, EMPTY, bedOf, blockOf, breathsIn, guideOf, long, minutesOf, practicesIn, setWords, setsIn, setsOf } from '../../../shared/breath.js';
 import { NAAMS } from '../../../shared/ready.js';
 import { DAY, basePlan, livePlan, onDay } from '../../../shared/day.js';
 import { addOnly, followOf, onlyNow, wholeOf } from '../../../shared/only.js';
@@ -77,9 +77,8 @@ export function aboutPart(st) {
   if (by) out.push(by === 'voice' ? 'your recording' : 'guided');
   else if (st.fast) out.push(`${st.fast.rounds} × ${st.fast.reps} breaths`);
   else if (st.breath) {
-    const { rounds, sets = 1, ratio } = st.breath;
-    out.push(`${rounds * sets} ${ratio[1] > 0 ? 'kumbhaks' : 'breaths'}`);
-    if (sets > 1) out.push(`${sets} sets of ${rounds}`);
+    out.push(`${breathsIn(st.breath)} ${st.breath.ratio[1] > 0 ? 'kumbhaks' : 'breaths'}`);
+    if (setsIn(st.breath).length > 1) out.push(setWords(st.breath));
   } else if (st.rounds) out.push(st.rounds.n === 1 ? '1 round' : `${st.rounds.n} rounds`);
   else if (setsOf(st) > 1) out.push(`${st.sets} sets of ${long(st.sec / st.sets)}`);
   const bed = bedOf(st);

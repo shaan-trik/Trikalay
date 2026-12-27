@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { basePlan, beginAt, clashes, fits, livePlan, praharAt, praharsFit, roomAfter, today, toMin } from '../day.js';
-import { bedOf, guideOf, long, minutesOf, partsOf, practiceSec, ratioText, seconds, stepsOf, withBlocks } from '../breath.js';
+import { bedOf, guideOf, long, minutesOf, partsOf, practiceSec, ratioText, seconds, setWords, setsIn, splitsOf, stepsOf, withBlocks } from '../breath.js';
 import { dayScore, growth, wholeScore } from '../track.js';
 
 const S = ['08:00', '12:00', '18:00'];
@@ -148,7 +148,7 @@ test('a breath of their own runs in any ratio, and a fast one keeps its way unde
   const { stepsOf, wayOf } = await import('../breath.js');
   const run = (breath) => stepsOf({ blocks: [{ id: 'b', kind: 'pranayam', steps: [{ id: 's', name: 'Mine', kind: 'pranayam', breath }] }] }, 0).map((s) => `${s.k}${s.sec}${s.side || ''}`);
   assert.deepEqual(run({ own: true, ratio: [5, 0, 7], rounds: 1, alternate: false, empty: 0 }), ['in5both', 'out7both']);
-  assert.deepEqual(run({ own: true, ratio: [4, 7, 8], rounds: 1, alternate: true, empty: 3 }), ['in4left', 'hold7', 'out8right', 'empty3']);
+  assert.deepEqual(run({ own: true, ratio: [4, 7, 8], rounds: 1, alternate: true, empty: 3 }), ['in4left', 'hold7', 'out8right', 'empty3', 'in4right', 'hold7', 'out8left', 'empty3'], 'one breath to each side');
   assert.deepEqual(run({ own: true, ratio: [4, 0, 8], rounds: 2, by: ['right', 'left'], empty: 0 }), ['in4right', 'out8left', 'in4right', 'out8left']); // Surya Bhedi
   assert.deepEqual(run({ ratio: [4, 16, 8], rounds: 1 }).at(-1), 'empty2');
   assert.equal(wayOf({ name: 'Naag Swas', fast: { in: 1, out: 1 } }), 'naag');
@@ -164,4 +164,22 @@ test('each practice has its own background until the person chooses another', ()
   const [own] = stepsOf({ steps: [{ kind: 'dhyan', sec: 60 }] }, 0);
   assert.equal(own.auto, true);
   assert.equal(stepsOf({ steps: [{ kind: 'dhyan', sec: 60, bed: 'rain' }] }, 0)[0].auto, undefined);
+});
+
+test('when the nostrils take turns, every set begins and ends on the left', () => {
+  const b = { ratio: [4, 16, 8], alternate: true };
+  assert.deepEqual(setsIn({ ...b, rounds: 5, sets: 2 }), [6, 4], 'never five and five');
+  assert.deepEqual(setsIn({ ...b, rounds: 5, sets: 1 }), [6], 'an odd one gets the breath that brings it home');
+  assert.deepEqual(setsIn({ ...b, rounds: 5, sets: 2, alternate: false }), [5, 5]);
+  assert.deepEqual(setsIn({ ...b, rounds: 5, sets: 2, by: ['right', 'left'] }), [5, 5]);
+  assert.deepEqual([splitsOf({ ...b, rounds: 12 }), splitsOf({ ...b, rounds: 10 }), splitsOf({ ...b, rounds: 2 })], [[1, 2, 3, 6], [1, 2, 3, 5], [1]]);
+  assert.deepEqual([setWords({ ...b, rounds: 6, sets: 2 }), setWords({ ...b, rounds: 10 / 3, sets: 3 })], ['2 sets of 6', '3 sets, 4, 4 and 2']);
+  for (let total = 1; total <= 60; total++) for (let sets = 1; sets <= 12; sets++) {
+    const steps = stepsOf({ steps: [{ kind: 'pranayam', name: 'Nadi Shodhan', breath: { ...b, rounds: total / sets, sets, rest: 5 } }] }, 0);
+    const breaths = steps.filter((x) => ['in', 'out', 'rest'].includes(x.k));
+    breaths.forEach((x, i) => {
+      if (!i || breaths[i - 1].k === 'rest') assert.deepEqual([x.k, x.side], ['in', 'left']);
+      if (i === breaths.length - 1 || breaths[i + 1].k === 'rest') assert.deepEqual([x.k, x.side], ['out', 'left']);
+    });
+  }
 });

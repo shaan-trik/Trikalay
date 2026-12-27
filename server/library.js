@@ -1,7 +1,7 @@
 // The library: everything people can browse in Gyan, Yog and Charya. Admins write it.
 import mongoose from 'mongoose';
 import { randomUUID } from 'node:crypto';
-import { FAST, KINDS, kindId } from '../shared/breath.js';
+import { FAST, KINDS, breathsIn, kindId } from '../shared/breath.js';
 import { FIGS } from '../shared/ready.js';
 import { isFile, isPicture, linkTo } from './media.js';
 
@@ -165,8 +165,8 @@ export const mayOpen = (item, person) => !item.groups.length || !!person?.admin 
 function minutes({ type, body }) {
   if (type === 'reading') return Math.max(1, Math.round(body.sections.reduce((a, s) => a + s.text.split(/\s+/).length, 0) / 200));
   if (body.breath) {
-    const { ratio, rounds } = body.breath;
-    return Math.max(1, Math.round((rounds * (ratio[0] + ratio[1] + ratio[2] + 2)) / 60));
+    const { ratio } = body.breath;
+    return Math.max(1, Math.round((breathsIn(body.breath) * (ratio[0] + ratio[1] + ratio[2] + 2)) / 60));
   }
   if (body.fast) {
     const { in: a, out: b, reps, rounds, rest } = body.fast;
