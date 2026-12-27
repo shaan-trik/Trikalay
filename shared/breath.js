@@ -114,6 +114,7 @@ export function stepsOf(sequence, settle = 10) {
         step: step++, name: st.name, kind: st.kind, bed,
         voice: by === 'voice' ? `my:${st.voice.id}` : by === 'item' ? `lib:${st.item}` : null,
         music: bed === 'own' && st.music ? `my:${st.music.id}` : null,
+        ...(st.flower && { flower: st.flower, colour: st.colour }),
       };
       const quiet = (i ? b.gap : b.ready) ?? settle;
       if (quiet > 0) out.push({ ...base, k: 'settle', sec: quiet });
