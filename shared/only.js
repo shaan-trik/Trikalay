@@ -2,19 +2,19 @@
 //
 // plan.follow   'day' or 'sadhana', a lasting choice. Without one, a plan follows the whole day.
 // day.follow    the same, for this one day only.
-// plan.only     the chosen practices, { id, seq, prahar, at?, note?, in? }. `at` is a wish and never makes anything late.
+// plan.only     the chosen practices, { id, seq, prahar, at?, note?, t?, in? }. Without `at` a practice follows the one before it,
+//               and the first of a prahar opens with it, just as in the whole day. `t` is its weight (shared/refit.js).
 //               `in` says it has had its place in the whole day, so going back does not put it there a second time.
 // The day in `plan.yog` is never touched by living only one's sadhana, and an id means the same practice in both.
 import { minutesOf, practicesIn } from './breath.js';
-import { DAY, isTime, onDay } from './day.js';
-import { isDoing, isDone } from './follow.js';
+import { isTime } from './day.js';
 import { usingOf } from './plans.js';
 
 export const followOf = (plan, day) => day?.follow || plan.follow || 'day';
 // Asked once, at the start: not of someone who has chosen, or who already lives a sankalp.
 export const asks = (plan) => !plan.follow && !plan.sankalps?.length;
 
-const fromDay = ({ id, seq, prahar, at, pin, note }) => ({ id, seq, prahar, in: true, ...(pin && { at }), ...(note && { note }) });
+const fromDay = ({ id, seq, prahar, at, pin, note, t }) => ({ id, seq, prahar, in: true, ...(pin && { at }), ...(note && { note }), ...(t && { t }) });
 const kept = (plan) => plan.only || plan.yog.filter((x) => x.seq).map(fromDay);
 
 // The chosen practices in the order of the day, each with its name and length as they are now.
@@ -39,30 +39,6 @@ export const allSits = (plan) => {
 };
 export const sitOf = (plan, day, id) => sitsOf(plan, day).find((x) => x.id === id) || allSits(plan).find((x) => x.id === id);
 
-// Today with only the sadhana in it. Without a time a practice stands at the opening of its prahar, and nothing pushes it on.
-export function onlyNow(plan, day) {
-  const base = sitsOf(plan, { follow: 'sadhana' }).map((x) => {
-    const start = onDay(isTime(x.at) ? x.at : plan.starts[x.prahar], plan.starts);
-    return { ...x, start, end: start + x.dur, was: start, timed: isTime(x.at) };
-  });
-  return { base, end: onDay(plan.starts[0], plan.starts) + DAY, live: base.filter((x) => !day.live?.[x.id]?.skip) };
-}
-
-// The one practice to show: doing | now | waits (from an earlier part of the day) | next | rest.
-export function nextSit(live, day, min, here) {
-  const left = live.filter((x) => !isDone(x, day));
-  const doing = left.filter((x) => isDoing(x, day, min)).sort((a, b) => day.live[b.id].s - day.live[a.id].s)[0];
-  const early = (x) => x.prahar > here || (x.timed && x.start > min);
-  const waits = left.filter((x) => x !== doing && x.prahar < here && !early(x));
-  const pick = (x, how) => ({ x, how, open: waits.filter((y) => y !== x) });
-  if (doing) return pick(doing, 'doing');
-  const now = left.find((x) => x.prahar === here && !early(x));
-  if (now) return pick(now, 'now');
-  if (waits.length) return pick(waits[0], 'waits');
-  const next = left.filter(early).sort((a, b) => a.start - b.start)[0];
-  return next ? pick(next, 'next') : { x: null, how: 'rest', open: [] };
-}
-
 /* ---- choosing and shaping ---- */
 const set = (plan, only) => ({ ...plan, only });
 export const followOnly = (plan, only) => ({ ...plan, follow: 'sadhana', only: only || kept(plan) });
@@ -82,11 +58,12 @@ export function choices(plan, id) {
   const rest = plan.sequences.filter((q) => !used.has(q.id) && practicesIn(q).length).map((q) => ({ id: id(), seq: q.id, prahar: 0 }));
   return [...mine.map((x) => ({ ...x, on: true })), ...[...day, ...rest].map((x) => ({ ...x, ...onlyOf({ ...plan, only: [x] })[0], on: false }))].filter((x) => x.name && !x.empty);
 }
-export const bare = ({ id, seq, prahar, at, note, in: placed }) => ({ id, seq, prahar, ...(at && { at }), ...(note && { note }), ...(placed && { in: true }) });
+export const bare = ({ id, seq, prahar, at, note, t, in: placed }) => ({ id, seq, prahar, ...(at && { at }), ...(note && { note }), ...(t && { t }), ...(placed && { in: true }) });
 
 export const addOnly = (plan, x) => set(plan, [...kept(plan), bare(x)]);
 export const dropOnly = (plan, id) => set(plan, kept(plan).filter((x) => x.id !== id));
 export const timeOnly = (plan, id, at) => set(plan, kept(plan).map(({ at: was, ...x }) => (x.id === id ? { ...x, ...(isTime(at) && { at }) } : { ...x, ...(was && { at: was }) })));
+export const weighOnly = (plan, id, t) => set(plan, kept(plan).map((x) => (x.id === id ? { ...x, t } : x)));
 // Into another part of the day it goes last, and a time that belonged to the old part is let go.
 export const toPrahar = (plan, id, prahar) => {
   const { at: _at, ...x } = kept(plan).find((y) => y.id === id);

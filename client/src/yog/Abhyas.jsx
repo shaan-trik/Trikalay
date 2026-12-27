@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { PRAHARS, basePlan, clock, lasting, praharAt } from '../../../shared/day.js';
+import { PRAHARS, basePlan, clock, isTime, lasting, praharAt } from '../../../shared/day.js';
 import { arcs, finish, inFront, isDoing, isDone, wayOut } from '../../../shared/follow.js';
-import { asks, followOf } from '../../../shared/only.js';
+import { asks, followOf, sitsOf } from '../../../shared/only.js';
 import { plansIn, usingOf } from '../../../shared/plans.js';
 import { roseLate } from '../../../shared/refit.js';
 import { leftOf } from '../../../shared/some.js';
@@ -18,7 +18,7 @@ import Yesterday from '../ui/Yesterday.jsx';
 import { Empty, Waiting } from '../ui/bits.jsx';
 import PraharHead, { Free, Times } from './PraharHead.jsx';
 import DayCircle from './DayCircle.jsx';
-import { AskWay, JustToday, OnlyToday, Ways } from './Only.jsx';
+import { AskWay, JustToday, NoSadhana, Ways } from './Only.jsx';
 import { PlansDialog } from './Plans.jsx';
 import { Arrange, Changed, Door, Preview, Tier, Tiers } from './Refit.jsx';
 import { Rest } from './Rest.jsx';
@@ -29,14 +29,15 @@ const SLIGHT = 5; // minutes of overlap that are not worth a word
 const SOON = 10; // minutes before its time, when Begin becomes the main thing to do
 
 // The words in the middle of the circle: when, what, how long.
-function telling({ x, how }, { min, day }) {
+function telling({ x, how }, { min, day }, only) {
   const len = lasting(x.end - x.start);
   if (how === 'doing') {
     const c = day.live[x.id];
     const left = c.s + x.dur + (c.more || 0) - min;
     return [`Since ${clock(c.s)}`, left > 0 ? `${lasting(left)} left` : left < 0 ? `${lasting(-left)} over` : 'Its time is complete'];
   }
-  if (how === 'now') return min - x.start > 5 && x.seq ? [`It was set for ${clock(x.start)}`, len] : ['Now', `${len}, until ${clock(x.end)}`];
+  if (how === 'now') return min - x.start > 5 && x.seq && (!only || isTime(x.at)) ? [`It was set for ${clock(x.start)}`, len] : ['Now', `${len}, until ${clock(x.end)}`];
+  if (how === 'open' && only && !isTime(x.at)) return ['It waits for you', len];
   if (how === 'open') return [`It was set for ${clock(x.start)}`, len];
   return [`At ${clock(x.start)}, in ${lasting(x.start - min)}`, len];
 }
@@ -65,7 +66,7 @@ function Acts({ front, now, saved, onSheet }) {
 }
 
 // One prahar of the thread. Only one is open at a time, so the whole day stays in sight.
-function Prahar({ i, part, items, now, front, here, sleep, sleepAt, shown, onToggle, onOpen }) {
+function Prahar({ i, part, items, now, front, here, sleep, sleepAt, shown, only, onToggle, onOpen }) {
   const { min, day, key } = now;
   const { plan } = useSession();
   const face = (x) => (x.seq ? faceOf(plan.sequences.find((q) => q.id === x.seq)) : typeOf(x));
@@ -93,7 +94,7 @@ function Prahar({ i, part, items, now, front, here, sleep, sleepAt, shown, onTog
           !finished && x.end - x.start < x.dur && `${lasting(x.dur - (x.end - x.start))} shorter`,
         ].filter(Boolean);
         return [
-          <Free key={`free-${x.id}`} from={n ? items[n - 1].end : part.from} to={x.start} />,
+          !only && <Free key={`free-${x.id}`} from={n ? items[n - 1].end : part.from} to={x.start} />,
           n === nextUp && line,
           <li key={x.id} className="row">
             <button type="button" className={`bead at${x.seq ? '' : ' still'}${finished ? ' done' : ''}${isFront ? ' front' : ''}`} onClick={() => onOpen(x)}>
@@ -117,15 +118,18 @@ function Prahar({ i, part, items, now, front, here, sleep, sleepAt, shown, onTog
   );
 }
 
+// What stands under the list. `children` are the ways to shape today.
+const Foot = ({ only, onWays, children }) => <div className="page-foot">{children}{only && <Link className="text" to="/yog/customise">Change my sadhana</Link>}<button className="text" onClick={onWays}>{only ? 'Follow my whole day' : 'Follow only my sadhana'}</button></div>;
+
 // The day as it was made, before its sankalp begins: nothing in it is late, and any practice can still be sat.
-function Ahead({ s, choose, onWays }) {
+function Ahead({ s, choose, only, onWays }) {
   const { plan, day, min } = s;
-  const { base } = dayNow(plan, {}, min);
+  const { base } = dayNow(plan, { follow: day.follow }, min);
   const [when, title, text] = waitingWords(s);
   const [open, setOpen] = useState(null);
   const parts = arcs(plan, base, {});
   const face = (x) => (x.seq ? faceOf(plan.sequences.find((q) => q.id === x.seq)) : typeOf(x));
-  const sleep = sleepOf(plan);
+  const sleep = !only && sleepOf(plan);
   const row = (x) => {
     const level = day.yog?.[x.id];
     const inside = <><Times x={x} /><i><Icon name={face(x)} /></i><span><b>{x.name}</b><small>{lasting(x.dur)}{level != null && `, sat today: ${LEVELS[level].name}`}</small></span></>;
@@ -141,20 +145,23 @@ function Ahead({ s, choose, onWays }) {
         </DayCircle>
         <div className="act"><WaitingActs path="yog" s={s} /></div>
       </section>
-      <section className="thread" aria-label="Your day">
-        <header><h2>Your day</h2>{choose}</header>
+      <section className="thread" aria-label={only ? 'Your sadhana' : 'Your day'}>
+        <header><h2>{only ? 'My sadhana' : 'Your day'}</h2>{choose}</header>
+        <JustToday />
         <ol className="beads daythread">
           {parts.flatMap((part, i) => {
             const items = base.filter((x) => x.prahar === i);
+            if (only && !items.length) return [];
+            const shown = only ? open !== i : open === i;
             return [
-              <PraharHead key={i} i={i} from={part.from} to={part.to} items={items} open={open === i} onToggle={() => setOpen(open === i ? null : i)} more={i === 2 && sleep && `sleep at ${clock(sleep.start)}`} />,
-              ...(open === i ? items.flatMap((x, n) => [<Free key={`free-${x.id}`} from={n ? items[n - 1].end : part.from} to={x.start} />, row(x)]) : []),
+              <PraharHead key={i} i={i} from={part.from} to={part.to} items={items} open={shown} onToggle={() => setOpen(open === i ? null : i)} more={i === 2 && sleep && `sleep at ${clock(sleep.start)}`} />,
+              ...(shown ? items.flatMap((x, n) => [!only && <Free key={`free-${x.id}`} from={n ? items[n - 1].end : part.from} to={x.start} />, row(x)]) : []),
               open === i && i === 2 && sleep && <Free key="free-sleep" from={items.at(-1)?.end ?? part.from} to={sleep.start} />,
               open === i && i === 2 && sleep && <li key="sleep" className="row"><p className="bead at still"><Times x={sleep} /><i><Icon name="moon" /></i><span><b>Sleep</b><small>{lasting(sleep.end - sleep.start)}</small></span></p></li>,
             ];
           })}
         </ol>
-        <div className="page-foot"><button className="text" onClick={onWays}>Follow only my sadhana</button></div>
+        <Foot only={only} onWays={onWays} />
       </section>
     </div>
   );
@@ -171,13 +178,15 @@ export default function YogAbhyas() {
   const waysOpen = ways && <Ways onClose={() => setWays(false)} />;
   const [changing, setChanging] = useState(null); // changed | rise | room | page | { back }
   const vow = useSankalp('yog');
-  const many = plansIn(plan).length > 1;
+  // Following only the sadhana, it is the same page with only the chosen practices in the day.
+  const only = followOf(plan, day) === 'sadhana';
+  const many = !only && plansIn(plan).length > 1;
   const choose = many && <button className="plan-pick" onClick={() => setPlans(true)}>{usingOf(plan).name}<Icon name="down" /></button>;
   const chooser = plans && <PlansDialog make={false} onClose={() => setPlans(false)} />;
   if (s.auth === 'starting' || (s.auth === 'in' && !s.ready && !s.problem)) return <Waiting />;
   if (asks(plan)) return <AskWay />;
-  if (followOf(plan, day) === 'sadhana') return <OnlyToday vow={vow} ahead={vow.state !== 'on'} />;
-  if (!plan.yog.length) {
+  if (only && !sitsOf(plan, day).length) return <><NoSadhana onWays={() => setWays(true)} />{waysOpen}</>;
+  if (!only && !plan.yog.length) {
     return (
       <>
         {many && <div className="desk wide">{choose}</div>}
@@ -190,17 +199,19 @@ export default function YogAbhyas() {
       </>
     );
   }
-  if (vow.state !== 'on') return <><Ahead s={vow} choose={choose} onWays={() => setWays(true)} />{chooser}{waysOpen}</>;
+  if (vow.state !== 'on') return <><Ahead s={vow} only={only} choose={choose} onWays={() => setWays(true)} />{chooser}{waysOpen}</>;
   const { base, end, live: whole } = dayNow(plan, day, min);
   // On a first day begun in the middle, what came before is left out, unless it was lived anyway.
-  const before = base.filter((y) => beforeBegan(vow.v, key, y) && !isDone(y, day) && !isDoing(y, day, min));
-  const live = whole.filter((y) => !before.some((z) => z.id === y.id));
-  const now = { key, min, day, live, base: base.filter((y) => !before.includes(y)) };
-  const changes = day.live || {};
-  const sleep = sleepOf(plan);
-  const bed = sleep ? Math.max(sleep.start, ...live.map((x) => x.end)) : Infinity;
   const here = praharAt(min, plan.starts);
-  const front = inFront(live, day, min, { bed, here });
+  // Only the sadhana: a practice without a time of its own still has its whole part of the day.
+  const before = base.filter((y) => beforeBegan(vow.v, key, y) && (!only || isTime(y.at) || y.prahar < here) && !isDone(y, day) && !isDoing(y, day, min));
+  const live = whole.filter((y) => !before.some((z) => z.id === y.id));
+  const lived = only ? { ...plan, sleep: null } : plan; // the hours of sleep belong to the whole day
+  const now = { key, min, day, live, plan: lived, base: base.filter((y) => !before.includes(y)) };
+  const changes = day.live || {};
+  const sleep = sleepOf(lived);
+  const bed = sleep ? Math.max(sleep.start, ...live.map((x) => x.end)) : Infinity;
+  const front = inFront(live, day, min, { bed, here, waits: only });
   const { x } = front;
   const parts = arcs(plan, live, day);
   const sits = parts.reduce((a, p) => a + p.sits, 0);
@@ -208,11 +219,11 @@ export default function YogAbhyas() {
   const complete = sits > 0 && kept === sits;
   const saved = x && savedSitting(key, x.id);
   const blocks = x?.seq ? plan.sequences.find((q) => q.id === x.seq).blocks.filter((b) => b.steps.length) : [];
-  const [when, length] = x ? telling(front, now) : [];
+  const [when, length] = x ? telling(front, now, only) : [];
   const out = wayOut(base, changes, end, min);
   const away = base.filter((y) => !whole.some((z) => z.id === y.id));
   const shifted = Object.values(changes).some((c) => (c.at != null || c.more || c.skip) && c.f == null);
-  const late = roseLate(live, day, min);
+  const late = (!only || live.length > 1) && roseLate(live, day, min); // one practice alone only has to be begun
   const page = plan.page || {};
   const usual = () => setDay(key, { up: min });
   const asPlanned = () => setToday(key, Object.fromEntries(Object.entries(changes).filter(([, c]) => c.s != null).map(([id, c]) => [id, { s: c.s, ...(c.f != null && { f: c.f }) }])), 'Today is as you planned it');
@@ -230,7 +241,7 @@ export default function YogAbhyas() {
             <>
               <p>{clock(min)}</p>
               <h1>A fresh start</h1>
-              <small>Your day was set for {clock(live[0].start)}</small>
+              <small>{only ? 'It' : 'Your day'} was set for {clock(live[0].start)}</small>
             </>
           ) : x ? (
             <>
@@ -254,7 +265,7 @@ export default function YogAbhyas() {
             {x && (x.seq ? <Link className="btn" to={`/sit/day-${x.id}`}>Begin {x.name}</Link> : <button className="btn" onClick={usual}>Keep my times</button>)}
           </div>
         ) : x ? <div className="act"><Acts front={front} now={now} saved={saved} onSheet={setSheet} /></div>
-          : <Rest day={day} dayKey={key} kept={kept} sits={sits} open={front.open} onOpen={open} tomorrow={basePlan(plan.yog, plan.starts)[0]} />}
+          : <Rest day={day} dayKey={key} kept={kept} sits={sits} open={front.open} onOpen={open} tomorrow={basePlan(only ? sitsOf(plan, day) : plan.yog, plan.starts)[0]} />}
         {x && complete && <p className="complete">Today’s sadhana is complete.</p>}
         {x && front.open.length > 0 && (
           <button className="still-open" onClick={() => open(front.open[0])}>
@@ -267,8 +278,8 @@ export default function YogAbhyas() {
         {x && <Yesterday path="yog" />}
       </section>
 
-      <section className="thread" aria-label="Your day">
-        <header><h2>Today</h2>{choose}</header>
+      <section className="thread" aria-label={only ? 'Your sadhana' : 'Your day'}>
+        <header><h2>{only ? 'My sadhana' : 'Today'}</h2>{choose}</header>
         <JustToday />
         {out?.over >= SLIGHT && (
           <p className="trouble">
@@ -281,7 +292,11 @@ export default function YogAbhyas() {
             const slept = i === 2 && sleep && bed < sleep.end && (
               <li key="sleep" className="row"><p className="bead at still"><Times x={{ start: bed, end: sleep.end }} /><i><Icon name="moon" /></i><span><b>Sleep</b><small>{lasting(sleep.end - bed)}{bed > sleep.start && `, moved from ${clock(sleep.start)}`}</small></span></p></li>
             );
-            return <Prahar key={i} i={i} shown={(unfolded ?? here) === i} onToggle={() => setUnfolded((unfolded ?? here) === i ? -1 : i)} sleepAt={i === 2 && sleep && bed < sleep.end && bed} part={part} items={live.filter((y) => y.prahar === i)} now={now} front={x} here={here} sleep={slept} onOpen={open} />;
+            const items = live.filter((y) => y.prahar === i);
+            if (only && !items.length) return null;
+            // Few practices are all in sight, and a tap folds one part away. A whole day opens one part at a time.
+            const shown = only ? unfolded !== i : (unfolded ?? here) === i;
+            return <Prahar key={i} i={i} only={only} shown={shown} onToggle={() => setUnfolded(only ? (shown ? i : null) : shown ? -1 : i)} sleepAt={i === 2 && sleep && bed < sleep.end && bed} part={part} items={items} now={now} front={x} here={here} sleep={slept} onOpen={open} />;
           })}
         </ol>
         {before.length > 0 && <p className="mut">{new Intl.ListFormat('en-GB').format(before.map((y) => y.name))} came before you began, so {before.length > 1 ? 'they join' : 'it joins'} tomorrow.</p>}
@@ -291,7 +306,7 @@ export default function YogAbhyas() {
             {shifted && <button className="text" onClick={asPlanned}>Put today back as planned</button>}
           </div>
         )}
-        <div className="page-foot"><button className="text" onClick={() => setChanging('tiers')}>Set A, B and C</button><button className="text" onClick={() => setChanging('page')}>Arrange this page</button><button className="text" onClick={() => setWays(true)}>Follow only my sadhana</button></div>
+        <Foot only={only} onWays={() => setWays(true)}><button className="text" onClick={() => setChanging('tiers')}>Set A, B and C</button><button className="text" onClick={() => setChanging('page')}>Arrange this page</button></Foot>
       </section>
       {chooser}
       {waysOpen}

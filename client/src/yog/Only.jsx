@@ -2,30 +2,24 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { practicesIn } from '../../../shared/breath.js';
-import { PRAHARS, clock, hhmm, isTime, lasting, onDay, praharAt } from '../../../shared/day.js';
-import { arcs, isDone } from '../../../shared/follow.js';
-import { bare, choices, dropOnly, followDay, followOf, followOnly, nextSit, nudgeOnly, onlyNow, onlyOf, timeOnly, toPrahar } from '../../../shared/only.js';
+import { PRAHARS, basePlan, clock, hhmm, isTime, lasting } from '../../../shared/day.js';
+import { bare, choices, dropOnly, followDay, followOf, followOnly, nudgeOnly, onlyOf, timeOnly, toPrahar, weighOnly } from '../../../shared/only.js';
 import { usingOf } from '../../../shared/plans.js';
-import { leftOf } from '../../../shared/some.js';
-import { LEVELS } from '../../../shared/track.js';
+import { TIERS, tierOf } from '../../../shared/refit.js';
 import { Dialog } from '../account/ui.jsx';
 import Icon from '../Icon.jsx';
-import { newId, rechoose, setDay, setToday } from '../lib/marks.js';
-import { savedSitting } from '../lib/paused.js';
+import { newId, rechoose, setDay } from '../lib/marks.js';
 import { changePlan, getSession, useSession, useToday, whenIn } from '../lib/session.js';
-import { DayLine, WaitingActs, waitingWords } from '../sankalp/bits.jsx';
-import Yesterday from '../ui/Yesterday.jsx';
 import { Empty, toast } from '../ui/bits.jsx';
 import { Pick } from '../ui/numbers.jsx';
-import { SitCircle } from './DayCircle.jsx';
 import { Ask, Panel } from './Part.jsx';
-import { Rest } from './Rest.jsx';
-import { TodaySheet, leaveOut } from './Today.jsx';
 import { Time } from './Item.jsx';
-import { blockName, changeOnly, faceOf } from './sequences.js';
+import { Times } from './PraharHead.jsx';
+import { TierPick } from './Refit.jsx';
+import { changeOnly, faceOf } from './sequences.js';
 
 const WAYS = [
-  { id: 'sadhana', name: 'Only my sadhana', about: 'One practice or several, and nothing else. Times are up to you.', hint: 'Good to begin with' },
+  { id: 'sadhana', name: 'Only my sadhana', about: 'One practice or several, each with its hours, and nothing else.', hint: 'Good to begin with' },
   { id: 'day', name: 'My whole day', about: 'Practices, meals, work and sleep, each at its time.' },
 ];
 const nameOf = (id) => WAYS.find((w) => w.id === id).name;
@@ -145,141 +139,45 @@ export function JustToday() {
   return <p className="just-today"><span>{nameOf(followOf(plan, day))}, for today</span><button type="button" className="text" onClick={() => justToday(key, null)}>Back to {nameOf(followOf(plan)).toLowerCase()}</button></p>;
 }
 
-const howLong = (x) => `${isTime(x.at) ? `${clock(onDay(x.at, ['00:00']))}, ` : ''}${lasting(x.dur)}`;
+// The chosen practices with their hours, as they fall on a day when nothing has moved.
+const laid = (plan) => { const all = onlyOf(plan); return [...basePlan(all.filter((x) => !x.empty), plan.starts), ...all.filter((x) => x.empty)]; };
+const hours = (x) => `${clock(x.start)} to ${clock(x.end)}`;
 
-function Acts({ front, saved, onOpen }) {
-  const { x, how } = front;
-  const ahead = how === 'next';
-  return (
-    <div className="act">
-      <Link className={`btn${ahead ? '' : ' main'}`} to={`/sit/day-${x.id}`}><Icon name="play" />{saved ? 'Continue' : ahead ? 'Begin early' : 'Begin'}</Link>
-      {how === 'doing' && <button className="btn" onClick={() => onOpen(x)}>I have finished</button>}
-    </div>
-  );
-}
-function telling({ x, how }, day) {
-  if (how === 'doing') return `Since ${clock(day.live[x.id].s)}`;
-  if (how === 'waits') return 'It waits for you';
-  if (how === 'next') return x.timed ? `At ${clock(x.start)}` : `In ${PRAHARS[x.prahar].name}`;
-  return x.timed ? `Any time from ${clock(x.start)}` : PRAHARS[x.prahar].name;
-}
-
-// Today, with only the chosen practices in it. `ahead` is the page before its sankalp begins.
-export function OnlyToday({ vow, ahead }) {
-  const { plan } = useSession();
-  const { key, min, day } = useToday();
-  const [sheet, setSheet] = useState(null);
-  const [ways, setWays] = useState(false);
-  const { base, live: all } = onlyNow(plan, day);
-  const live = ahead ? base : all;
-  const page = plan.page || {};
-  const foot = <div className="page-foot"><Link className="text" to="/yog/customise">Change my sadhana</Link><button className="text" onClick={() => setWays(true)}>Follow my whole day</button></div>;
-  if (!base.length) {
-    return (
-      <>
-        <Empty title="Choose your sadhana" to="/yog/customise" act="Choose a practice">One practice is enough. A few minutes that you truly keep is a real beginning.</Empty>
-        <div className="desk only-foot"><button className="text" onClick={() => setWays(true)}>Follow my whole day instead</button></div>
-        {ways && <Ways onClose={() => setWays(false)} />}
-      </>
-    );
-  }
-  const front = nextSit(live, day, min, praharAt(min, plan.starts));
-  const { x } = front;
-  const kept = live.filter((y) => day.yog?.[y.id] > 0).length;
-  const complete = live.length > 0 && kept === live.length;
-  const parts = arcs(plan, live, day);
-  const away = base.filter((y) => !live.includes(y));
-  const now = { key, min, day, live, base };
-  const seqOf = (y) => plan.sequences.find((q) => q.id === y.seq);
-  const blocks = x ? seqOf(x).blocks.filter((b) => b.steps.length) : [];
-  const [when, title, text] = ahead ? waitingWords(vow) : x ? [telling(front, day), x.name, lasting(x.dur)] : [kept ? `${kept} of ${live.length} practices` : 'The day is done', complete ? 'All is lit' : 'Rest well', complete ? 'Let it rest in you' : 'Tomorrow is a fresh morning'];
-  const open = (y) => setSheet({ x: y, how: 'about' });
-  const opened = sheet && live.find((y) => y.id === sheet.x.id);
-  const back = (y) => { const { [y.id]: { skip: _s, rest: _r, ...c }, ...rest } = day.live; setToday(key, { ...rest, ...(Object.keys(c).length && { [y.id]: c }) }, `${y.name} is back`); };
-
-  const row = (y) => {
-    const level = day.yog?.[y.id];
-    const finished = isDone(y, day);
-    const left = finished ? leftOf(seqOf(y), y.id, day).length : 0;
-    const about = [level != null ? LEVELS[level].name : howLong(y), left > 0 && `${left} ${left === 1 ? 'part' : 'parts'} left`, !finished && !ahead && y === x && front.how === 'doing' && 'going on'].filter(Boolean).join(', ');
-    const inside = <><i><Icon name={faceOf(seqOf(y))} /></i><span><b>{y.name}</b><small>{about}</small></span></>;
-    return (
-      <li key={y.id} className="row">
-        {ahead ? <Link className="bead" to={`/sit/day-${y.id}`}>{inside}<Icon name="play" /></Link>
-          : <button type="button" className={`bead${finished ? ' done' : ''}${y === x ? ' front' : ''}`} onClick={() => open(y)}>{inside}{finished && level > 0 && <Icon name="check" />}</button>}
-      </li>
-    );
-  };
-  return (
-    <div className={`desk abhyas only${page.first === 'list' ? ' list-first' : ''}`}>
-      <section className="present" aria-label="Now">
-        {!ahead && <DayLine path="yog" />}
-        {!ahead && page.why && plan.why && <p className="whyline"><span>Why you began</span>{plan.why}</p>}
-        <SitCircle items={live} kept={(y) => day.yog?.[y.id] > 0} front={ahead ? null : x}>
-          <p>{when}</p>
-          <h1 className={title.length > (ahead ? 11 : 13) ? 'long' : ''}>{title}</h1>
-          <small>{text}</small>
-        </SitCircle>
-        {ahead ? <div className="act"><WaitingActs path="yog" s={vow} /></div> : (
-          <>
-            {x && blocks.length > 1 && <p className="made-of">{blocks.map(blockName).join(', ')}</p>}
-            {x?.note && <p className="mind">{x.note}</p>}
-            {x ? <Acts front={front} saved={savedSitting(key, x.id)} onOpen={open} /> : <Rest day={day} dayKey={key} tomorrow={base[0]} />}
-            {front.open.length > 0 && (
-              <button className="still-open" onClick={() => open(front.open[0])}>
-                <Icon name={PRAHARS[front.open[0].prahar].id} />
-                <span>{front.open[0].name} waits for you{front.open.length > 1 && `, and ${front.open.length - 1} more`}</span>
-                <Icon name="next" />
-              </button>
-            )}
-            {x && <Yesterday path="yog" />}
-          </>
-        )}
-      </section>
-      <section className="thread" aria-label="Your sadhana">
-        <header><h2>My sadhana</h2>{!ahead && <span className="mut">{kept} of {live.length}</span>}</header>
-        <JustToday />
-        {PRAHARS.map((p, i) => {
-          const items = live.filter((y) => y.prahar === i);
-          return items.length > 0 && (
-            <div key={p.id} className={`own-part${parts[i].lit ? ' lit' : ''}`}>
-              <h3><Icon name={p.id} />{p.name}{parts[i].lit && <em>Lit</em>}</h3>
-              <ol className="beads">{items.map(row)}</ol>
-            </div>
-          );
-        })}
-        {!ahead && away.map((y) => <p key={y.id} className="mut">{y.name} is left out today. <button className="text" onClick={() => back(y)}>Bring it back</button></p>)}
-        {foot}
-      </section>
-      {ways && <Ways onClose={() => setWays(false)} />}
-      {opened && <TodaySheet only sheet={{ ...sheet, x: opened }} now={now} saved={savedSitting(key, opened.id)} onLeave={() => leaveOut(now, opened)} onClose={() => setSheet(null)} />}
-    </div>
-  );
-}
+// Nothing chosen yet.
+export const NoSadhana = ({ onWays }) => (
+  <>
+    <Empty title="Choose your sadhana" to="/yog/customise" act="Choose a practice">One practice is enough. A few minutes that you truly keep is a real beginning.</Empty>
+    <div className="desk only-foot"><button className="text" onClick={onWays}>Follow my whole day instead</button></div>
+  </>
+);
 
 function OnlyPanel({ x, same, onClose }) {
   const [open, setOpen] = useState('when');
   const flip = (id) => () => setOpen(open === id ? '' : id);
   const own = isTime(x.at);
   const i = same.findIndex((y) => y.id === x.id);
-  const opening = () => hhmm(onDay(getSession().plan.starts[x.prahar], ['00:00']));
+  const opening = () => (x.empty ? getSession().plan.starts[x.prahar] : hhmm(x.start));
   return (
-    <Panel title={x.name} sub={`${PRAHARS[x.prahar].name}, ${howLong(x)}`} onClose={onClose}>
+    <Panel title={x.name} sub={x.empty ? PRAHARS[x.prahar].name : `${PRAHARS[x.prahar].name}, ${hours(x)}`} onClose={onClose}>
       <div className="open-practice">
         <Link className="btn main" to={`/yog/customise/${x.seq}`}>Open the practice</Link>
         <p className="mut">{x.empty ? 'It has no parts yet.' : `${lasting(x.dur)}, set by its parts.`}</p>
       </div>
-      <Ask q="When?" answer={`${PRAHARS[x.prahar].name}${own ? `, ${clock(onDay(x.at, ['00:00']))}` : ', any time'}`} open={open === 'when'} onOpen={flip('when')}>
+      <Ask q="When?" answer={`${PRAHARS[x.prahar].name}${x.empty ? '' : `, ${hours(x)}`}`} open={open === 'when'} onOpen={flip('when')}>
         <Pick label="Part of the day" value={x.prahar} options={PRAHARS.map((p, n) => ({ id: n, name: p.name }))} onPick={(p) => p !== x.prahar && changeOnly((q) => toPrahar(q, x.id, p))} />
-        <Pick label="A time, if you want one" value={own} options={[{ id: false, name: 'Any time' }, { id: true, name: 'At a time' }]} onPick={(yes) => yes !== own && changeOnly((q) => timeOnly(q, x.id, yes ? opening() : null))} />
+        <Pick label="A time, if you want one" value={own} options={[{ id: false, name: 'After what comes before' }, { id: true, name: 'At a time' }]} onPick={(yes) => yes !== own && changeOnly((q) => timeOnly(q, x.id, yes ? opening() : null))} />
         {own && <Time label="From" value={x.at} onChange={(t) => changeOnly((q) => timeOnly(q, x.id, t))} />}
-        {own && <p className="mut">It never makes you late. The practice waits for you.</p>}
-        {same.length > 1 && (
+        {!own && <p className="mut">The first practice opens with {PRAHARS[x.prahar].name}, and each one follows the one before it.</p>}
+        {!own && same.length > 1 && (
           <div className="act near">
             <button type="button" className="btn" disabled={!i} onClick={() => changeOnly((q) => nudgeOnly(q, x.id, -1))}><Icon name="up" />Earlier</button>
             <button type="button" className="btn" disabled={i === same.length - 1} onClick={() => changeOnly((q) => nudgeOnly(q, x.id, 1))}><Icon name="down" />Later</button>
           </div>
         )}
+      </Ask>
+      <Ask q="How much does it matter?" answer={`${tierOf(x)}, ${TIERS.find((t) => t.id === tierOf(x)).name.toLowerCase()}`} open={open === 'tier'} onOpen={flip('tier')}>
+        <TierPick name={x.name} value={tierOf(x)} onPick={(t) => changeOnly((q) => weighOnly(q, x.id, t))} />
+        <p className="mut">{TIERS.find((t) => t.id === tierOf(x)).about}.</p>
       </Ask>
       <footer><button type="button" className="quiet red" onClick={() => { onClose(); changeOnly((q) => dropOnly(q, x.id), `${x.name} is out of your sadhana`); }}>Remove from my sadhana</button></footer>
     </Panel>
@@ -291,7 +189,7 @@ export function OnlyCustomise({ onAdd, children }) {
   const { plan } = useSession();
   const [params, setParams] = useSearchParams();
   const [ways, setWays] = useState(false);
-  const list = onlyOf(plan);
+  const list = laid(plan);
   const opened = list.find((x) => x.id === params.get('open'));
   const full = list.filter((x) => !x.empty);
   return (
@@ -308,8 +206,8 @@ export function OnlyCustomise({ onAdd, children }) {
                 const n = practicesIn(q).length;
                 return (
                   <li key={x.id}>
-                    <button type="button" className="bead" aria-current={opened?.id === x.id || undefined} onClick={() => setParams({ open: x.id }, { replace: true, preventScrollReset: true })}>
-                      <i><Icon name={faceOf(q)} /></i><span><b>{x.name}</b><small>{x.empty ? 'Not begun yet' : `${howLong(x)}${n > 1 ? `, ${n} parts` : ''}`}</small></span><Icon name="next" />
+                    <button type="button" className={`bead${x.empty ? '' : ' at'}`} aria-current={opened?.id === x.id || undefined} onClick={() => setParams({ open: x.id }, { replace: true, preventScrollReset: true })}>
+                      {!x.empty && <Times x={x} />}<i><Icon name={faceOf(q)} /></i><span><b>{x.name}</b><small>{x.empty ? 'Not begun yet' : `${lasting(x.dur)}${n > 1 ? `, ${n} parts` : ''}`}</small></span><Icon name="next" />
                     </button>
                   </li>
                 );
@@ -320,7 +218,7 @@ export function OnlyCustomise({ onAdd, children }) {
         <div className="page-foot"><button type="button" className="text" onClick={() => setWays(true)}>Follow my whole day</button></div>
         {children}
       </div>
-      {opened && <OnlyPanel key={opened.id} x={opened} same={list.filter((x) => x.prahar === opened.prahar)} onClose={() => setParams({}, { replace: true, preventScrollReset: true })} />}
+      {opened && <OnlyPanel key={opened.id} x={opened} same={onlyOf(plan).filter((x) => x.prahar === opened.prahar)} onClose={() => setParams({}, { replace: true, preventScrollReset: true })} />}
       {ways && <Ways onClose={() => setWays(false)} />}
     </div>
   );

@@ -12,8 +12,9 @@ export const isDoing = (x, day, min) => {
 
 // The one thing to show, and how it stands:
 //   doing | now | next | open (a practice whose time went by) | rest (the day is over)
+// `waits`: a practice from an earlier part of the day is shown before the next one, for whoever follows only the sadhana.
 // Sadhana comes first: a practice still open in this part of the day stays in front of its tasks, except a fixed one.
-export function inFront(live, day, min, { bed = Infinity, here } = {}) {
+export function inFront(live, day, min, { bed = Infinity, here, waits } = {}) {
   const left = live.filter((x) => !isDone(x, day));
   const doing = left.filter((x) => isDoing(x, day, min)).sort((a, b) => day.live[b.id].s - day.live[a.id].s)[0];
   const open = left.filter((x) => x.seq && x.end <= min && x !== doing);
@@ -23,7 +24,7 @@ export function inFront(live, day, min, { bed = Infinity, here } = {}) {
   const now = due.find((x) => x.seq) || due.at(-1);
   if (now?.seq || now?.pin) return pick(now, 'now');
   if (min >= bed) return { x: null, how: 'rest', open };
-  const late = open.find((x) => x.prahar === here);
+  const late = open.find((x) => x.prahar === here) || (waits && open[0]);
   if (late) return pick(late, 'open');
   if (now) return pick(now, 'now');
   const next = left.find((x) => x.start > min);

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { PRAHARS, addDays, basePlan, clock, dateKey, lasting } from '../../../shared/day.js';
+import { addDays, basePlan, clock, dateKey, lasting } from '../../../shared/day.js';
 import { LENGTHS, LONGEST, earlier, lastDay, lastOfMonths, lengthOf, litDays, sankalpOf, stateOf } from '../../../shared/sankalp.js';
 import { PATHS } from '../../../shared/track.js';
 import { followOf, sitsOf } from '../../../shared/only.js';
@@ -35,8 +35,7 @@ function Lamps({ paths }) {
 function holds(plan, p) {
   if (p === 'gyan') return plan.gyan.map((x) => ({ id: x.id, name: x.name }));
   if (p === 'charya') return plan.charya.toSorted((a, b) => !!b.core - !!a.core).map((x) => ({ id: x.id, name: x.name, note: x.core && 'Core' }));
-  if (followOf(plan) === 'sadhana') return sitsOf(plan).map((x) => ({ id: x.id, name: x.name, note: `${PRAHARS[x.prahar].name}, ${lasting(x.dur)}` }));
-  return basePlan(plan.yog, plan.starts).filter((x) => x.seq).map((x) => ({ id: x.id, name: x.name, note: `${clock(x.start)}, ${lasting(x.dur)}` }));
+  return basePlan(followOf(plan) === 'sadhana' ? sitsOf(plan) : plan.yog, plan.starts).filter((x) => x.seq).map((x) => ({ id: x.id, name: x.name, note: `${clock(x.start)}, ${lasting(x.dur)}` }));
 }
 const inShort = (list) => `${list.slice(0, 2).map((x) => x.name).join(', ')}${list.length > 2 ? `, and ${list.length - 2} more` : ''}`;
 const FEW = 5;
