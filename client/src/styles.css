@@ -683,6 +683,19 @@ dialog .room { margin: 16px 0 4px; font-size: 14.5px; }
 .nadi.soon i { border-style: solid; box-shadow: 0 0 18px var(--light); }
 .nadi.open { color: var(--light); }
 .nadi.open i { border-color: var(--light); box-shadow: 0 0 26px color-mix(in srgb, var(--light), transparent 40%); }
+.ball-count.quick { animation: none; }
+.ball-count.naag { top: calc(var(--ball-y) + var(--ball-r) * .42); font-size: clamp(30px, calc(var(--ball-r) * .32), 58px); font-weight: 600; text-shadow: 0 0 10px #000, 0 0 22px #000; }
+.ball-count.pranoday { left: calc(var(--ball-x) - var(--ball-r) * .82); top: calc(var(--ball-y) + var(--ball-r) * .1); font-size: clamp(36px, calc(var(--ball-r) * .4), 68px); }
+.strokes { display: flex; justify-content: center; gap: 26px; }
+.strokes div { width: clamp(104px, 30vw, 150px); color: #7d7f88; }
+.strokes b { display: block; font-size: clamp(32px, 9vw, 46px); font-weight: 700; letter-spacing: -.03em; line-height: 1.15; }
+.strokes i { display: block; height: 8px; margin-top: 8px; border-radius: 4px; background: #ffffff24; overflow: hidden; }
+.strokes u { display: block; height: 100%; border-radius: 4px; background: currentColor; transform: scaleX(0); transform-origin: left; }
+.strokes .on { color: #ffe2b2; }
+.strokes .out.on { color: #ff7a3c; }
+.strokes .by-itself b { font-weight: 500; }
+.ball-word .tally { font-size: 20px; font-weight: 600; letter-spacing: 0; color: var(--soft); font-variant-numeric: tabular-nums; }
+.tally b { color: #fff; font-size: 1.35em; }
 .breathbeads { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; max-width: 340px; }
 .breathbeads i { width: 9px; height: 9px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px #6b5a50; transition: background .6s, box-shadow .6s; }
 .breathbeads .done { background: var(--yog); box-shadow: none; }
@@ -694,18 +707,22 @@ dialog .room { margin: 16px 0 4px; font-size: 14.5px; }
   .ball-word { inset: 72px 0 52px 50%; align-content: center; gap: 8px; }
   .ball-word p { font-size: 30px; }
   .ball-foot { left: 50%; padding-bottom: 14px; }
+  .tally ~ :is(small, .breathbeads) { display: none; }
 }
 
 @media (max-height: 720px) and (orientation: portrait) {
   .ball-word { gap: 9px; }
-  .nadis ~ .breathbeads { display: none; }
+  :is(.nadis, .strokes) ~ :is(.breathbeads, small) { display: none; }
 }
 /* The controls need the room of what stands above them */
 @media (max-height: 980px) {
-  .sit:has(.nadis):has(.tools) :is(.breathbeads, .place) { display: none; }
+  .sit:has(.nadis, .strokes):has(.tools) :is(.breathbeads, .place, .tally ~ small) { display: none; }
 }
 @media (max-height: 800px) {
   .sit:has(.tools) .nadis { display: none; }
+}
+@media (max-height: 720px) {
+  .sit:has(.strokes):has(.tools) .tally { display: none; }
 }
 
 /* Charya */

@@ -18,7 +18,7 @@ export const COUNTS = [4, 5, 6, 8, 10, 12];
 export const LEAST = 4;
 export const byCount = (n) => [n, n * 4, n * 2];
 export const isByCount = ([a, b, c]) => b === a * 4 && c === a * 2;
-export const EMPTY = 2; // after every breath out it is held out for this long. It is not counted in the ratio
+export const EMPTY = 2; // after every breath out it is held out for this long. It is not counted in the ratio. A person's own breath may have another
 
 export const ratioText = ([a, b, c]) => {
   const r = (n) => String(Math.round((n / a) * 10) / 10);
@@ -38,11 +38,29 @@ export const blockOf = (kind) => BLOCKS.find((b) => b.id === kind) || BLOCKS[1];
 
 // Fast breaths: seconds in, seconds out. No breath in means it comes by itself.
 export const FAST = [
-  { name: 'Kapalbhati', in: 0, out: 0.5 },
-  { name: 'Bhastrika', in: 0.5, out: 0.5 },
-  { name: 'Naag Swas', in: 1, out: 1 },
-  { name: 'Pranoday', in: 1, out: 1 },
+  { name: 'Kapalbhati', way: 'kapalbhati', in: 0, out: 0.5 },
+  { name: 'Bhastrika', way: 'bhastrika', in: 0.5, out: 0.5 },
+  { name: 'Naag Swas', way: 'naag', in: 3, out: 3 },
+  { name: 'Pranoday', way: 'pranoday', in: 2, out: 3 },
 ];
+// How it is done, and so which figure is seen. A person may give it a name of their own, and older ones hold only a name.
+export const wayOf = (st) => st.fast.way || FAST.find((f) => f.name === st.name)?.way || 'own';
+
+// Only the breath out is work, and the breath in comes by itself: always in Pranoday, and wherever it has no time of its own.
+export const freeIn = (s) => !s.in || s.way === 'pranoday';
+// Where a round of fast breaths is, `into` seconds after it began: `n` breaths are over, and this one is on its way in or
+// out. A breath that comes in by itself takes its time from the breath out, so there is one timer for both.
+export function strokeAt(s, into) {
+  const len = s.in + s.out;
+  const n = Math.min(s.reps - 1, Math.floor(into / len + 1e-9));
+  const t = Math.min(len, Math.max(0, into - n * len));
+  if (!s.in) {
+    const out = s.out * 0.55;
+    return { n, left: len - t, ...(t < out ? { k: 'out', f: t / out } : { k: 'in', f: (t - out) / (len - out) }) };
+  }
+  if (s.way === 'pranoday') return t < s.out ? { n, k: 'out', f: t / s.out, left: s.out - t } : { n, k: 'in', f: (t - s.out) / s.in, left: len - t };
+  return t < s.in ? { n, k: 'in', f: t / s.in, left: s.in - t } : { n, k: 'out', f: (t - s.in) / s.out, left: len - t };
+}
 
 // Older sequences were one flat list of practices. Each of those becomes a block of its own.
 export function withBlocks(q) {
@@ -68,20 +86,20 @@ function practiceSteps(st, base) {
   else if (st.fast) {
     const f = st.fast;
     for (let n = 1; n <= f.rounds; n++) {
-      out.push({ ...base, k: 'fast', sec: Math.max(1, f.reps * (f.in + f.out)), n, of: f.rounds, in: f.in, out: f.out, reps: f.reps });
+      out.push({ ...base, k: 'fast', sec: Math.max(1, f.reps * (f.in + f.out)), n, of: f.rounds, in: f.in, out: f.out, reps: f.reps, way: wayOf(st) });
       if (n < f.rounds) rest(f.rest);
     }
   } else if (st.breath) {
-    const { ratio, rounds, matra = 1, alternate = true, sets = 1, rest: gap = 30 } = st.breath;
+    const { ratio, rounds, matra = 1, alternate = true, sets = 1, rest: gap = 30, empty = EMPTY, by } = st.breath;
     const total = rounds * sets;
     for (let n = 1; n <= total; n++) {
-      const side = alternate ? (n % 2 ? 'left' : 'right') : 'both';
-      const other = alternate ? (n % 2 ? 'right' : 'left') : 'both';
+      // `by`: the same way with every breath, such as [right, left] for Surya Bhedi.
+      const [side, other] = by || (alternate ? (n % 2 ? ['left', 'right'] : ['right', 'left']) : ['both', 'both']);
       const at = { ...base, n, of: total };
       out.push({ ...at, k: 'in', sec: ratio[0] * matra, side });
       if (ratio[1] > 0) out.push({ ...at, k: 'hold', sec: ratio[1] * matra });
       out.push({ ...at, k: 'out', sec: ratio[2] * matra, side: other });
-      out.push({ ...at, k: 'empty', sec: EMPTY });
+      if (empty > 0) out.push({ ...at, k: 'empty', sec: empty });
       if (n % rounds === 0 && n < total) rest(gap);
     }
   } else if (st.rounds) {

@@ -13,6 +13,7 @@ const SITTING = 9;
 const LINGER = 4; // a finished picture stays this long, if the quiet is long enough
 const FADE = 0.9;
 const PULSE = 2.4;
+const MANY = 26; // fast breaths are many, and past this they no longer make a practice larger
 const HURRY = 3; // under this no ending can be felt
 
 const clamp = (x) => Math.min(1, Math.max(0, x));
@@ -35,13 +36,14 @@ export function storyOf(steps) {
     if (s.k === 'settle') p.from = at + s.sec;
     else p.steps.push({ ...s, at });
     if (s.of) p.rounds = s.of;
+    if (s.reps) p.breaths = s.reps * s.of;
     at += s.sec;
     p.to = at;
   }
   for (const r of rows) {
     // Counted in rounds when all of them are, and in minutes when not.
     const counted = r.parts.every((p) => p.rounds > 1);
-    r.all = r.parts.map((p) => ({ rounds: p.rounds, amount: counted || r.kind === 'pranayam' ? p.rounds : Math.max(0.5, (p.to - p.from) / 60), flower: p.flower, colour: p.colour }));
+    r.all = r.parts.map((p) => ({ rounds: p.rounds, amount: p.breaths ? Math.min(MANY, p.breaths) : counted || r.kind === 'pranayam' ? p.rounds : Math.max(0.5, (p.to - p.from) / 60), flower: p.flower, colour: p.colour }));
   }
   return { parts, rows, total: at, closing: LAST + WHOLE + (rows.length > 1 ? SITTING : 0) };
 }

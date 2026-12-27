@@ -87,9 +87,9 @@ export function wings(g, box, kind, m, live) { // `live` is the ball
   g.globalAlpha = keep;
 
   // The live ball rests in the heart, and comes back large for the next practice.
-  const rest = { ...m.look, k: 'idle', f: 0, side: null };
+  const rest = { ...m.look, k: 'idle', f: 0, side: null, heart: true };
   const small = 0.26 * (1 + 0.12 * fly), y0 = Y + cy * R;
   if (fly) glow(X, y0, R * 1.3 * fly, LIGHT, 0.6 * fly);
   if (!back) live({ ...box, Y: mix(Y, y0, go), R: R * mix(1, small, go) }, rest, m.dt, t);
-  else live({ ...box, Y: mix(y0, Y, back), R: R * mix(small, 1, back) }, back > 0.5 ? { ...rest, k: 'settle', f: m.look.f } : rest, m.dt, t);
+  else live({ ...box, Y: mix(y0, Y, back), R: R * mix(small, 1, back) }, back > 0.5 ? { ...rest, k: 'settle', f: m.look.f, heart: false } : rest, m.dt, t);
 }

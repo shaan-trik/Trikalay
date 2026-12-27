@@ -129,3 +129,29 @@ test('scores, streaks and growth', () => {
   assert.equal(wholeScore(days['2026-12-24']), 50);
   assert.deepEqual(growth(days, '2026-12-25', (d) => dayScore(d, 'yog')), { now: 50, before: 50, change: 0 });
 });
+
+test('a fast breath knows its way, its count and its time', async () => {
+  const { strokeAt } = await import('../breath.js');
+  const both = { in: 0.6, out: 0.6, reps: 30 };
+  assert.deepEqual([strokeAt(both, 0).k, strokeAt(both, 0).n], ['in', 0]);
+  assert.deepEqual([strokeAt(both, 0.7).k, strokeAt(both, 1.2).k, strokeAt(both, 1.2).n], ['out', 'in', 1]);
+  assert.ok(Math.abs(strokeAt(both, 0.7).left - 0.5) < 1e-9);
+  assert.deepEqual([strokeAt(both, 36).n, strokeAt(both, 36).k], [29, 'out']);
+  const own = { in: 0, out: 0.5, reps: 30 }; // the breath in comes by itself, after the push
+  assert.deepEqual([strokeAt(own, 0).k, strokeAt(own, 0.4).k, strokeAt(own, 0.5).n], ['out', 'in', 1]);
+  assert.ok(Math.abs(strokeAt(own, 0.4).left - 0.1) < 1e-9);
+  const stand = { way: 'pranoday', in: 2, out: 3, reps: 4 }; // it begins with the breath out
+  assert.deepEqual([0, 2.9, 3.1, 5].map((t) => `${strokeAt(stand, t).k}${strokeAt(stand, t).n}`), ['out0', 'out0', 'in0', 'out1']);
+});
+
+test('a breath of their own runs in any ratio, and a fast one keeps its way under any name', async () => {
+  const { stepsOf, wayOf } = await import('../breath.js');
+  const run = (breath) => stepsOf({ blocks: [{ id: 'b', kind: 'pranayam', steps: [{ id: 's', name: 'Mine', kind: 'pranayam', breath }] }] }, 0).map((s) => `${s.k}${s.sec}${s.side || ''}`);
+  assert.deepEqual(run({ own: true, ratio: [5, 0, 7], rounds: 1, alternate: false, empty: 0 }), ['in5both', 'out7both']);
+  assert.deepEqual(run({ own: true, ratio: [4, 7, 8], rounds: 1, alternate: true, empty: 3 }), ['in4left', 'hold7', 'out8right', 'empty3']);
+  assert.deepEqual(run({ own: true, ratio: [4, 0, 8], rounds: 2, by: ['right', 'left'], empty: 0 }), ['in4right', 'out8left', 'in4right', 'out8left']); // Surya Bhedi
+  assert.deepEqual(run({ ratio: [4, 16, 8], rounds: 1 }).at(-1), 'empty2');
+  assert.equal(wayOf({ name: 'Naag Swas', fast: { in: 1, out: 1 } }), 'naag');
+  assert.equal(wayOf({ name: 'Fire', fast: { way: 'bhastrika', in: 2, out: 2 } }), 'bhastrika');
+  assert.equal(wayOf({ name: 'Fire', fast: { in: 2, out: 2 } }), 'own');
+});
