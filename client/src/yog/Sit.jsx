@@ -3,7 +3,8 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { long, practicesIn, seconds, stepsOf } from '../../../shared/breath.js';
 import { PRAHARS, clock, lasting, roomAfter } from '../../../shared/day.js';
 import { figureName, momentAt, openingOf, storyOf } from '../../../shared/figure.js';
-import { arcs, start as startNow, wayOut } from '../../../shared/follow.js';
+import { arcs, isDone, start as startNow, wayOut } from '../../../shared/follow.js';
+import { leftOf, onlyParts, partIds, satTo } from '../../../shared/some.js';
 import Icon from '../Icon.jsx';
 import { maySleep, stayAwake } from '../lib/awake.js';
 import { linksOfSounds } from '../lib/sounds.js';
@@ -15,6 +16,7 @@ import { changeDay, get, useSession, useToday, whenIn } from '../lib/session.js'
 import { createSitting } from '../lib/sitting.js';
 import { Broken, Levels, Waiting, toast } from '../ui/bits.jsx';
 import { Pick } from '../ui/numbers.jsx';
+import Choose from './Choose.jsx';
 import Figure from './Figure.jsx';
 import { dayNow, stepOf } from './sequences.js';
 
@@ -104,7 +106,20 @@ function Sitting({ seq, entry, care, settle, back, trial }) {
   const run = useRef(null);
   const began = useRef(min);
   const ended = useRef(null);
-  const steps = useMemo(() => stepsOf(seq, settle), [seq, settle]);
+  const over = useRef(false); // no place is kept once it has ended
+  const all = useMemo(() => partIds(seq), [seq]);
+  // What stopped earlier today comes first, then what is still left of it, and otherwise the whole practice.
+  const [kept] = useState(() => {
+    const p = entry && savedSitting(key, entry.id);
+    return p && p.at > 20 && p.at < p.total - 10 && (p.parts || all).every((x) => all.includes(x)) ? p : null;
+  });
+  const [rest] = useState(() => (entry ? leftOf(seq, entry.id, day) : []));
+  const [again] = useState(() => !!entry && isDone(entry, day)); // sat before today: its time in the day stays as it was
+  const [chosen, setChosen] = useState(() => kept?.parts || (rest.length ? rest : all));
+  const [some, setSome] = useState(false); // the choice of parts is open
+  const skipped = useRef([]);
+  const ids = chosen.length ? chosen : all;
+  const steps = useMemo(() => stepsOf(onlyParts(seq, ids), settle), [seq, settle, chosen]);
   // For each practice of counted breath: how many, and the parts of one breath.
   const breaths = useMemo(() => {
     const out = {};
@@ -141,21 +156,19 @@ function Sitting({ seq, entry, care, settle, back, trial }) {
   const line = useRef([]);
   const story = useMemo(() => storyOf(steps), [steps]);
   const ball = useRef(null);
-  ball.current ||= { k: 'idle', f: 0, up: true, cut: 0, m: openingOf(story) };
+  ball.current ||= { k: 'idle', f: 0, up: true, cut: 0 };
+  if (phase === 'before' && ball.current.of !== story) Object.assign(ball.current, { of: story, m: openingOf(story) });
   const files = useRef({});
   const total = seconds(steps);
-  const [left] = useState(() => {
-    const p = entry && savedSitting(key, entry.id);
-    return p && p.total === total && p.at > 20 && p.at < total - 10 ? p : null;
-  });
+  const left = kept && kept.total === total && String(kept.parts || all) === String(ids) ? kept : null;
   const counted = steps.some((x) => x.k === 'in');
   const breath = steps.some((x) => x.k === 'hold' || x.k === 'fast');
   const strained = entry && breath && Object.keys(days).sort().reverse().flatMap((k) => (days[k].sat || []).toReversed()).find((x) => x.seq === seq.id && x.feel)?.feel === 'strained';
-  const [loaded, setLoaded] = useState(!steps.some((s) => s.voice || s.music));
+  const [loaded, setLoaded] = useState(() => !stepsOf(seq, settle).some((s) => s.voice || s.music));
 
   useEffect(() => {
     pauseAudio();
-    const need = [...new Set(steps.flatMap((s) => [s.voice, s.music]).filter(Boolean))];
+    const need = [...new Set(stepsOf(seq, settle).flatMap((s) => [s.voice, s.music]).filter(Boolean))];
     const mine = need.some((k) => k.startsWith('my:')) ? linksOfSounds() : {};
     Promise.all(need.map(async (k) => {
       const id = k.slice(k.indexOf(':') + 1);
@@ -245,7 +258,7 @@ function Sitting({ seq, entry, care, settle, back, trial }) {
   // The place is kept every few seconds, so a call or a closed page never costs a sitting.
   useEffect(() => {
     if (!entry || !['on', 'paused'].includes(phase)) return undefined;
-    const save = () => saveSitting({ key, id: entry.id, total, at: run.current.at() });
+    const save = () => !over.current && saveSitting({ key, id: entry.id, total, at: run.current.at(), parts: ids, skipped: skipped.current });
     save();
     const t = setInterval(save, 3000);
     return () => clearInterval(t);
@@ -253,17 +266,26 @@ function Sitting({ seq, entry, care, settle, back, trial }) {
 
   const clockNow = useRef(min);
   clockNow.current = min;
+  // The parts sat now, and what the day still holds of this practice after them.
+  const satNow = (at) => satTo(story.parts, ids, at, skipped.current);
+  const stillLeft = (at) => {
+    const now = satNow(at);
+    return (rest.length ? rest : all).filter((x) => !now.includes(x));
+  };
   const finish = () => {
     ended.current = clockNow.current;
+    over.current = true;
     if (entry) saveSitting(null);
     ball.current.k = 'idle';
     setTools(0);
     setShut(false);
-    const all = run.current.at() >= story.total - 0.5;
-    if (all) line.current.forEach((el) => el && (el.style.transform = 'none'));
-    setPhase(all ? 'closing' : 'after');
+    const whole = run.current.at() >= story.total - 0.5;
+    if (whole) line.current.forEach((el) => el && (el.style.transform = 'none'));
+    setPhase(whole ? 'closing' : 'after');
+    if (entry && all.length > 1 && stillLeft(run.current.at()).length) setLevel(1);
   };
   const begin = async (place) => {
+    skipped.current = (place && kept.skipped) || [];
     stayAwake('sitting');
     try {
       localStorage.setItem(SOUND, JSON.stringify(sound));
@@ -276,7 +298,7 @@ function Sitting({ seq, entry, care, settle, back, trial }) {
     try {
       await run.current.begin(place);
       setPhase('on');
-      if (entry && (!place || day.live?.[entry.id]?.s == null)) {
+      if (entry && !again && (!place || day.live?.[entry.id]?.s == null)) {
         const { live } = dayNow(plan, day, min);
         setToday(key, startNow(day.live || {}, live, day, entry.id, min));
       }
@@ -297,11 +319,13 @@ function Sitting({ seq, entry, care, settle, back, trial }) {
   // Not kept: the day forgets that it was begun.
   const letGo = () => {
     if (!entry) return;
+    over.current = true;
     saveSitting(null);
-    shiftToday(key, entry.id, { s: null });
+    if (!again) shiftToday(key, entry.id, { s: null });
   };
   const skip = () => {
     const { m, k } = ball.current;
+    if (k !== 'settle') skipped.current.push(ids[now.step.step]);
     run.current.skip();
     // The live breath flows on by itself. Any other picture would jump, so it comes in anew.
     if (!(m.phase === 'run' && (k === 'settle' || m.kind === 'pranayam'))) ball.current.cut += 1;
@@ -315,13 +339,14 @@ function Sitting({ seq, entry, care, settle, back, trial }) {
   };
   const sec = Math.round(run.current?.at() || 0);
   const keep = () => whenIn(() => {
-    changeDay(key, (d) => ({ ...d, sat: [...(d.sat || []), { name: seq.name, sec, at: began.current, ...(entry && { seq: seq.id }), ...(feel && { feel }) }] }));
+    changeDay(key, (d) => ({ ...d, sat: [...(d.sat || []), { name: seq.name, sec, at: began.current, ...(entry && { seq: seq.id, id: entry.id }), ...(entry && all.length > 1 && { parts: satNow(run.current.at()) }), ...(feel && { feel }) }] }));
     if (entry) {
+      const before = again && day.yog?.[entry.id] > 0;
       mark(key, 'yog', entry.id, level);
-      shiftToday(key, entry.id, { s: began.current, f: Math.max(began.current + 1, ended.current) });
+      if (!again) shiftToday(key, entry.id, { s: began.current, f: Math.max(began.current + 1, ended.current) });
       const { live } = dayNow(plan, day, min);
       const part = arcs(plan, live, { ...day, yog: { ...day.yog, [entry.id]: level } })[entry.prahar];
-      if (part.lit) toast(`${PRAHARS[entry.prahar].name} is lit`);
+      if (part.lit && !before) toast(`${PRAHARS[entry.prahar].name} is lit`);
     }
     go(back);
   }, 'Sign in to keep this sitting');
@@ -342,9 +367,11 @@ function Sitting({ seq, entry, care, settle, back, trial }) {
   const inBall = s && !said && now.m.kind === 'pranayam'; // the seconds stand in the ball, and under every other figure
   const ends = now && clock((((min + Math.round((total - now.t) / 60)) % 1440) + 1440) % 1440);
   // Will it fit, if it begins now? And while it is paused, how much time is there?
-  const tight = entry && phase === 'before' && !left && (() => {
+  const tight = entry && !again && phase === 'before' && !left && (() => {
     const { base, end, live } = dayNow(plan, day, min);
-    const w = wayOut(base, startNow(day.live || {}, live, day, entry.id, min), end, min);
+    const next = startNow(day.live || {}, live, day, entry.id, min);
+    const less = ids.length < all.length ? Math.ceil(total / 60) - entry.dur : 0; // only some of it takes less time
+    const w = wayOut(base, { ...next, [entry.id]: { ...next[entry.id], more: (next[entry.id].more || 0) + less } }, end, min);
     return w?.stuck.pin && w.over >= 5 ? w : null;
   })();
   const room = entry && phase === 'paused' && (() => {
@@ -360,6 +387,8 @@ function Sitting({ seq, entry, care, settle, back, trial }) {
         <div className="sit-card">
           <h1>{seq.name}</h1>
           <p className="sub">{long(seconds(steps))}{many > 1 ? `, ${many} parts` : ''}. {trial ? 'A trial, so nothing is recorded.' : ''} Sit easy, spine upright, and let the shoulders drop.</p>
+          {rest.length > 0 && !some && !left && <p className="mut">You sat {all.length - rest.length} of {all.length} parts today. This is what is left.</p>}
+          {some && <Choose seq={seq} all={all} chosen={chosen} onChoose={setChosen} onClose={() => { setChosen(all); setSome(false); }} />}
           {care && <p className="care-line">{care}</p>}
           {strained && <p className="care-line">Last time this was a strain. Make the hold shorter today, or breathe normally whenever you need to.</p>}
           {tight && <p className="care-line">Begun now, it moves your day {lasting(tight.over)} into {tight.wall.name} at {clock(tight.wall.at)}.</p>}
@@ -372,10 +401,11 @@ function Sitting({ seq, entry, care, settle, back, trial }) {
           {loud}
           {problem && <p className="problem" role="alert">{problem}</p>}
           <div className="act">
-            {left && <button className="btn main" onClick={() => begin(left.at)} disabled={!loaded && !problem}>Continue from {time(left.at)}</button>}
-            <button className={`btn${left ? '' : ' main'}`} onClick={() => begin(0)} disabled={!loaded && !problem}>{left ? 'Begin again' : 'Begin'}</button>
+            {left && <button className="btn main" onClick={() => begin(left.at)} disabled={!chosen.length || (!loaded && !problem)}>Continue from {time(left.at)}</button>}
+            <button className={`btn${left ? '' : ' main'}`} onClick={() => begin(0)} disabled={!chosen.length || (!loaded && !problem)}>{left ? 'Begin again' : 'Begin'}</button>
             <Link className="btn" to={back}>Not now</Link>
           </div>
+          {all.length > 1 && !some && <button type="button" className="quiet" onClick={() => { setChosen(all); setSome(true); }}>{rest.length ? 'Choose the parts yourself' : 'Not able to sit the whole of it today?'}</button>}
         </div>
       )}
       {['on', 'paused', 'closing'].includes(phase) && s && (
@@ -427,6 +457,7 @@ function Sitting({ seq, entry, care, settle, back, trial }) {
           <p className="sub">{sec < 90 ? `${sec} seconds` : lasting(sec / 60)} of being here. {entry ? 'How fully were you in it?' : ''}</p>
           {entry && <Levels big label="How fully were you in it?" value={level} onChange={setLevel} />}
           {entry && breath && <Pick label="How did the breath feel?" value={feel} options={FEEL} onPick={(f) => setFeel(f === feel ? null : f)} />}
+          {entry && all.length > 1 && stillLeft(run.current.at()).length > 0 && <p className="mut">What is left will be here for you today, if you want it.</p>}
           {feel === 'strained' && <p className="care-line">Thank you for noticing. Next time we will remind you to go gently.</p>}
           <div className="act">
             {!trial && <button className="btn main" onClick={keep} disabled={entry && level == null}>Keep this sitting</button>}

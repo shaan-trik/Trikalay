@@ -633,6 +633,12 @@ dialog .room { margin: 16px 0 4px; font-size: 14.5px; }
 .sit-card > * { width: 100%; max-width: 560px; margin-inline: auto; }
 .sit-card h1 { font-size: clamp(36px, 10vw, 58px); }
 .sit-card .levels { margin-top: 18px; }
+.choose { display: grid; gap: 6px; }
+.sit > .lines { transition: opacity .6s; }
+.sit:has(.choose) > .lines { opacity: .3; }
+.choose .picklist { max-height: 34vh; overflow-y: auto; overscroll-behavior: contain; }
+.choose .leftout :is(b, small) { opacity: .5; }
+.choose .ingroup { padding: 12px 0 4px; font-size: 14.5px; font-weight: 600; color: var(--muted); }
 .care-line { font-size: 15px; color: #ffc6ae; }
 .sounds { display: flex; flex-wrap: wrap; gap: 4px 22px; margin-top: 10px; }
 .sounds button { min-height: 46px; display: inline-flex; align-items: center; gap: 10px; font-weight: 600; color: var(--muted); }
