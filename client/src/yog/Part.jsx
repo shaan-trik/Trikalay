@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { COUNTS, EMPTY, FAST, GRADES, LEAST, bedOf, bestBed, blockOf, byCount, figOf, guideOf, isByCount, long, ownWay, partsOf, practiceSec, setsOf, wayOf } from '../../../shared/breath.js';
+import { COUNTS, EMPTY, FAST, GRADES, LEAST, bedOf, bestBed, blockOf, breathsIn, byCount, figOf, guideOf, isByCount, long, ownWay, partsOf, practiceSec, setWords, setsIn, setsOf, splitsOf, wayOf } from '../../../shared/breath.js';
 import { isGroup } from '../../../shared/groups.js';
 import { NAAMS, NAAM_LONG, calmWays, fastWays, oneNaam, takenOf } from '../../../shared/ready.js';
 import Icon from '../Icon.jsx';
@@ -133,13 +133,16 @@ function HowLong({ st, set }) {
   if (st.breath) {
     const b = st.breath;
     const to = (p) => set({ breath: { ...b, ...p } });
-    const total = b.rounds * b.sets;
+    const turns = b.alternate && !b.by; // then every set has an even number of breaths
+    const total = breathsIn(b);
+    const sets = setsIn(b).length;
     const fits = isByCount(b.ratio) && (b.matra || 1) === 1;
     const pick = (n) => to({ ratio: byCount(n), matra: 1 });
     const word = b.ratio[1] > 0 ? 'Kumbhaks' : 'Breaths';
     const count = (n) => {
-      const sets = partsOf(n).filter((d) => d <= b.sets).at(-1);
-      to({ sets, rounds: n / sets });
+      const all = turns ? n + (n % 2) : n;
+      const into = splitsOf({ ...b, rounds: all, sets: 1 }).filter((d) => d <= sets).at(-1);
+      to({ sets: into, rounds: all / into });
     };
     return (
       <>
@@ -171,9 +174,10 @@ function HowLong({ st, set }) {
         <Bar ratio={b.ratio.map((n) => n * (b.matra || 1))} />
         <p className="mut">One breath takes {long(b.ratio.reduce((a, n) => a + n, 0) * (b.matra || 1) + (b.empty ?? EMPTY))}.{!b.own && ` After every breath out, hold empty for ${EMPTY} seconds. That is not part of the ratio.`}</p>
         {b.ratio[1] > 0 && <p className="mut">Let the hold grow slowly, with your teacher.</p>}
-        <Num label={`${word} in all`} value={total} min={1} max={400} onChange={count} />
-        {partsOf(total, 12).length > 1 && <Pick label="Split it" value={b.sets} options={splits(total, 12, (d) => total / d)} onPick={(sets) => to({ sets, rounds: total / sets })} />}
-        {b.sets > 1 && <Length label="Rest between sets" sec={b.rest} min={0} max={1800} onChange={(rest) => to({ rest })} />}
+        <Num label={`${word} in all`} value={total} min={turns ? 2 : 1} max={400} step={turns ? 2 : 1} onChange={count} />
+        {splitsOf(b).length > 1 && <Pick label="Split it" value={sets} options={splitsOf(b).map((d) => ({ id: d, name: d === 1 ? 'In one go' : setWords({ ...b, sets: d, rounds: total / d }) }))} onPick={(d) => to({ sets: d, rounds: total / d })} />}
+        {turns && <p className="mut">{sets > 1 ? 'Every set begins' : 'It begins'} with a breath in on the left and ends with a breath out on the left.</p>}
+        {sets > 1 && <Length label="Rest between sets" sec={b.rest} min={0} max={1800} onChange={(rest) => to({ rest })} />}
       </>
     );
   }

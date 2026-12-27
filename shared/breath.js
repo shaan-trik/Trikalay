@@ -92,6 +92,30 @@ export const bedOf = (st) => st.bed || (guideOf(st) ? 'silence' : bestBed(st));
 export const partsOf = (n, most = n) => Array.from({ length: Math.max(1, Math.min(n, most)) }, (_, i) => i + 1).filter((d) => n % d === 0);
 export const setsOf = (st) => (guideOf(st) ? 1 : Math.max(1, st.sets || 1));
 
+// How many breaths each set of a calm pranayam has. When the nostrils take turns, a set begins with a breath in on the left
+// and ends with a breath out on the left, so its breaths are always even. Ten in two sets are six and four, never five and five.
+const inTurn = (b) => b.alternate !== false && !b.by;
+export function setsIn(b) {
+  const total = Math.round(b.rounds * (b.sets || 1));
+  const pairs = inTurn(b) ? 2 : 1;
+  const n = Math.ceil(total / pairs);
+  const sets = Math.min(n, b.sets || 1);
+  return Array.from({ length: sets }, (_, i) => pairs * (Math.floor(n / sets) + (i < n % sets ? 1 : 0)));
+}
+export const breathsIn = (b) => setsIn(b).reduce((a, n) => a + n, 0);
+// The ways to split them: all that come out even, and two or three sets in any case.
+export function splitsOf(b, most = 12) {
+  const total = breathsIn(b);
+  if (!inTurn(b)) return partsOf(total, most);
+  const n = total / 2;
+  return [...new Set([...partsOf(n, most), 2, 3])].filter((d) => d <= n).sort((x, y) => x - y);
+}
+export const setWords = (b) => {
+  const sizes = setsIn(b);
+  if (new Set(sizes).size === 1) return `${sizes.length} sets of ${sizes[0]}`;
+  return `${sizes.length} sets, ${sizes.slice(0, -1).join(', ')} and ${sizes.at(-1)}`;
+};
+
 function practiceSteps(st, base) {
   const out = [];
   const rest = (sec) => sec > 0 && out.push({ ...base, k: 'rest', sec });
@@ -103,8 +127,10 @@ function practiceSteps(st, base) {
       if (n < f.rounds) rest(f.rest);
     }
   } else if (st.breath) {
-    const { ratio, rounds, matra = 1, alternate = true, sets = 1, rest: gap = 30, empty = EMPTY, by } = st.breath;
-    const total = rounds * sets;
+    const { ratio, matra = 1, alternate = true, rest: gap = 30, empty = EMPTY, by } = st.breath;
+    const total = breathsIn(st.breath);
+    let over = 0;
+    const ends = new Set(setsIn(st.breath).map((n) => (over += n))); // the breaths that close a set
     for (let n = 1; n <= total; n++) {
       // `by`: the same way with every breath, such as [right, left] for Surya Bhedi.
       const [side, other] = by || (alternate ? (n % 2 ? ['left', 'right'] : ['right', 'left']) : ['both', 'both']);
@@ -113,7 +139,7 @@ function practiceSteps(st, base) {
       if (ratio[1] > 0) out.push({ ...at, k: 'hold', sec: ratio[1] * matra });
       out.push({ ...at, k: 'out', sec: ratio[2] * matra, side: other });
       if (empty > 0) out.push({ ...at, k: 'empty', sec: empty });
-      if (n % rounds === 0 && n < total) rest(gap);
+      if (ends.has(n) && n < total) rest(gap);
     }
   } else if (st.rounds) {
     const r = st.rounds;
