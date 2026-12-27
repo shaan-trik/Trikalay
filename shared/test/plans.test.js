@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { changedSince, dropPlan, goBack, hoursOf, lockPlan, newPlan, plansIn, renamePlan, saveVersion, usePlan, usingOf } from '../plans.js';
+import { changedSince, dropPlan, dropPractices, goBack, hoursOf, lockPlan, mayDrop, newPlan, plansIn, renamePlan, saveVersion, usePlan, usingOf } from '../plans.js';
 
 const starts = ['05:00', '12:00', '18:00'];
 const seq = { id: 's', name: 'Dhyan', blocks: [{ id: 'b', kind: 'dhyan', steps: [{ id: 'p', name: 'Dhyan', kind: 'dhyan', sec: 1200 }] }] };
@@ -58,4 +58,12 @@ test('the hours always add up to 24, even when things overlap or run late', () =
   const messy = { ...plan, yog: [...plan.yog, { id: '3', name: 'x', type: 'meal', at: '13:00', prahar: 1, dur: 600 }, { id: '4', name: 'y', at: '23:00', prahar: 2, dur: 900 }] };
   assert.equal(sum(messy), 1440);
   assert.equal(sum({ ...plan, yog: [], sleep: null }), 1440);
+});
+
+test('several practices are deleted at once, and what is locked stays', () => {
+  const p = { ...plan, sequences: [seq, { ...seq, id: 'k', lock: true }, { ...seq, id: 'x' }] };
+  assert.deepEqual(mayDrop(p, ['s', 'k', 'x']), { go: ['s', 'x'], stays: [{ id: 'k', by: 'itself' }] });
+  const gone = dropPractices(p, ['s', 'x']);
+  assert.deepEqual([gone.sequences.map((q) => q.id), gone.yog.map((x) => x.id)], [['k'], ['2']]);
+  assert.deepEqual(mayDrop(lockPlan(p, true), ['s', 'x']), { go: ['x'], stays: [{ id: 's', by: 'Usual day' }] }, 'a locked plan keeps what it holds');
 });

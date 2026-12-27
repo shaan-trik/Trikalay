@@ -3,6 +3,7 @@
 import { isBed, readyBed, startBed } from './beds.js';
 import { airy, bell, knock } from './bells.js';
 import { CLOSE, STROKE, bringCues, cueOf } from './cues.js';
+import { soundRate } from './rate.js';
 import { freeIn } from '../../../shared/breath.js';
 
 const AHEAD = 4;
@@ -11,6 +12,7 @@ const FADE = 0.06; // a sound cut off at once clicks
 const PATIENCE = 12000; // how long a sitting waits for a recording that is still coming in
 const BED = 0.42;
 const UNDER = 0.16; // behind a recording
+const FRONT = 1.15; // bells and breath, over the background
 const DRONE = 0.11;
 const SIDE = { left: -0.75, right: 0.75 }; // where the breath is heard, with earphones
 const BREATH = ['in', 'hold', 'out', 'empty'];
@@ -316,7 +318,8 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone, vol = 
   }
   // Where sounds go. A skip closes this one softly and opens another.
   function open() {
-    const from = ctx.createDynamicsCompressor();
+    const from = ctx.createGain();
+    from.gain.value = FRONT;
     from.connect(master);
     return from;
   }
@@ -381,7 +384,7 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone, vol = 
     // `from`: seconds into the sitting, when someone comes back to one they had left.
     async begin(from = 0) {
       // Room to breathe for the sound card: this is not a game, so a steady sound matters more than an instant one.
-      ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 0.12 });
+      ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 0.2, sampleRate: soundRate() });
       master = ctx.createGain();
       master.gain.value = vol;
       gate = ctx.createGain();

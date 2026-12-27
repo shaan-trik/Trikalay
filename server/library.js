@@ -1,7 +1,7 @@
 // The library: everything people can browse in Gyan, Yog and Charya. Admins write it.
 import mongoose from 'mongoose';
 import { randomUUID } from 'node:crypto';
-import { FAST } from '../shared/breath.js';
+import { FAST, KINDS, kindId } from '../shared/breath.js';
 import { FIGS } from '../shared/ready.js';
 import { isFile, isPicture, linkTo } from './media.js';
 
@@ -13,7 +13,6 @@ export const GROUPS = [
 ];
 const GROUP_IDS = GROUPS.map((g) => g.id);
 export const TYPES = { gyan: ['audio', 'reading'], yog: ['practice'], charya: ['conduct'] };
-const KINDS = ['pranayam', 'dhyan', 'visual', 'yoga', 'ritual', 'bhajan'];
 
 export const Item = mongoose.model(
   'Item',
@@ -85,9 +84,10 @@ const BODY = {
   },
   reading: (b) => ({ ...audioOf(b), sections: sectionsOf(b, true), live: text(b.live, 200, 'The line to live') }),
   practice: (b) => {
-    if (!KINDS.includes(b.kind)) throw bad('Choose what kind of practice it is');
+    const kind = kindId(b.kind);
+    if (!KINDS.some((k) => k.id === kind)) throw bad('Choose what kind of practice it is');
     const out = {
-      kind: b.kind,
+      kind,
       how: list(b.how, 30, 'Steps').map((s) => text(s, 600, 'A step')).filter(Boolean),
       care: text(b.care, 600, 'The care note'),
       ...audioOf(b),
@@ -176,11 +176,11 @@ function minutes({ type, body }) {
 }
 export const cardOf = (x) => ({
   id: x._id, area: x.area, type: x.type, title: x.title, sa: x.sa, summary: x.summary, by: x.by, topic: x.topic,
-  series: x.series, order: x.order, groups: x.groups, cover: linkTo(x.cover), minutes: minutes(x), kind: x.body.kind,
+  series: x.series, order: x.order, groups: x.groups, cover: linkTo(x.cover), minutes: minutes(x), kind: kindId(x.body.kind),
   line: x.body.live || '', hasAudio: !!x.body.audio, rules: x.body.rules?.length, breath: x.body.breath, fast: x.body.fast, fig: x.body.fig, sec: x.body.sec,
 });
 export const pageOf = (x) => ({
   ...cardOf(x),
-  body: { ...x.body, audio: linkTo(x.body.audio), ...(x.body.slides && { slides: x.body.slides.map((s) => ({ ...s, file: linkTo(s.file) })) }) },
+  body: { ...x.body, ...(x.body.kind && { kind: kindId(x.body.kind) }), audio: linkTo(x.body.audio), ...(x.body.slides && { slides: x.body.slides.map((s) => ({ ...s, file: linkTo(s.file) })) }) },
 });
 export const filesOf = (x) => [x.cover, x.body?.audio, ...(x.body?.slides || []).map((s) => s.file)].filter(Boolean);

@@ -14,6 +14,17 @@ const setUsing = (p, fn) => {
   return { ...p, using: id, plans: plansIn(p).map((x) => (x.id === id ? fn(x) : x)) };
 };
 
+// Which of these practices may be deleted. A locked plan keeps every practice it holds, and a locked practice stays too.
+export function mayDrop(p, ids) {
+  const locked = plansIn(p).filter((x) => x.lock).flatMap((x) => (x.id === usingOf(p).id ? p : x.day).yog.map((y) => ({ seq: y.seq, by: x.name })));
+  const stays = ids.flatMap((id) => {
+    const by = p.sequences.find((q) => q.id === id)?.lock ? 'itself' : locked.find((y) => y.seq === id)?.by;
+    return by ? [{ id, by }] : [];
+  });
+  return { go: ids.filter((id) => !stays.some((x) => x.id === id)), stays };
+}
+export const dropPractices = (p, ids) => ({ ...p, sequences: p.sequences.filter((x) => !ids.includes(x.id)), yog: p.yog.filter((x) => !ids.includes(x.seq)) });
+
 // A plan that has rested may name practices that were changed or deleted since. This brings it up to date.
 export function freshen(p) {
   const yog = p.yog.flatMap((x) => {

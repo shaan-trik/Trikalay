@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { COUNTS, EMPTY, FAST, GRADES, LEAST, bedOf, bestBed, blockOf, byCount, guideOf, isByCount, long, ownWay, partsOf, practiceSec, setsOf, wayOf } from '../../../shared/breath.js';
+import { COUNTS, EMPTY, FAST, GRADES, LEAST, bedOf, bestBed, blockOf, byCount, figOf, guideOf, isByCount, long, ownWay, partsOf, practiceSec, setsOf, wayOf } from '../../../shared/breath.js';
 import { isGroup } from '../../../shared/groups.js';
 import { NAAMS, NAAM_LONG, calmWays, fastWays, oneNaam, takenOf } from '../../../shared/ready.js';
 import Icon from '../Icon.jsx';
@@ -60,6 +60,9 @@ function What({ st, set, find }) {
     </label>
   );
   if (st.fig === 'sumiran') return <><Naam st={st} set={set} />{name}</>;
+  if (blockOf(st.kind).id === 'dhyan' && (!st.fig || st.fig === 'within')) {
+    return <>{name}<Pick label="What you see" value={figOf(st) || 'light'} onPick={(id) => set({ kind: 'dhyan', fig: id === 'within' ? id : undefined })} options={[{ id: 'light', name: 'A body of light' }, { id: 'within', name: 'The universe within' }]} /></>;
+  }
   if (st.kind !== 'pranayam') return name;
   const fast = !!st.fast;
   const way = (id) => {

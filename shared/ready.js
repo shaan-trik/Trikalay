@@ -1,8 +1,8 @@
 // The ready-made practices. They live in Browse, and a person takes the ones they want into their own practices.
 // From then on those can be chosen wherever a sequence is made. Without any, there is only "My own".
-import { CALM, FAST, practicesIn } from './breath.js';
+import { CALM, FAST, kindId, practicesIn } from './breath.js';
 
-// Meditations and visualisations that have a figure of their own. The others use the figure of their kind.
+// Dharanas that have a figure of their own. The others use the figure of their kind.
 export const FIGS = ['sumiran', 'tide', 'jyoti', 'sky'];
 export const NAAMS = ['राम', 'शिव', 'राधा', 'कृष्ण', 'हरि', 'दुर्गा'];
 export const NAAM_LONG = 14;
@@ -10,7 +10,7 @@ export const NAAM_LONG = 14;
 export const oneNaam = (text) => String(text || '').trim().split(/\s+/)[0].slice(0, NAAM_LONG);
 
 // Is this part of a sequence the same practice as this one from the library?
-const same = (st, x) => st.from === x.id || (st.kind === x.kind && st.name === x.title) || (!!x.fast && st.fast?.way === x.fast.way && x.fast.way !== 'own');
+const same = (st, x) => st.from === x.id || (kindId(st.kind) === kindId(x.kind) && st.name === x.title) || (!!x.fast && st.fast?.way === x.fast.way && x.fast.way !== 'own');
 // What a person has: all they took from Browse, and all they already sit with, so nothing made before is lost.
 export function takenOf(plan, items) {
   const parts = plan.sequences.flatMap(practicesIn);

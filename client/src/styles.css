@@ -1050,7 +1050,7 @@ footer { padding: 30px var(--gutter); border-top: 1px solid var(--line); font-si
   .lead > div { padding: 64px var(--gutter) 40px; max-width: 720px; background: none; }
   .lead h1 { font-size: clamp(52px, 5vw, 84px); }
   .browse { gap: 52px; }
-  .shelf .row { gap: 22px; padding-top: 18px; }
+  .shelf .row { flex-wrap: wrap; gap: 30px 22px; padding-top: 18px; overflow: visible; } /* a mouse cannot reach what lies beyond the edge */
   .card { width: 288px; }
   .card.book { width: 196px; }
   .item { padding-top: 20px; }

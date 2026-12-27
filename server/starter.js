@@ -44,8 +44,8 @@ export const STARTER = [
     kind: 'pranayam', breath: { ratio: [4, 16, 8], rounds: 12, alternate: true }, care: CARE,
     how: ['Close the right nostril and breathe in through the left.', 'Hold gently, without force.', 'Close the left nostril and breathe out through the right.', 'Next round, begin from the other side.'],
   }),
-  practice('Light in the heart', 'ज्योति ध्यान', 'Dhyan', 'A quiet visualisation of a steady flame.', {
-    kind: 'visual', sec: 900, fig: 'jyoti', care: '',
+  practice('Light in the heart', 'ज्योति धारणा', 'Dharana', 'A quiet visualisation of a steady flame.', {
+    kind: 'dhyan', sec: 900, fig: 'jyoti', care: '',
     how: ['Close your eyes and feel the centre of the chest.', 'See a small flame there, steady, as if in a room with no wind.', 'With each breath in it grows clearer. With each breath out it stays.', 'At the end let the picture go, and stay with what was seeing it.'],
   }),
 
@@ -89,12 +89,12 @@ export const LATER = [
     kind: 'pranayam', fast: { way: 'pranoday', in: 2, out: 3, reps: 10, rounds: 3, rest: 30 }, care: FORCE,
     how: ['Stand with your hands on your waist.', 'Lean forward with a straight back and force all the air out, until the belly draws in.', 'Rise up slowly. The breath comes in by itself.', 'After each round, rest and breathe as you like.'],
   }),
-  practice('Naam Sumiran', 'नाम सुमिरन', 'Dhyan', 'One name, always there. Nobody says it, and it never stops.', {
+  practice('Naam Sumiran', 'नाम सुमिरन', 'Dharana', 'One name, always there. Nobody says it, and it never stops.', {
     kind: 'dhyan', sec: 1200, fig: 'sumiran', care: '',
     how: ['Choose one name, only one. When you make this yours, you can write it as you like.', 'Sit easily and close your eyes when you wish.', 'Do not say the name, do not count it, and do not join it to the breath.', 'It is already going on. Only listen, until the one who listens is also the name.'],
   }),
-  practice('The body as open sky', 'आकाश ध्यान', 'Dhyan', 'Inside and outside become one open space.', {
-    kind: 'visual', sec: 900, fig: 'sky', care: '',
+  practice('The body as open sky', 'आकाश धारणा', 'Dharana', 'Inside and outside become one open space.', {
+    kind: 'dhyan', sec: 900, fig: 'sky', care: '',
     how: ['Sit still and feel the edge of your body, the skin.', 'Feel the space inside it, as wide as the space outside.', 'Let the edge grow thin, until it no longer divides the two.', 'Rest as that one open sky.'],
   }),
 ];
@@ -142,4 +142,12 @@ export async function plantStarter() {
     await Setting.deleteOne({ _id: 'starter' });
     throw err;
   }
+}
+
+// Meditation and visualisation became one kind, Dharana. Only what we planted, and nobody has renamed since, follows.
+const RENAMED = { 'ज्योति ध्यान': 'ज्योति धारणा', 'आकाश ध्यान': 'आकाश धारणा' };
+export async function nameDharana() {
+  await Item.updateMany({ area: 'yog', 'body.kind': 'visual' }, { $set: { 'body.kind': 'dhyan' } });
+  await Item.updateMany({ addedBy: 'trikalay', area: 'yog', topic: 'Dhyan' }, { $set: { topic: 'Dharana' } });
+  for (const [was, sa] of Object.entries(RENAMED)) await Item.updateMany({ addedBy: 'trikalay', sa: was }, { $set: { sa } });
 }

@@ -3,7 +3,7 @@ import { BLOCKS, EMPTY, bedOf, blockOf, guideOf, long, minutesOf, practicesIn, s
 import { NAAMS } from '../../../shared/ready.js';
 import { DAY, basePlan, livePlan, onDay } from '../../../shared/day.js';
 import { addOnly, followOf, onlyNow, wholeOf } from '../../../shared/only.js';
-import { usingOf } from '../../../shared/plans.js';
+import { dropPractices, usingOf } from '../../../shared/plans.js';
 import { toast } from '../ui/bits.jsx';
 import { newId } from '../lib/marks.js';
 import { changePlan, getSession } from '../lib/session.js';
@@ -41,8 +41,7 @@ export const BEDS = [
 // A new part can be sat with as it is. Every question already has a gentle answer.
 const START = {
   pranayam: { name: 'My breath', breath: { own: true, ratio: [4, 4, 6], rounds: 12, matra: 1, alternate: false, sets: 1, rest: 30, empty: EMPTY } },
-  dhyan: { name: 'Meditation', sec: 1200 },
-  visual: { name: 'Visualisation', sec: 900 },
+  dhyan: { name: 'Dharana', sec: 1200 },
   yoga: { name: 'Surya Namaskar', rounds: { n: 12, sec: 50, rest: 0 } },
   ritual: { name: 'Ritual', sec: 600 },
   bhajan: { name: 'Bhakti', sec: 900 },
@@ -111,6 +110,12 @@ export const editSequence = (id, fn) => changePlan((p) => {
   return !q || q.lock ? p : withSequence(p, fn(q));
 });
 export const lockSequence = (id, lock) => changePlan((p) => ({ ...p, sequences: p.sequences.map((s) => (s.id === id ? { ...s, lock } : s)) }));
+// Deleted from everywhere they are used, with the way back.
+export function deleteSequences(ids, text) {
+  const { sequences, yog, starts, sleep, plans, using } = getSession().plan;
+  changePlan((p) => dropPractices(p, ids));
+  toast(text, () => changePlan((p) => ({ ...p, sequences, yog, starts, sleep, plans, using })));
+}
 export function copySequence(q) {
   const { lock, ...rest } = structuredClone(q);
   const copy = { ...rest, id: newId(), name: `${q.name.slice(0, 50)}, copy`, blocks: rest.blocks.map((b) => ({ ...b, id: newId(), steps: b.steps.map((s) => ({ ...s, id: newId() })) })) };

@@ -18,7 +18,7 @@ const PATHS = [
   },
   {
     id: 'yog', shape: 2, line: 'Practise it', to: '/yog/browse', act: 'Explore Yog',
-    text: 'Pranayam, dhyan, visualisation, ritual and bhajan. Set your own breath ratio, close your eyes, and let the bells lead you from step to step.',
+    text: 'Pranayam, dharana, ritual and bhajan. Set your own breath ratio, close your eyes, and let the bells lead you from step to step.',
   },
   {
     id: 'charya', shape: 3, line: 'Live it', to: '/charya/browse', act: 'Explore Charya',
