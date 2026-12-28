@@ -4,7 +4,7 @@ import Icon from '../Icon.jsx';
 import { useItem, useLibrary } from '../lib/library.js';
 import { changePlan, useSession, whenIn } from '../lib/session.js';
 import Cover from '../ui/Cover.jsx';
-import { Locked, PrivateShelf } from '../ui/Private.jsx';
+import { ForPractice, Locked, LockedCard, SamayanFoot, forThem } from '../ui/Samayan.jsx';
 import { Back, Broken, Empty, Waiting, toast } from '../ui/bits.jsx';
 import { entryOf, groupsOf, ruleId, viewsOf, withCore } from './layout.js';
 
@@ -13,11 +13,13 @@ export function CharyaBrowse() {
   if (error) return <Broken error={error} retry={retry} />;
   if (!data) return <Waiting />;
   const all = data.items.filter((x) => x.area === 'charya');
-  const topics = [...new Set(all.map((x) => x.topic || 'More to explore'))];
+  const shut = data.locked.filter((x) => x.area === 'charya');
+  const topics = [...new Set([...all, ...shut].map((x) => x.topic || 'More to explore'))];
   return (
     <div className="browse">
+      <ForPractice />
       <header className="head pad"><div><h1>Find a way to live</h1><p className="sub">Take a whole set, or only the one rule that speaks to you.</p></div></header>
-      {!all.length && <Empty title="The first sets are on their way" to="/charya/customise" act="Write your own rule">You don’t need them to begin.</Empty>}
+      {!topics.length && <Empty title="The first sets are on their way" to="/charya/customise" act="Write your own rule">You don’t need them to begin.</Empty>}
       {topics.map((t) => (
         <section key={t} className="shelf">
           <h2>{t}</h2>
@@ -26,23 +28,23 @@ export function CharyaBrowse() {
               <Link key={x.id} to={`/charya/browse/${x.id}`} className="card">
                 <span className="pic"><Cover item={x} /></span>
                 <b>{x.title}</b>
-                <small>{x.rules} rules</small>
+                <small>{x.rules} rules{forThem(x)}</small>
               </Link>
             ))}
+            {shut.filter((x) => (x.topic || 'More to explore') === t).map((x) => <LockedCard key={x.id} item={x} />)}
           </div>
         </section>
       ))}
-      <PrivateShelf area="charya" library={data} what="sets of conduct" />
+      <SamayanFoot count={shut.length} />
     </div>
   );
 }
 
 export function CharyaItem({ id }) {
   const { data: x, error, retry } = useItem(id);
-  const { data: library } = useLibrary();
   const { plan } = useSession();
   const [seen, setSeen] = useState(null);
-  if (error?.status === 403) return <Locked error={error} library={library} />;
+  if (error?.status === 403) return <Locked error={error} />;
   if (error) return <Broken error={error} retry={retry} />;
   if (!x) return <Waiting />;
   const views = viewsOf(x.body);

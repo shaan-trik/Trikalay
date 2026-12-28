@@ -3,6 +3,7 @@ import { KINDS } from '../../../shared/breath.js';
 import { Problem } from '../account/ui.jsx';
 import Icon from '../Icon.jsx';
 import { useLibrary } from '../lib/library.js';
+import { SAMAYAN } from '../ui/Samayan.jsx';
 import { time } from '../lib/player.js';
 import { call, upload } from '../lib/session.js';
 import { lengthOfAudio } from '../lib/sounds.js';
@@ -217,10 +218,10 @@ export default function Editor({ item, type: asked, onSaved }) {
         <h2>Who can open it?</h2>
         <div className="toggles">
           <label className="check"><input type="radio" name="who" checked={!x.groups.length} onChange={() => set({ groups: [] })} /><span>Everyone</span></label>
-          {library?.groups.map((g) => (
-            <label key={g.id} className="check"><input type="checkbox" checked={x.groups.includes(g.id)} onChange={(e) => set({ groups: e.target.checked ? [...x.groups, g.id] : x.groups.filter((y) => y !== g.id) })} /><span>Only {g.name}</span></label>
-          ))}
+          <label className="check"><input type="radio" name="who" checked={x.groups.includes(SAMAYAN)} onChange={() => set({ groups: [SAMAYAN] })} /><span>S-Turn Samayans only</span></label>
         </div>
+        {x.groups.includes(SAMAYAN) && <p className="mut">Others see its name with a lock, and can ask to upgrade.</p>}
+        {x.groups.length > 0 && !x.groups.includes(SAMAYAN) && <p className="mut">This was kept for an earlier private group, so nobody new can see it. Choose one of the two to show it in Browse.</p>}
       </section>
 
       {error && <Problem>{error}</Problem>}

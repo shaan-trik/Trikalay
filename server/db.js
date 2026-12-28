@@ -24,6 +24,16 @@ export async function connectDb(uri) {
   }
 }
 
+// The host puts the site to sleep when nobody visits. The first visitor wakes it, and waits here for the database
+// instead of being told that it is not reachable.
+export async function dbSettled(ms = 8000) {
+  if (mongoose.connection.readyState !== 2) return;
+  let timer;
+  const late = new Promise((done) => (timer = setTimeout(done, ms)));
+  await Promise.race([mongoose.connection.asPromise().catch(() => {}), late]);
+  clearTimeout(timer);
+}
+
 export function dbState() {
   if (!configured) return 'not configured';
   return mongoose.connection.readyState === 1 ? 'connected' : 'disconnected';

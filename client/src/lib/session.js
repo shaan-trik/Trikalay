@@ -12,7 +12,7 @@ const EMPTY_PLAN = { starts: startsOf(), settle: 10, gyan: [], yog: [], sequence
 const whole = (data) => ({ ...EMPTY_PLAN, ...data, sequences: (data?.sequences || []).map(withBlocks) });
 
 let accounts = null; // the Firebase side, loaded only when someone signs in or was signed in
-let state = { auth: 'starting', user: null, ready: false, plan: EMPTY_PLAN, days: {}, me: { admin: false, groups: [], requests: {} }, saving: 'saved', problem: false, gate: null };
+let state = { auth: 'starting', user: null, ready: false, plan: EMPTY_PLAN, days: {}, me: { admin: false, groups: [], requests: {} }, saving: 'saved', problem: false, gate: null, upgrade: null };
 const listeners = new Set();
 const set = (patch) => {
   state = { ...state, ...patch };
@@ -61,7 +61,7 @@ function follow() {
 function leave() {
   docs.forEach((d) => clearTimeout(d.timer));
   docs.clear();
-  set({ auth: 'out', user: null, ready: false, plan: EMPTY_PLAN, days: {}, me: { admin: false, groups: [], requests: {} }, saving: 'saved', problem: false });
+  set({ auth: 'out', user: null, ready: false, plan: EMPTY_PLAN, days: {}, me: { admin: false, groups: [], requests: {} }, saving: 'saved', problem: false, upgrade: null });
 }
 
 export const call = (path, method, opts) => accounts.ask(path, method, opts);
@@ -182,13 +182,15 @@ if (typeof document !== 'undefined') {
 }
 
 /* ---- asking someone to sign in at the moment it is needed ---- */
-export function whenIn(action, why) {
+export function whenIn(action, why, about) {
   if (state.auth === 'in' && state.ready) action();
-  else set({ gate: { action, why } });
+  else set({ gate: { action, why, about } });
 }
 export const closeGate = () => set({ gate: null });
-export async function askToJoin(group, note) {
-  set({ me: await call('/keep/requests', 'POST', { body: { group, note } }) });
+export const askUpgrade = (title) => whenIn(() => set({ upgrade: { title } }), 'Sign in to upgrade', 'Your upgrade is kept with your account, so the practices open on every device.');
+export const closeUpgrade = () => set({ upgrade: null });
+export async function askToBeSamayan(body) {
+  set({ me: await call('/keep/requests', 'POST', { body }) });
 }
 
 /* ---- the present moment ---- */

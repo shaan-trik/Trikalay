@@ -2,7 +2,8 @@ import express from 'express';
 import { maybeUser, requireUser } from './auth.js';
 import { dbState } from './db.js';
 import { Day, Plan, read, readDays, write } from './keep.js';
-import { GROUPS, Item, cardOf, cleanItem, filesOf, mayOpen, pageOf } from './library.js';
+import { GROUPS, Item, SAMAYAN, cardOf, cleanItem, filesOf, isGroup, mayOpen, pageOf, shutCardOf } from './library.js';
+import { tellAdmins } from './mail.js';
 import { linkTo, removeFile, saveUpload } from './media.js';
 import { addSound, dropSound, soundsOf } from './mine.js';
 import { Request, isFirstAdmin, personOf, standingOf } from './people.js';
@@ -12,6 +13,8 @@ const needDb = (req, res, next) =>
   dbState() === 'connected' ? next() : res.status(503).json({ error: 'The database is not reachable right now' });
 const no = (res, status, error) => res.status(status).json({ error });
 const DATE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+// No quotes, commas or brackets: the address also goes into an email header.
+const EMAIL = /^[^\s@,;:<>()[\]"\\]+@[^\s@,;:<>()[\]"\\]+\.[^\s@,;:<>()[\]"\\]+$/;
 const MAX_KEEP = 400_000;
 
 /* ---- anyone: the open library ---- */
@@ -21,28 +24,22 @@ export function libraryRoutes({ verifyToken }) {
   if (verifyToken) r.use(maybeUser(verifyToken));
   const who = (req) => (req.user ? personOf(req.user) : null);
 
-  // Private items are only counted, never named, for someone they are not open to.
+  // A Samayan item shows its name to everyone, and nothing more until the person is approved.
   r.get('/', async (req, res) => {
     const [items, person] = await Promise.all([Item.find({ live: true }).sort({ topic: 1, series: 1, order: 1, createdAt: 1 }).lean(), who(req)]);
-    const locked = {};
-    for (const x of items.filter((i) => !mayOpen(i, person))) {
-      for (const g of x.groups) {
-        locked[x.area] ||= {};
-        locked[x.area][g] = (locked[x.area][g] || 0) + 1;
-      }
-    }
+    const locked = items.filter((i) => !mayOpen(i, person) && i.groups.includes(SAMAYAN)).map(shutCardOf);
     res.json({ items: items.filter((i) => mayOpen(i, person)).map(cardOf), locked, groups: GROUPS });
   });
   r.get('/:id', async (req, res) => {
     const [x, person] = await Promise.all([Item.findById(req.params.id).lean(), who(req)]);
     if (!x || (!x.live && !person?.admin)) return no(res, 404, 'This page is not here any more');
-    if (!mayOpen(x, person)) return res.status(403).json({ error: 'This is private', groups: x.groups });
+    if (!mayOpen(x, person)) return res.status(403).json({ error: 'This is private', ...(x.groups.includes(SAMAYAN) && { card: shutCardOf(x) }) });
     res.json(pageOf(x));
   });
   return r;
 }
 
-/* ---- a signed-in person: their plan, days and private groups ---- */
+/* ---- a signed-in person: their plan, days and asking to be a Samayan ---- */
 export function keepRoutes({ verifyToken }) {
   const r = express.Router();
   r.use(requireUser(verifyToken), needDb);
@@ -74,12 +71,17 @@ export function keepRoutes({ verifyToken }) {
   r.put('/sounds', async (req, res) => res.status(201).json(await addSound(req.user.sub, req)));
   r.delete('/sounds/:id', async (req, res) => ((await dropSound(req.user.sub, req.params.id)) ? res.sendStatus(204) : no(res, 404, 'Not found')));
   r.post('/requests', async (req, res) => {
-    const { group, note = '' } = req.body || {};
-    if (!GROUPS.some((g) => g.id === group)) return no(res, 400, 'Choose a group');
-    if (typeof note !== 'string' || !note.trim() || note.length > 600) return no(res, 400, 'Write a line about yourself, up to 600 characters');
+    const { name, email, batch } = req.body || {};
+    if (typeof name !== 'string' || !name.trim() || name.trim().length > 60) return no(res, 400, 'Write your name, up to 60 characters');
+    if (typeof email !== 'string' || email.trim().length > 200 || !EMAIL.test(email.trim())) return no(res, 400, 'Write the email you registered with in S-Turn');
+    if (!Number.isInteger(batch) || batch < 1 || batch > 999) return no(res, 400, 'Write your S-Turn batch as a number');
     const uid = req.user.sub;
-    // Asking again after a "not yet" opens the same request, so nobody can flood the list.
-    await Request.findOneAndUpdate({ uid, group, status: { $ne: 'approved' } }, { $set: { note: note.trim(), status: 'waiting' } }, { upsert: true });
+    const now = await standingOf(req.user);
+    if (now.groups.includes(SAMAYAN)) return res.json(now);
+    const asked = { name: name.trim(), email: email.trim(), batch };
+    // Asking again opens the same request, so nobody can flood the list, and Shaan is written to only once.
+    const old = await Request.findOneAndUpdate({ uid, group: SAMAYAN, status: { $ne: 'approved' } }, { $set: { ...asked, note: '', status: 'waiting' } }, { upsert: true }).lean();
+    if (old?.status !== 'waiting') tellAdmins({ ...asked, signedIn: req.user.email });
     res.json(await standingOf(req.user));
   });
   return r;
@@ -142,7 +144,7 @@ export function adminRoutes({ verifyToken }) {
     const rows = await Request.find({ status: 'waiting' }).sort({ updatedAt: 1 }).lean();
     const people = await User.find({ _id: { $in: rows.map((x) => x.uid) } }).lean();
     const by = Object.fromEntries(people.map((u) => [u._id, view(u)]));
-    res.json(rows.filter((x) => by[x.uid]).map((x) => ({ id: x._id, group: x.group, note: x.note, when: x.updatedAt, person: by[x.uid] })));
+    res.json(rows.filter((x) => by[x.uid]).map((x) => ({ id: x._id, name: x.name, email: x.email, batch: x.batch, note: x.note, when: x.updatedAt, person: by[x.uid] })));
   });
   r.post('/requests/:id', async (req, res) => {
     const ok = req.body?.approve;
@@ -167,7 +169,7 @@ export function adminRoutes({ verifyToken }) {
       set.admin = admin;
     }
     if (groups !== undefined) {
-      if (!Array.isArray(groups) || groups.some((g) => !GROUPS.some((x) => x.id === g))) return no(res, 400, 'That group does not exist');
+      if (!Array.isArray(groups) || !groups.every(isGroup)) return no(res, 400, 'That group does not exist');
       set.groups = [...new Set(groups)];
     }
     if (!Object.keys(set).length) return no(res, 400, 'Nothing to change');

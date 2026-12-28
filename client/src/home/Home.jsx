@@ -4,9 +4,10 @@ import { dayScore } from '../../../shared/track.js';
 import { TABS } from '../content.js';
 import { useLibrary } from '../lib/library.js';
 import { glideLink } from '../lib/glide.js';
-import { useSession, useToday } from '../lib/session.js';
+import { askUpgrade, useSession, useToday } from '../lib/session.js';
 import { stands } from '../sankalp/bits.jsx';
 import Cover from '../ui/Cover.jsx';
+import { ForPractice } from '../ui/Samayan.jsx';
 import { chord } from './chord.js';
 import DayRing from './DayRing.jsx';
 import Tri from './Tri.jsx';
@@ -148,7 +149,7 @@ export default function Home() {
                 <h1 className="triad">
                   {TABS.map((t, g) => <a key={t.id} href={`#${t.id}`} className={`t-${t.id}${one ? ' on' : ''}`} {...words(g)}>{PATHS[g].line}.</a>)}
                 </h1>
-                <p className="sub" role="status">{one ? 'Knowing, practice and living were never three things. This is what Trika means.' : 'Trikalay is a home for daily sadhana. Three paths, a little of each, every day.'}</p>
+                <div role="status">{one ? <p className="sub">Knowing, practice and living were never three things. This is what Trika means.</p> : <ForPractice />}</div>
               </>
             )}
             <div className="act">
@@ -210,9 +211,9 @@ export default function Home() {
             <p>Everything open is open. Listen, read, sit and build your own sadhana. Sign in only when you want to keep it.</p>
           </div>
           <div>
-            <h3>You have received diksha</h3>
-            <p>Private sadhana stays private. Ask once, and what was given to you opens after an admin confirms you.</p>
-            <Link className="text" to="/you">Ask to open private sadhana</Link>
+            <h3>You are an S-Turn Samayan</h3>
+            <p>Some practices are kept for you. Upgrade once, and all of them open after Shaan approves.</p>
+            <button className="text" onClick={() => askUpgrade()}>Upgrade to S-Turn Samayan</button>
           </div>
         </div>
       </section>

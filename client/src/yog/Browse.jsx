@@ -10,7 +10,7 @@ import Icon from '../Icon.jsx';
 import { useItem, useLibrary } from '../lib/library.js';
 import { changePlan, useSession, useToday, whenIn } from '../lib/session.js';
 import Cover from '../ui/Cover.jsx';
-import { Locked, PrivateShelf } from '../ui/Private.jsx';
+import { ForPractice, Locked, LockedCard, SamayanFoot, forThem } from '../ui/Samayan.jsx';
 import { Back, Broken, Empty, Waiting, toast } from '../ui/bits.jsx';
 import Preview from './Preview.jsx';
 import { coverOf } from './pictures.js';
@@ -64,19 +64,21 @@ export function YogBrowse() {
   if (error) return <Broken error={error} retry={retry} />;
   if (!data) return <Waiting />;
   const all = data.items.filter((x) => x.area === 'yog');
-  const kinds = KINDS.filter((k) => all.some((x) => x.kind === k.id));
+  const shut = data.locked.filter((x) => x.area === 'yog');
+  const kinds = KINDS.filter((k) => [...all, ...shut].some((x) => x.kind === k.id));
   const lead = all[0];
   const some = kinds.some((k) => k.id === kind);
   const shown = kinds.filter((k) => !some || kind === k.id);
-  if (!lead) return <><Empty title="The first practices are on their way">You can already build your own under Customise.</Empty><PrivateShelf area="yog" library={data} what="practices" /></>;
+  if (!kinds.length) return <Empty title="The first practices are on their way">You can already build your own under Customise.</Empty>;
   return (
     <div className="browse">
+      <ForPractice />
       {taking.seq ? (
         <section className="forseq">
           <h1>For {taking.seq.name}</h1>
           <p className="sub">What you add goes straight into it. <Link to={`/yog/customise/${taking.seq.id}`}>Go back</Link></p>
         </section>
-      ) : <section className="lead">
+      ) : lead && <section className="lead">
         <Cover item={{ ...lead, cover: coverOf(lead) }} />
         <div>
           {lead.sa && <p className="sa" lang="sa">{lead.sa}</p>}
@@ -103,15 +105,16 @@ export function YogBrowse() {
                 <Link to={`/yog/browse/${x.id}${taking.query}`}>
                   <span className="pic"><Cover item={{ ...x, cover: coverOf(x) }} /></span>
                   <b>{x.title}</b>
-                  <small>{x.minutes} min{x.breath ? `, ${ratioText(x.breath.ratio)}` : ''}</small>
+                  <small>{x.minutes} min{x.breath ? `, ${ratioText(x.breath.ratio)}` : ''}{forThem(x)}</small>
                 </Link>
                 <button type="button" className="take" disabled={!taking.seq && taking.has(x)} onClick={() => taking.add(x)}>{!taking.seq && taking.has(x) ? <><Icon name="check" />In my practices</> : <><Icon name="plus" />Add</>}</button>
               </div>
             ))}
+            {shut.filter((x) => x.kind === k.id).map((x) => <LockedCard key={x.id} item={x} />)}
           </div>
         </section>
       ))}
-      <PrivateShelf area="yog" library={data} what="practices" />
+      <SamayanFoot count={shut.length} />
     </div>
   );
 }
@@ -134,12 +137,11 @@ export function PraharDialog({ title, onPick, onClose }) {
 
 export function YogItem({ id }) {
   const { data: x, error, retry } = useItem(id);
-  const { data: library } = useLibrary();
   const { plan } = useSession();
   const go = useNavigate();
   const [pick, setPick] = useState(false);
   const taking = useTaking();
-  if (error?.status === 403) return <Locked error={error} library={library} />;
+  if (error?.status === 403) return <Locked error={error} />;
   if (error) return <Broken error={error} retry={retry} />;
   if (!x) return <Waiting />;
   const { body } = x;

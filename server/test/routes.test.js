@@ -29,7 +29,7 @@ const call = async (who, method, url, body, raw) => {
   return { status: res.status, headers: res.headers, body: text && /json/.test(res.headers.get('content-type')) ? JSON.parse(text) : text };
 };
 const MP3 = Buffer.concat([Buffer.from('ID3'), Buffer.alloc(5000, 7)]);
-const sadhana = (audio, extra) => ({ area: 'yog', type: 'practice', title: 'Secret name', groups: ['sturn'], live: true, body: { kind: 'dhyan', audio, sec: 600 }, ...extra });
+const sadhana = (audio, extra) => ({ area: 'yog', type: 'practice', title: 'Secret name', groups: ['sturn'], live: true, summary: 'Hidden summary', body: { kind: 'dhyan', audio, sec: 600, how: ['Hidden step'], care: 'Hidden care' }, ...extra });
 
 before(async () => {
   if (!uri) return;
@@ -71,29 +71,41 @@ it('only admins reach the admin side, and an unconfirmed email is not enough', a
   assert.equal((await call('asha', 'PUT', '/api/admin/files', null, MP3)).status, 403);
 });
 
-it('a private sadhana: hidden name, asked for, approved, opened, taken back', async () => {
+it('a Samayan sadhana: a name with a lock, asked for, approved, opened, taken back', async () => {
   const up = await call('boss', 'PUT', '/api/admin/files', null, MP3);
   assert.equal(up.status, 201);
   const { id } = (await call('boss', 'POST', '/api/admin/items', sadhana(up.body.id))).body;
+  const ask = { name: ' Asha ', email: 'asha@sturn.example', batch: 2 };
+  for (const bad of [{ name: '' }, { email: 'asha' }, { email: 'a@b.c, x@y.z' }, { email: 'a@b.c\nBcc: x@y.z' }, { batch: 0 }, { batch: 'two' }, { batch: 2.5 }]) {
+    assert.equal((await call('asha', 'POST', '/api/keep/requests', { ...ask, ...bad })).status, 400);
+  }
 
   for (const who of [null, 'asha']) {
     const all = await call(who, 'GET', '/api/library');
-    assert.ok(!JSON.stringify(all.body).includes('Secret name'));
-    assert.equal(all.body.locked.yog.sturn, 1);
+    assert.ok(!JSON.stringify(all.body.items).includes('Secret name'));
+    assert.equal(all.body.locked.length, 1);
+    const [card] = all.body.locked;
+    assert.deepEqual([card.id, card.title, card.kind], [id, 'Secret name', 'dhyan']);
+    assert.ok(Object.keys(card).every((k) => ['id', 'area', 'type', 'kind', 'title', 'topic', 'series'].includes(k)));
+    assert.ok(!/Hidden|media/.test(JSON.stringify(all.body)));
     const page = await call(who, 'GET', `/api/library/${id}`);
-    assert.deepEqual([page.status, page.body.groups], [403, ['sturn']]);
-    assert.ok(!JSON.stringify(page.body).includes('Secret'));
+    assert.deepEqual([page.status, page.body.card], [403, card]);
   }
-  assert.equal((await call('asha', 'POST', '/api/keep/requests', { group: 'sturn', note: 'Batch 2' })).body.requests.sturn, 'waiting');
-  await call('asha', 'POST', '/api/keep/requests', { group: 'sturn', note: 'Batch 2, Asha' });
+  assert.equal((await call('asha', 'POST', '/api/keep/requests', ask)).body.requests.sturn, 'waiting');
+  await call('asha', 'POST', '/api/keep/requests', { ...ask, batch: 4 });
+  assert.equal((await call('boss', 'GET', '/api/keep?from=2026-01-01&to=2026-01-02')).body.me.waiting, 1);
+  assert.ok(!('waiting' in (await call('asha', 'GET', '/api/keep?from=2026-01-01&to=2026-01-02')).body.me));
   const asked = (await call('boss', 'GET', '/api/admin/requests')).body;
   assert.equal(asked.length, 1);
-  assert.equal(asked[0].note, 'Batch 2, Asha');
+  assert.deepEqual([asked[0].name, asked[0].email, asked[0].batch, asked[0].person.email], ['Asha', 'asha@sturn.example', 4, 'asha@example.com']);
   assert.equal((await call('ravi', 'POST', `/api/admin/requests/${asked[0].id}`, { approve: true })).status, 403);
   assert.equal((await call('boss', 'POST', `/api/admin/requests/${asked[0].id}`, { approve: true })).status, 204);
 
   const page = await call('asha', 'GET', `/api/library/${id}`);
   assert.equal(page.body.title, 'Secret name');
+  assert.equal((await call('asha', 'GET', '/api/library')).body.locked.length, 0);
+  assert.deepEqual((await call('asha', 'POST', '/api/keep/requests', ask)).body.groups, ['sturn']);
+  assert.equal((await call('boss', 'GET', '/api/admin/requests')).body.length, 0);
   const audio = await fetch(base + page.body.body.audio, { headers: { Range: 'bytes=0-9' } });
   assert.deepEqual([audio.status, audio.headers.get('content-type'), (await audio.arrayBuffer()).byteLength], [206, 'audio/mpeg', 10]);
   assert.equal((await fetch(base + page.body.body.audio.replace(/s=./, 's=_'))).status, 403);
@@ -104,6 +116,17 @@ it('a private sadhana: hidden name, asked for, approved, opened, taken back', as
   assert.equal((await call('asha', 'GET', `/api/library/${id}`)).status, 403);
   assert.equal((await call('boss', 'DELETE', `/api/admin/items/${id}`)).status, 204);
   assert.deepEqual(await readdir(media), [], 'its file goes too');
+});
+
+it('what was kept for an earlier group stays hidden, and its people keep it', async () => {
+  const { id } = (await call('boss', 'POST', '/api/admin/items', { ...STARTER[0], title: 'Older', live: true, groups: ['samaya'] })).body;
+  assert.ok(!JSON.stringify((await call('asha', 'GET', '/api/library')).body).includes('Older'));
+  const page = await call('asha', 'GET', `/api/library/${id}`);
+  assert.deepEqual([page.status, page.body.card], [403, undefined]);
+  await call('boss', 'PATCH', '/api/admin/people/ravi', { groups: ['samaya'] });
+  assert.equal((await call('ravi', 'GET', `/api/library/${id}`)).status, 200);
+  await call('boss', 'PATCH', '/api/admin/people/ravi', { groups: [] });
+  await call('boss', 'DELETE', `/api/admin/items/${id}`);
 });
 
 it('a draft is seen only by admins', async () => {

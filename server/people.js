@@ -5,7 +5,7 @@ import { User } from './users.js';
 export const Request = mongoose.model(
   'Request',
   new mongoose.Schema(
-    { uid: { type: String, index: true }, group: String, note: String, status: { type: String, default: 'waiting' }, by: String },
+    { uid: { type: String, index: true }, group: String, note: String, name: String, email: String, batch: Number, status: { type: String, default: 'waiting' }, by: String },
     { timestamps: true },
   ),
 );
@@ -20,5 +20,6 @@ export async function personOf(token) {
 }
 export async function standingOf(token) {
   const [p, asked] = await Promise.all([personOf(token), Request.find({ uid: token.sub }).sort({ createdAt: 1 }).lean()]);
-  return { ...p, requests: Object.fromEntries(asked.map((r) => [r.group, r.status])) };
+  const waiting = p.admin ? await Request.countDocuments({ status: 'waiting' }) : 0;
+  return { ...p, requests: Object.fromEntries(asked.map((r) => [r.group, r.status])), ...(p.admin && { waiting }) };
 }
