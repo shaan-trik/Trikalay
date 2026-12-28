@@ -153,8 +153,9 @@ export async function nameDharana() {
   for (const [was, sa] of Object.entries(RENAMED)) await Item.updateMany({ addedBy: 'trikalay', sa: was }, { $set: { sa } });
 }
 
-// Three morning dharanas for S-Turn Samayans. They are planted once, as soon as their files are on the server.
+// Dharanas that are a world of their own, for S-Turn Samayans. They are planted once, as soon as their files are on the server.
 const MORNING = 'Do it right after waking, sitting with your back upright. Come back slowly before you stand up. If a breath or a pause is too long for you, breathe as your body wants.';
+const SEATED = 'Sit with your back upright. Come back slowly before you stand up. If a breath or a chant is too long for you, breathe as your body wants.';
 export const JOURNEY_ITEMS = [
   practice('Guru Poojan', 'गुरु पूजन', 'Dharana', 'The guru in the lotus above your crown, and all of you given to him, until everything dissolves in consciousness.', {
     kind: 'dhyan', journey: 'poojan', sec: 780, voiced: true, care: MORNING,
@@ -168,20 +169,34 @@ export const JOURNEY_ITEMS = [
     kind: 'dhyan', journey: 'udaya', sec: 1260, voiced: true, care: MORNING,
     how: ['Choose your minutes, sit, and close your eyes.', 'First comes Guru Poojan. When all of it has dissolved, stay.', 'Out of that stillness the opening at the crown is found, and Shakti Darshan begins by itself.', 'When the flute climbs and three bells ring, return and open your eyes slowly.'],
   }),
+  practice('Bhootshuddhi', 'भूतशुद्धि', 'Dharana', 'The five elements of your body melt, one into the next, back to the one who sees. Then they are born again, pure.', {
+    kind: 'dhyan', journey: 'shuddhi', sec: 960, voiced: true, care: SEATED,
+    how: ['Choose your minutes, sit, and close your eyes.', 'Earth is under you, water around the hips, fire in the chest, air around the head, akash above. Each has its own note.', 'When a bija is chanted and the note climbs, that element has melted into the finer one.', 'When only one fine line is left, rest as the one who sees. Then the elements are born again.'],
+  }),
+  practice('Matrika Nyas', 'मातृका न्यास', 'Dharana', 'Fifty aksharas, each placed in one part of the body by your own voice.', {
+    kind: 'dhyan', journey: 'nyas', sec: 900, voiced: true, care: SEATED,
+    how: ['Choose your minutes, sit, and close your eyes. More minutes give each akshara more time.', 'A touch tells you where. Take your attention there.', 'The akshara is called once. Breathe in, and chant it yourself on the open tone, until it hums in that part.', 'At the end all fifty wake together. Stay as the one who hears them.'],
+  }),
 ];
+// They came one after the other, and each group is planted once.
+const PLANTED = [['journeys', ['poojan', 'darshan', 'udaya']], ['journeys.bodies', ['shuddhi', 'nyas']]];
 export async function plantJourneys() {
-  if (mongoose.connection.readyState !== 1 || (await missing()).length) return;
+  for (const [name, ids] of PLANTED) await plantGroup(name, ids);
+}
+async function plantGroup(name, ids) {
+  if (mongoose.connection.readyState !== 1 || (await missing(ids[0])).length) return;
   try {
-    await Setting.create({ _id: 'journeys', at: new Date() });
+    await Setting.create({ _id: name, at: new Date() });
   } catch (err) {
     if (err.code === 11000) return;
     throw err;
   }
   try {
     const last = await Item.findOne({ area: 'yog', gone: null, place: { $gt: 0 } }).sort({ place: -1 }).lean();
-    await Item.insertMany(JOURNEY_ITEMS.map((x, i) => ({ ...cleanItem({ ...x, groups: [SAMAYAN], live: true, order: 40 + i }), place: (last?.place || 0) + 1 + i, addedBy: 'trikalay' })));
+    const items = JOURNEY_ITEMS.map((x, i) => ({ ...x, order: 40 + i })).filter((x) => ids.includes(x.body.journey));
+    await Item.insertMany(items.map((x, i) => ({ ...cleanItem({ ...x, groups: [SAMAYAN], live: true }), place: (last?.place || 0) + 1 + i, addedBy: 'trikalay' })));
   } catch (err) {
-    await Setting.deleteOne({ _id: 'journeys' });
+    await Setting.deleteOne({ _id: name });
     throw err;
   }
 }

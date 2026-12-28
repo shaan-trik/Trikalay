@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { CALM, COUNTS, EMPTY, FAST, GRADES, LEAST, bedOf, bestBed, bestDesign, blockOf, breathsIn, byCount, designOf, figOf, guideOf, isByCount, itemLeads, long, ownWay, partsOf, practiceSec, setWords, setsIn, setsOf, soundId, splitsOf, wayOf } from '../../../shared/breath.js';
-import { JOURNEYS, fitJourney, leastOf } from '../../../shared/journeys.js';
+import { JOURNEYS, fitJourney, guided, leastOf } from '../../../shared/journeys.js';
 import { isGroup } from '../../../shared/groups.js';
 import { NAAMS, NAAM_LONG, calmWays, fastWays, oneNaam, takenOf } from '../../../shared/ready.js';
 import Icon from '../Icon.jsx';
@@ -125,7 +125,7 @@ export function HowLong({ st, set }) {
     return (
       <>
         <Length label="This part lasts" sec={st.sec} min={least * 60} max={JOURNEYS[st.journey].most * 60} units={[60]} onChange={(sec) => set({ sec: fitJourney({ ...st, sec }).sec })} />
-        <p className="mut">{st.told ? `Its words need at least ${least} minutes. Every minute more becomes silence between them.` : 'All of it stretches with your time, every sound and every movement.'}</p>
+        <p className="mut">{guided(st) ? `Its words need at least ${least} minutes. Every minute more becomes silence between them.` : 'All of it stretches with your time, every sound and every movement.'}</p>
       </>
     );
   }
@@ -271,14 +271,14 @@ function Fine({ locked, st, set, block, setBlock, settle }) {
 }
 
 // A world of its own has one sound. Only the voice in it can be chosen, by those it is open for.
-export const VOICE = [{ id: 'sound', name: 'Sound alone' }, { id: 'told', name: 'With the voice' }];
+export const VOICE = [{ id: 'told', name: 'With the voice' }, { id: 'sound', name: 'Sound alone' }];
 export const withVoice = (st, told) => fitJourney({ ...st, told });
 function HearJourney({ st, set, lib }) {
   const { me } = useSession();
   const { data } = useLibrary();
-  if (lib) return <><Pick label="Who can have the voice in it?" value={st.voiced ? 'all' : 'us'} options={[{ id: 'us', name: 'Only admins' }, { id: 'all', name: 'All who can open it' }]} onPick={(id) => set({ voiced: id === 'all' })} /><p className="mut">Its sound is always there. The voice is a choice each person makes.</p></>;
+  if (lib) return <><Pick label="Who can have the voice in it?" value={st.voiced ? 'all' : 'us'} options={[{ id: 'us', name: 'Only admins' }, { id: 'all', name: 'All who can open it' }]} onPick={(id) => set({ ...withVoice(st, id === 'all'), voiced: id === 'all' })} /><p className="mut">Its sound is always there. The voice guides from the start, and each person may choose the sound alone.</p></>;
   if (!me.admin && !data?.items.find((x) => x.id === st.from)?.voiced) return <p className="mut">Its own sound, made for this practice alone.</p>;
-  return <Pick label="What guides you" value={st.told ? 'told' : 'sound'} options={VOICE} onPick={(id) => { const { told, sec } = withVoice(st, id === 'told'); set({ told, sec }); }} />;
+  return <Pick label="What guides you" value={guided(st) ? 'told' : 'sound'} options={VOICE} onPick={(id) => { const { told, sec } = withVoice(st, id === 'told'); set({ told, sec }); }} />;
 }
 export function Hear(props) {
   return props.st.journey ? <HearJourney {...props} /> : <HearAny {...props} />;
@@ -370,7 +370,7 @@ function HearAny({ st, set, lib }) {
   );
 }
 export const heard = (st) => {
-  if (st.journey) return st.told ? 'Its own sound, with the voice' : 'Its own sound';
+  if (st.journey) return guided(st) ? 'Its own sound, with the voice' : 'Its own sound';
   const by = guideOf(st);
   const bed = bedOf(st);
   const first = by === 'voice' ? st.voice.name : by === 'item' ? 'Its own audio' : st.breath || st.fast ? DESIGNS[soundId(st)][designOf(st)][0] : null;

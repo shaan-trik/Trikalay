@@ -18,7 +18,7 @@ export const partOf = (x) => ({
   ...(x.music && { music: { ...x.music, item: x.id } }),
   ...(x.fig && { fig: x.fig }),
   ...(x.fig === 'sumiran' && { naam: x.naam || NAAMS[0] }),
-  ...(x.journey && { journey: x.journey }),
+  ...(x.journey && { journey: x.journey, told: !!x.voiced }),
   ...(x.flower && { flower: x.flower, colour: x.colour }),
   ...(x.sound && { sound: x.sound }),
   ...(x.bed && { bed: x.bed }),

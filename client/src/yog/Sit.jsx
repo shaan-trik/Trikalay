@@ -6,7 +6,7 @@ import { figureName, momentAt, openingOf, storyOf } from '../../../shared/figure
 import { arcs, isDone, start as startNow, wayOut } from '../../../shared/follow.js';
 import { sitOf } from '../../../shared/only.js';
 import { leftOf, onlyParts, partIds, satTo } from '../../../shared/some.js';
-import { JOURNEYS, leastOf } from '../../../shared/journeys.js';
+import { JOURNEYS, guided, leastOf } from '../../../shared/journeys.js';
 import Icon from '../Icon.jsx';
 import { keepLast, lastOf, openJourney } from '../lib/journey.js';
 import { maySleep, stayAwake } from '../lib/awake.js';
@@ -144,7 +144,7 @@ function Sitting({ seq: given, entry, care, settle, back, trial, links }) {
     const as = (x) => {
       if (!x.journey) return x;
       const y = { ...x, ...mine[x.id] };
-      return withVoice(y, !!y.told && worlds[x.from]?.told !== false);
+      return withVoice(y, guided(y) && worlds[x.from]?.told !== false);
     };
     const q = withBlocks(given);
     return { ...q, blocks: q.blocks.map((b) => ({ ...b, steps: b.steps.map(as) })) };

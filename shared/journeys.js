@@ -5,8 +5,13 @@ export const JOURNEYS = {
   poojan: { least: 6, told: 13, most: 40, usual: 13 },
   darshan: { least: 4, told: 7, most: 40, usual: 8 },
   udaya: { least: 10, told: 19, most: 60, usual: 21 },
+  shuddhi: { least: 7, told: 16, most: 45, usual: 16 },
+  nyas: { least: 6, told: 7, most: 45, usual: 15 },
 };
 export const isJourney = (id) => Object.hasOwn(JOURNEYS, id);
-export const leastOf = (st) => JOURNEYS[st.journey][st.told ? 'told' : 'least'];
+// Where there is a voice it guides, until someone chooses the sound alone. A part made before that choice existed, and too short
+// for the words, keeps its length and its sound.
+export const guided = (st) => st.told ?? st.sec >= JOURNEYS[st.journey].told * 60;
+export const leastOf = (st) => JOURNEYS[st.journey][guided(st) ? 'told' : 'least'];
 // Whole minutes, never less than its words need.
 export const fitJourney = (st) => ({ ...st, sec: Math.min(JOURNEYS[st.journey].most, Math.max(leastOf(st), Math.round((st.sec || 0) / 60))) * 60 });
