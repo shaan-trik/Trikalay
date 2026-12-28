@@ -728,7 +728,7 @@ dialog .room { margin: 16px 0 4px; font-size: 14.5px; }
 .ball-foot .loud { width: min(320px, 100%); }
 .eyes { position: fixed; inset: 0; z-index: 2; display: grid; place-items: end center; width: 100%; padding-bottom: calc(44px + var(--sb)); border-radius: 0; background: #000; color: #5f6066; animation: dissolve 1s ease; }
 /* A dharana that is a world of its own fills the screen, and its words stand under it */
-.is-journey .ball-word { inset: auto 0 calc(84px + var(--sb)); gap: 8px; padding-top: 60px; background: linear-gradient(transparent, #07080ac0 45%); }
+.is-journey .ball-word { inset: auto 0 calc(84px + var(--sb)); gap: 8px; padding-top: 60px; background: linear-gradient(transparent, #07080ac0 45% 70%, transparent); }
 .is-journey .ball-word p { font-size: clamp(24px, 6.4vw, 34px); }
 .is-journey .ball-word small { max-width: 34em; min-height: 3em; font-size: 16px; }
 .is-journey .ball-word .place { font-size: 15px; color: var(--soft); }
