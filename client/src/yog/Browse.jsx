@@ -4,7 +4,7 @@ import { KINDS, blockOf, breathsIn, long, practiceSec, practicesIn, ratioText } 
 import { PRAHARS, praharAt } from '../../../shared/day.js';
 import { addInto } from '../../../shared/groups.js';
 import { followOf } from '../../../shared/only.js';
-import { letGo, take, takenOf } from '../../../shared/ready.js';
+import { leadOf, letGo, take, takenOf } from '../../../shared/ready.js';
 import { Dialog } from '../account/ui.jsx';
 import Icon from '../Icon.jsx';
 import { useAdminMode } from '../lib/admin.js';
@@ -61,18 +61,20 @@ function useTaking() {
 
 export function YogBrowse() {
   const { data, error, retry } = useLibrary();
+  const { auth, ready, problem, plan } = useSession();
   const taking = useTaking();
   const [params] = useSearchParams();
   const [kind, setKind] = useState(() => params.get('kind') || 'all');
   if (error) return <Broken error={error} retry={retry} />;
-  if (!data) return <Waiting />;
+  // What they already have decides which practice is in front, so it is waited for.
+  if (!data || auth === 'starting' || (auth === 'in' && !ready && !problem)) return <Waiting />;
   const yog = data.items.filter((x) => x.area === 'yog');
   const all = yog.filter((x) => x.type === 'practice');
   const shut = data.locked.filter((x) => x.area === 'yog');
   // Someone looking for a part of their own practice is shown single practices only.
   const wholes = taking.seq ? [] : [...yog, ...shut].filter((x) => x.type === 'sequence').toSorted((a, b) => a.at - b.at);
   const kinds = KINDS.filter((k) => [...all, ...shut].some((x) => x.kind === k.id));
-  const lead = all[0];
+  const lead = leadOf(plan, all);
   const names = [...(wholes.length ? [{ id: 'sequence', name: 'Sequences' }] : []), ...kinds];
   const some = names.some((k) => k.id === kind);
   const shown = kinds.filter((k) => !some || kind === k.id);

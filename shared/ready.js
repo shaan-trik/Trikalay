@@ -58,6 +58,16 @@ export function takenOf(plan, items) {
 export const take = (plan, id) => ({ ...plan, taken: [...new Set([...(plan.taken || []), id])] });
 export const letGo = (plan, id) => ({ ...plan, taken: (plan.taken || []).filter((x) => x !== id) });
 
+// The order in which Browse brings the practices to the front, by name. An admin who renames one takes it out of this order.
+export const PATH = ['Naam Sumiran', 'Guru Poojan', 'Shakti Darshan', 'Udaya Dhyan', 'Bhootshuddhi', 'Matrika Nyas', 'Naag Swas', 'Matrika-baddha', 'Nadi Shodhan'];
+// The one at the front: the first that this person does not have yet. Then whatever else they do not have, and once they have all, the first again.
+export function leadOf(plan, items) {
+  const place = (x) => (PATH.indexOf(x.title.trim()) + 1 || PATH.length + 1);
+  const line = items.toSorted((a, b) => place(a) - place(b) || a.at - b.at);
+  const have = new Set(takenOf(plan, items).all.map((x) => x.id));
+  return line.find((x) => !have.has(x.id)) || line[0];
+}
+
 // The ready-made ways of breathing a part may be changed to: those the person has, and the one it already is.
 export const calmWays = (have, now) => CALM.filter((n) => n === now || have.some((x) => x.title === n));
 export const fastWays = (have, now) => FAST.filter((f) => f.way === now || have.some((x) => x.fast?.way === f.way));
