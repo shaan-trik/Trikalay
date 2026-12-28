@@ -18,7 +18,7 @@ export function openJourney(item) {
 }
 
 // The minutes and the voice someone chose last, for a practice that is not in their day.
-const KEY = 'trikalay.journeys';
+const KEY = 'trikalay.journeys.2'; // before this, the sound alone was where everyone began
 const read = () => {
   try {
     return JSON.parse(localStorage.getItem(KEY)) || {};

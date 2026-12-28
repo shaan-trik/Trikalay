@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { practiceSec, stepsOf } from '../breath.js';
-import { JOURNEYS, fitJourney, leastOf } from '../journeys.js';
+import { JOURNEYS, fitJourney, guided, leastOf } from '../journeys.js';
 import { partOf } from '../ready.js';
 
 const item = { id: 'i1', title: 'Udaya Dhyan', kind: 'dhyan', journey: 'udaya', sec: 1260 };
@@ -21,4 +21,11 @@ test('its minutes stay whole and never go under what the words need', () => {
     assert.equal(leastOf({ journey }), j.least);
   }
   assert.equal(fitJourney({ journey: 'poojan', sec: 625 }).sec, 600);
+});
+test('the voice guides unless someone chose the sound alone', () => {
+  assert.equal(partOf({ ...item, voiced: true }).told, true);
+  assert.equal(partOf(item).told, false, 'a voice that is not open is not promised');
+  assert.equal(guided({ journey: 'nyas', sec: 900 }), true);
+  assert.equal(guided({ journey: 'nyas', sec: 900, told: false }), false, 'their choice stays');
+  assert.equal(guided({ journey: 'udaya', sec: 600 }), false, 'a part too short for the words keeps its length');
 });

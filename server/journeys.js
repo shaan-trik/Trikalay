@@ -1,4 +1,4 @@
-// What is inside Guru Poojan, Shakti Darshan and Udaya Dhyan: their sounds, the voice, the figures and the score. They are kept
+// What is inside the dharanas that are a world of their own: their sounds, the voice, the figures and the score. They are kept
 // for some people only and this repository is open to all, so the files stay on the server, beside the uploads. Here is only
 // a mark for each, the SHA-256 of what it holds. A file is taken in, and given out, only if it is exactly the one marked here.
 import { createHash, randomUUID } from 'node:crypto';
@@ -11,16 +11,24 @@ import { mediaDir, signed, sameSign, untilWhen } from './media.js';
 
 export const FILES = JSON.parse(readFileSync(new URL('./journeys.json', import.meta.url), 'utf8'));
 const MAX = 4 * 1024 * 1024;
-const TOLD = /^(v\/|voice\.json$)/; // his voice has a lock of its own
+const BODIES = 'bodies/'; // Bhootshuddhi and Matrika Nyas have a folder of their own. The three of the morning are not in one
+const packOf = (id) => (['shuddhi', 'nyas'].includes(id) ? BODIES : '');
+const inPack = (pack) => Object.keys(FILES).filter((f) => f.startsWith(BODIES) === (pack === BODIES));
+const TOLD = /^(bodies\/)?(v\/|voice\.json$)/; // the guiding voice has a lock of its own
 const folder = () => path.join(mediaDir(), 'journeys');
 
-let whole = false; // once all of them are here nothing more is taken in
-export async function missing() {
-  if (whole) return [];
+const whole = new Set(); // once all of a folder is here nothing more is taken in
+// What is still to come, for one of them or for all. New ones on their way never close those that are here.
+export async function missing(id) {
+  const packs = (id ? [packOf(id)] : ['', BODIES]).filter((p) => !whole.has(p));
+  if (!packs.length) return [];
   const here = new Set(await readdir(folder()).catch(() => []));
-  const out = [...new Set(Object.values(FILES))].filter((h) => !here.has(h));
-  whole = !out.length;
-  return out;
+  const out = packs.flatMap((p) => {
+    const left = inPack(p).map((f) => FILES[f]).filter((h) => !here.has(h));
+    if (!left.length && inPack(p).length) whole.add(p);
+    return left;
+  });
+  return [...new Set(out)];
 }
 
 export const journeyRoutes = (onWhole) => async (req, res) => {
@@ -51,13 +59,13 @@ export const journeyRoutes = (onWhole) => async (req, res) => {
 };
 
 // An address for the whole folder, good for a day or more. `told`: with the voice.
-export function journeyBase(told) {
+export function journeyBase(told, id) {
   const exp = untilWhen();
   const scope = told ? 'told' : 'sound';
-  return `/media/journey/${exp}/${signed(`journey:${scope}`, exp)}/${scope}/`;
+  return `/media/journey/${exp}/${signed(`journey:${scope}`, exp)}/${scope}/${packOf(id)}`;
 }
-export const journeyMarks = (told) => Object.fromEntries(Object.entries(FILES).filter(([f]) => told || !TOLD.test(f)).map(([f, h]) => [f, h.slice(0, 16)]));
-export const coverOfJourney = (id) => (FILES[`covers/${id}.webp`] ? `${journeyBase(false)}covers/${id}.webp` : null);
+export const journeyMarks = (told, id) => Object.fromEntries(inPack(packOf(id)).filter((f) => told || !TOLD.test(f)).map((f) => [f.slice(packOf(id).length), FILES[f].slice(0, 16)]));
+export const coverOfJourney = (id) => (FILES[`${packOf(id)}covers/${id}.webp`] ? `${journeyBase(false, id)}covers/${id}.webp` : null);
 
 export async function serveJourney(req, res) {
   const { exp, sig, scope } = req.params;

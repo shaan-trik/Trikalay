@@ -2,6 +2,7 @@
 import { BLOCKS, EMPTY, bedOf, bestBed, bestDesign, blockOf, breathsIn, designOf, guideOf, long, minutesOf, practicesIn, setWords, setsIn, setsOf, soundId } from '../../../shared/breath.js';
 import { partOf } from '../../../shared/ready.js';
 import { DAY, basePlan, livePlan, onDay } from '../../../shared/day.js';
+import { guided } from '../../../shared/journeys.js';
 import { addOnly, followOf, sitsOf, wholeOf } from '../../../shared/only.js';
 import { dropPractices, usingOf } from '../../../shared/plans.js';
 import { toast } from '../ui/bits.jsx';
@@ -39,7 +40,7 @@ export const madeFrom = (plan, item) => plan.sequences.find((q) => {
 export function aboutPart(st) {
   const by = guideOf(st);
   const out = st.fig === 'sumiran' ? [st.naam] : [];
-  if (st.journey) return st.told ? 'with the voice' : '';
+  if (st.journey) return guided(st) ? 'with the voice' : '';
   if (by) out.push(by === 'voice' ? 'your recording' : 'guided');
   else if (st.fast) out.push(`${st.fast.rounds} × ${st.fast.reps} breaths`);
   else if (st.breath) {
