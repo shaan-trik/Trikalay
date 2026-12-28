@@ -184,6 +184,7 @@ export async function plantJourneys() {
   for (const [name, ids] of PLANTED) await plantGroup(name, ids);
   await wakeNaag();
   await wakeNaam();
+  await voiceNaam();
 }
 async function plantGroup(name, ids) {
   if (mongoose.connection.readyState !== 1 || (await missing(ids[0])).length) return;
@@ -229,10 +230,10 @@ async function wakeNaag() {
 }
 
 // Naam Sumiran, in the same way. Its sound and figure are for everyone. The voice in it is for
-// admins only, until one of them opens it in Browse.
+// S-Turn Samayans.
 export const NAAM = {
   summary: 'One name, made of itself without end. You fall into it, until the one who listens is also the name.',
-  body: { journey: 'sumiran', sec: 1200 },
+  body: { journey: 'sumiran', sec: 1200, voiced: SAMAYAN },
   how: [
     'Choose one name, only one, and your minutes. Sit easily and close your eyes when you wish.',
     'Let the name begin in your mind by itself. Do not say it, do not count it, and do not join it to the breath. Only listen.',
@@ -247,7 +248,15 @@ async function wakeNaam() {
   const { summary, how, body } = NAAM;
   const done = await Item.updateOne(
     { addedBy: 'trikalay', title: 'Naam Sumiran', gone: null, 'body.fig': 'sumiran', 'body.journey': { $exists: false }, 'body.audio': { $exists: false } },
-    { $set: { summary, 'body.how': how, 'body.journey': body.journey, 'body.sec': body.sec }, $unset: Object.fromEntries(['fig', 'sound', 'bed', 'music', 'sets', 'rest'].map((k) => [`body.${k}`, 1])) },
+    { $set: { summary, 'body.how': how, 'body.journey': body.journey, 'body.sec': body.sec, 'body.voiced': body.voiced }, $unset: Object.fromEntries(['fig', 'sound', 'bed', 'music', 'sets', 'rest'].map((k) => [`body.${k}`, 1])) },
   );
   if (done.modifiedCount) await Setting.create({ _id, at: new Date() });
+}
+// It first came with the voice for admins only. It is opened once, and what an admin chooses in Browse after that stays.
+async function voiceNaam() {
+  if (mongoose.connection.readyState !== 1) return;
+  const _id = 'journeys.naam.voice';
+  if (await Setting.exists({ _id })) return;
+  const done = await Item.updateOne({ addedBy: 'trikalay', gone: null, 'body.journey': 'sumiran' }, { $set: { 'body.voiced': NAAM.body.voiced } });
+  if (done.matchedCount) await Setting.create({ _id, at: new Date() });
 }
