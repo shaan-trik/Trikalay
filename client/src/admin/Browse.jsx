@@ -8,6 +8,7 @@ import Icon from '../Icon.jsx';
 import { post, removeItem, reorder, setAdminMode, useShelves } from '../lib/admin.js';
 import { call } from '../lib/session.js';
 import Cover from '../ui/Cover.jsx';
+import Faces from '../ui/Faces.jsx';
 import { SAMAYAN } from '../ui/Samayan.jsx';
 import { useDrag } from '../ui/Sortable.jsx';
 import { Broken, Waiting } from '../ui/bits.jsx';
@@ -15,12 +16,19 @@ import { coverOf } from '../yog/pictures.js';
 import { Panel } from '../yog/Part.jsx';
 import Editor from './Editor.jsx';
 import MakePractice from './MakePractice.jsx';
+import PostSequence from './PostSequence.jsx';
 
 const LOOSE = 'More to explore';
 const NEW = { gyan: [['audio', 'Audio'], ['reading', 'Reading']], charya: [['conduct', 'Rules']] };
 
 function shelvesOf(area, items) {
-  if (area === 'yog') return KINDS.map((k) => ({ id: k.id, name: k.name, adds: [[{ type: 'practice', kind: k.id }, 'Add']], cards: items.filter((x) => x.kind === k.id).map((x) => ({ id: x.id, parts: [x] })) }));
+  if (area === 'yog') {
+    const cards = (own) => items.filter(own).map((x) => ({ id: x.id, parts: [x] }));
+    return [
+      { id: 'sequence', name: 'Sequences', adds: [[{ type: 'sequence' }, 'Add a sequence']], cards: cards((x) => x.type === 'sequence') },
+      ...KINDS.map((k) => ({ id: k.id, name: k.name, adds: [[{ type: 'practice', kind: k.id }, 'Add']], cards: cards((x) => x.kind === k.id) })),
+    ];
+  }
   const topics = [...new Set(items.map((x) => x.topic || LOOSE))];
   return (topics.length ? topics : ['']).map((t) => ({
     id: t, name: t || 'Your first shelf',
@@ -28,14 +36,14 @@ function shelvesOf(area, items) {
     cards: groupSeries(items.filter((x) => (x.topic || LOOSE) === t)).map((c) => ({ id: c.id, series: c.parts && c.series, parts: c.parts || [c] })),
   }));
 }
-const about = (x) => (x.type === 'conduct' ? `${x.rules} rules` : x.type === 'practice' ? `${x.minutes} min` : lengthOf(x));
+const about = (x) => (x.type === 'conduct' ? `${x.rules} rules` : x.type === 'practice' ? `${x.minutes} min` : x.type === 'sequence' ? `${x.minutes} min, ${x.parts.length === 1 ? '1 part' : `${x.parts.length} parts`}` : lengthOf(x));
 const whose = (x) => (!x.groups.length ? 'Everyone' : x.groups.includes(SAMAYAN) ? 'S-Turn Samayans' : 'An earlier group');
 
 function One({ x, open, onEdit }) {
   return (
     <div className="one">
       <button type="button" className="what" aria-current={open || undefined} onClick={onEdit}>
-        <span className={`pic${x.live ? '' : ' off'}`}><Cover item={{ ...x, cover: coverOf(x) }} /></span>
+        <span className={`pic${x.live ? '' : ' off'}`}>{x.type === 'sequence' ? <Faces item={x} /> : <Cover item={{ ...x, cover: coverOf(x) }} />}</span>
         <span><b>{x.title}</b><small>{about(x)}, {whose(x)}</small>{!x.live && <small className="off">Not posted, only admins see it</small>}</span>
       </button>
       <div className="does">
@@ -85,7 +93,7 @@ function Shelf({ shelf, openId, onEdit, onAdd }) {
   );
 }
 
-const TITLE = { audio: 'New audio', reading: 'New reading', conduct: 'New rules' };
+const TITLE = { audio: 'New audio', reading: 'New reading', conduct: 'New rules', sequence: 'New sequence' };
 function Edit({ id, what, back, onClose }) {
   const [item, setItem] = useState(null);
   const [error, setError] = useState('');
@@ -101,6 +109,7 @@ function Edit({ id, what, back, onClose }) {
   return (
     <>
       {error || (id !== 'new' && !item) ? <Panel title={error ? 'Not opened' : 'Opening…'} done="Close" onClose={onClose}>{error && <Problem>{error}</Problem>}</Panel>
+        : type === 'sequence' ? <PostSequence item={item} seq={what.seq} back={back} onDirty={say} onClose={close} onSaved={onClose} />
         : type === 'practice' ? <MakePractice item={item} kind={what.kind} back={back} onDirty={say} onClose={close} onSaved={onClose} />
           : <Panel title={title} sub={item ? 'Change it and save' : 'It is seen once you post it'} done="Close" onClose={close}><Editor item={item} type={type} topic={what.topic} onDirty={say} onSaved={onClose} /></Panel>}
       {sure && (
@@ -117,7 +126,7 @@ export default function AdminBrowse({ tab }) {
   const { data, error, retry } = useShelves();
   const [params, setParams] = useSearchParams();
   const open = params.get('edit');
-  const what = { type: params.get('type') || (tab === 'yog' ? 'practice' : NEW[tab][0][0]), kind: params.get('kind') || 'dhyan', topic: params.get('topic') || '' };
+  const what = { type: params.get('type') || (tab === 'yog' ? 'practice' : NEW[tab][0][0]), kind: params.get('kind') || 'dhyan', topic: params.get('topic') || '', seq: params.get('seq') };
   const show = (p) => setParams(p, { replace: !!open, preventScrollReset: true });
   if (error) return <Broken error={error} retry={retry} />;
   if (!data) return <Waiting />;

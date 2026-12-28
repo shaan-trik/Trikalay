@@ -32,6 +32,14 @@ export function useAdminMode() {
 // The library as Browse shows it: in admin mode also what is not posted.
 export const useShelves = () => useGet(useAdminMode() ? '/library?drafts=1' : '/library');
 
+// The one in Browse that this sequence was posted as, or was made from.
+export function usePosted(seq) {
+  const { me } = useSession();
+  const { data } = useGet(me.admin ? '/library?drafts=1' : null);
+  const all = (data?.items || []).filter((x) => x.type === 'sequence');
+  return seq && (all.find((x) => x.of === seq.id) || all.find((x) => x.id === seq.from));
+}
+
 const trouble = () => toast('That was not saved. Check your internet and try again.');
 // The change is seen at once, and taken back if it could not be saved.
 async function change(show, path, method, body) {

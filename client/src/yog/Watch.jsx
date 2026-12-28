@@ -8,6 +8,16 @@ const HOP = 15;
 // The moments one may want to go to, each with the second it begins at. A world of its own names them itself.
 export function momentsOf(steps, worlds) {
   const total = steps.reduce((a, s) => a + s.sec, 0);
+  // Of several practices, where each of them begins.
+  if (steps.some((s) => s.step !== steps[0].step)) {
+    const out = [];
+    let at = 0;
+    for (const s of steps) {
+      if (s.step >= out.length) out.push({ t: at, name: s.name });
+      at += s.sec;
+    }
+    return out;
+  }
   const world = worlds.find(Boolean);
   if (world) {
     const out = [];

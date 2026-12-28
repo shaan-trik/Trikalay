@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
-import { KINDS, blockOf, breathsIn, practicesIn, ratioText } from '../../../shared/breath.js';
+import { KINDS, blockOf, breathsIn, long, practiceSec, practicesIn, ratioText } from '../../../shared/breath.js';
 import { PRAHARS, praharAt } from '../../../shared/day.js';
 import { addInto } from '../../../shared/groups.js';
 import { followOf } from '../../../shared/only.js';
@@ -11,12 +11,14 @@ import { useAdminMode } from '../lib/admin.js';
 import { useItem, useLibrary } from '../lib/library.js';
 import { changePlan, useSession, useToday, whenIn } from '../lib/session.js';
 import Cover from '../ui/Cover.jsx';
+import Faces from '../ui/Faces.jsx';
 import { ForPractice, Locked, LockedCard, SamayanFoot, forThem } from '../ui/Samayan.jsx';
 import { Back, Broken, Empty, Waiting, toast } from '../ui/bits.jsx';
 import Preview from './Preview.jsx';
 import { coverOf } from './pictures.js';
-import { addToDay, blockWith, dayOpen, editSequence, madeFrom, newSequence, saveSequence, seqLength, stepOf } from './sequences.js';
+import { aboutPart, addToDay, blockWith, dayOpen, editSequence, madeFrom, newSequence, saveSequence, seqLength, sequenceFrom, stepOf, tookFrom } from './sequences.js';
 
+const partsWord = (list) => (list.length === 1 ? '1 part' : `${list.length} parts`);
 const kindName = (id) => KINDS.find((k) => k.id === id)?.name;
 
 // Taking a practice from Browse. When they came from a sequence, it goes straight into it and they are back there.
@@ -64,13 +66,17 @@ export function YogBrowse() {
   const [kind, setKind] = useState(() => params.get('kind') || 'all');
   if (error) return <Broken error={error} retry={retry} />;
   if (!data) return <Waiting />;
-  const all = data.items.filter((x) => x.area === 'yog');
+  const yog = data.items.filter((x) => x.area === 'yog');
+  const all = yog.filter((x) => x.type === 'practice');
   const shut = data.locked.filter((x) => x.area === 'yog');
+  // Someone looking for a part of their own practice is shown single practices only.
+  const wholes = taking.seq ? [] : [...yog, ...shut].filter((x) => x.type === 'sequence').toSorted((a, b) => a.at - b.at);
   const kinds = KINDS.filter((k) => [...all, ...shut].some((x) => x.kind === k.id));
   const lead = all[0];
-  const some = kinds.some((k) => k.id === kind);
+  const names = [...(wholes.length ? [{ id: 'sequence', name: 'Sequences' }] : []), ...kinds];
+  const some = names.some((k) => k.id === kind);
   const shown = kinds.filter((k) => !some || kind === k.id);
-  if (!kinds.length) return <Empty title="The first practices are on their way">You can already build your own under Customise.</Empty>;
+  if (!names.length) return <Empty title="The first practices are on their way">You can already build your own under Customise.</Empty>;
   return (
     <div className="browse">
       <ForPractice />
@@ -92,11 +98,29 @@ export function YogBrowse() {
           </div>
         </div>
       </section>}
-      {kinds.length > 1 && (
+      {names.length > 1 && (
         <div className="choice" role="group" aria-label="Show">
           <button aria-pressed={!some} onClick={() => setKind('all')}>Everything</button>
-          {kinds.map((k) => <button key={k.id} aria-pressed={kind === k.id} onClick={() => setKind(k.id)}>{k.name}</button>)}
+          {names.map((k) => <button key={k.id} aria-pressed={kind === k.id} onClick={() => setKind(k.id)}>{k.name}</button>)}
         </div>
+      )}
+      {wholes.length > 0 && (!some || kind === 'sequence') && (
+        <section className="shelf">
+          <h2>Sequences <small>Several practices, one after another</small></h2>
+          <div className="row">
+            {wholes.map((x) => (shut.includes(x) ? <LockedCard key={x.id} item={x} /> : (
+              <div key={x.id} className="card whole">
+                <Link to={`/yog/browse/${x.id}`}>
+                  <span className="pic"><Faces item={x} /></span>
+                  <b>{x.title}</b>
+                  <small>{x.minutes} min, {partsWord(x.parts)}{forThem(x)}</small>
+                  <span className="inorder">{x.parts.map((p) => p.name).join(', then ')}</span>
+                </Link>
+                <Link className="peek" to={`/sit/look-${x.id}`} state={{ back: '/yog/browse' }} aria-label={`Preview ${x.title}`}><Icon name="gyan" />Preview</Link>
+              </div>
+            )))}
+          </div>
+        </section>
       )}
       {shown.map((k) => (
         <section key={k.id} className="shelf">
@@ -137,6 +161,79 @@ export function PraharDialog({ title, onPick, onClose }) {
   );
 }
 
+// One whole sequence: what is in it, in order, and what can be done with it.
+function WholeSequence({ x }) {
+  const { plan } = useSession();
+  const go = useNavigate();
+  const [pick, setPick] = useState(false);
+  const admin = useAdminMode();
+  const { body } = x;
+  const mine = tookFrom(plan, x.id);
+  const own = () => {
+    if (mine) return mine;
+    const seq = sequenceFrom(x);
+    saveSequence(seq);
+    return seq;
+  };
+  const add = (prahar) => {
+    const seq = own();
+    addToDay({ name: seq.name, seq: seq.id, prahar, dur: seqLength(seq, plan.settle) });
+    setPick(false);
+    toast(`${seq.name} is in your ${PRAHARS[prahar].name}`);
+  };
+  const cares = [body.care, ...body.cares].filter(Boolean);
+  let n = -1;
+  return (
+    <div className="item practice">
+      <Back to="/yog/browse">All of Yog</Back>
+      <div className="split">
+        <figure><Faces item={x} most={4} /></figure>
+        <div>
+          {x.sa && <p className="sa" lang="sa">{x.sa}</p>}
+          <h1>{x.title}</h1>
+          <p className="by">A sequence, {x.minutes} min, {partsWord(x.parts)}</p>
+          {x.summary && <p className="sub">{x.summary}</p>}
+          <div className="act">
+            <Link className="btn main" to={`/sit/item-${x.id}`}><Icon name="play" />Sit now</Link>
+            <Link className="btn" to={`/sit/look-${x.id}`} state={{ back: `/yog/browse/${x.id}` }}><Icon name="gyan" />Preview it first</Link>
+            <button className="btn" onClick={() => whenIn(() => dayOpen() && setPick(true), 'Sign in to add it to your day')}>{followOf(plan) === 'sadhana' ? 'Add to my sadhana' : 'Add to my day'}</button>
+            <button className="btn" onClick={() => whenIn(() => go(`/yog/customise/${own().id}`), 'Sign in to make it yours')}>{mine ? 'Open mine' : 'Make it mine'}</button>
+          </div>
+          {admin && <Link className="text" to={`/yog/browse?edit=${x.id}`}>Change this sequence</Link>}
+        </div>
+      </div>
+      <section className="within">
+        <h2>What is in it</h2>
+        <ol>
+          {body.blocks.map((b) => (
+            <li key={b.id}>
+              {b.group && b.name && <h3>{b.name}</h3>}
+              {b.steps.map((st) => {
+                n += 1;
+                return (
+                  <div key={st.id} className="partline">
+                    <span className="pic"><Cover item={{ id: st.id, title: st.name, area: 'yog', cover: coverOf(x.parts[n]) }} /></span>
+                    <span><b>{st.name}</b><small>{aboutPart(st)}</small></span>
+                    <time>{long(practiceSec(st))}</time>
+                  </div>
+                );
+              })}
+            </li>
+          ))}
+        </ol>
+      </section>
+      {body.how.length > 0 && (
+        <section className="how">
+          <h2>How it is done</h2>
+          <ol>{body.how.map((h, i) => <li key={i}>{h}</li>)}</ol>
+        </section>
+      )}
+      {cares.length > 0 && <section className="care"><h2>Take care</h2>{cares.map((c) => <p key={c}>{c}</p>)}</section>}
+      {pick && <PraharDialog title="In which part of your day?" onPick={add} onClose={() => setPick(false)} />}
+    </div>
+  );
+}
+
 export function YogItem({ id }) {
   const { data: x, error, retry } = useItem(id);
   const { plan } = useSession();
@@ -147,6 +244,7 @@ export function YogItem({ id }) {
   if (error?.status === 403) return <Locked error={error} />;
   if (error) return <Broken error={error} retry={retry} />;
   if (!x) return <Waiting />;
+  if (x.type === 'sequence') return <WholeSequence x={x} />;
   const { body } = x;
   const mine = madeFrom(plan, x.id);
   const own = () => mine || newSequence(x.title, [stepOf(x)]);

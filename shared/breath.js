@@ -199,7 +199,7 @@ export function stepsOf(sequence, settle = 10) {
       const bed = st.journey ? 'silence' : bedOf(st); // its own sound is all of it
       const base = {
         step: step++, name: st.name, kind: st.kind, bed, ...(!handBed(st) && { auto: true }), sound: { id: soundId(st), design: designOf(st) },
-        voice: by === 'voice' ? `my:${st.voice.id}` : by === 'item' ? `lib:${st.item}:${st.file || 'audio'}` : null,
+        voice: by === 'voice' ? (st.voice.item ? `lib:${st.voice.item}:${st.voice.id}` : `my:${st.voice.id}`) : by === 'item' ? `lib:${st.item}:${st.file || 'audio'}` : null,
         music: bed === 'own' && st.music ? (st.music.item ? `lib:${st.music.item}:${st.music.id}` : `my:${st.music.id}`) : null,
         ...(st.flower && { flower: st.flower, colour: st.colour }),
         ...(figOf(st) && { fig: figOf(st), naam: st.naam }),

@@ -2,7 +2,7 @@ import express from 'express';
 import { maybeUser, requireUser } from './auth.js';
 import { dbState } from './db.js';
 import { Day, Plan, read, readDays, write } from './keep.js';
-import { GROUPS, Item, SAMAYAN, cardOf, cleanItem, dropFiles, filesOf, inOrder, isGroup, mayOpen, oldFiles, pageOf, shutCardOf } from './library.js';
+import { GROUPS, Item, SAMAYAN, cardOf, cleanItem, dropFiles, filesOf, inOrder, isGroup, mayOpen, oldFiles, pageOf, settleSequence, shutCardOf, withSources } from './library.js';
 import { journeyBase, journeyMarks, missing } from './journeys.js';
 import { tellAdmins } from './mail.js';
 import { linkTo, saveUpload } from './media.js';
@@ -30,16 +30,20 @@ export function libraryRoutes({ verifyToken }) {
   r.get('/', async (req, res) => {
     const person = await who(req);
     const drafts = req.query.drafts === '1' && !!person?.admin; // admin mode: also what is not posted
-    const rows = inOrder(await Item.find({ gone: null, ...(!drafts && { live: true }) }).lean()).map((x, at) => ({ x, at }));
+    const rows = inOrder(await withSources(await Item.find({ gone: null, ...(!drafts && { live: true }) }).lean())).map((x, at) => ({ x, at }));
     const open = rows.filter(({ x }) => mayOpen(x, person));
     const locked = rows.filter(({ x }) => !mayOpen(x, person) && x.groups.includes(SAMAYAN));
-    res.json({ items: open.map(({ x, at }) => ({ ...cardOf(x), at, ...(drafts && { live: x.live }) })), locked: locked.map(({ x, at }) => ({ ...shutCardOf(x), at })), groups: GROUPS });
+    res.json({ items: open.map(({ x, at }) => ({ ...cardOf(x), at, ...(drafts && { live: x.live, of: x.body.of }) })), locked: locked.map(({ x, at }) => ({ ...shutCardOf(x), at })), groups: GROUPS });
   });
+  const one = async (id) => {
+    const x = await Item.findById(id).lean();
+    return x && (await withSources([x]))[0];
+  };
   // A recording of a practice, for someone who has made it theirs. It is found also when the practice is hidden or changed.
   r.get('/:id/sound/:file', async (req, res) => {
-    const [x, person] = await Promise.all([Item.findById(req.params.id).lean(), who(req)]);
+    const [x, person] = await Promise.all([one(req.params.id), who(req)]);
     const f = req.params.file === 'audio' ? x?.body.audio : req.params.file;
-    if (!f || x.type !== 'practice' || ![x.body.audio, x.body.music, ...(x.old || [])].includes(f)) return no(res, 404, 'This recording is not here any more');
+    if (!f || !['practice', 'sequence'].includes(x.type) || f === x.cover || !filesOf(x).includes(f)) return no(res, 404, 'This recording is not here any more');
     if (!mayOpen(x, person)) return no(res, 403, 'This is private');
     res.json({ link: linkTo(f) });
   });
@@ -53,7 +57,7 @@ export function libraryRoutes({ verifyToken }) {
     res.json({ base: journeyBase(told, x.body.journey), marks: journeyMarks(told, x.body.journey), told });
   });
   r.get('/:id', async (req, res) => {
-    const [x, person] = await Promise.all([Item.findById(req.params.id).lean(), who(req)]);
+    const [x, person] = await Promise.all([one(req.params.id), who(req)]);
     if (!x || x.gone || (!x.live && !person?.admin)) return no(res, 404, 'This page is not here any more');
     if (!mayOpen(x, person)) return res.status(403).json({ error: 'This is private', ...(x.groups.includes(SAMAYAN) && { card: shutCardOf(x) }) });
     res.json(pageOf(x));
@@ -119,18 +123,20 @@ export function adminRoutes({ verifyToken }) {
   });
 
   r.get('/items', async (req, res) => {
-    const rows = await Item.find({ gone: null }).sort({ updatedAt: -1 }).lean();
+    const rows = await withSources(await Item.find({ gone: null }).sort({ updatedAt: -1 }).lean());
     res.json(rows.map((x) => ({ ...cardOf(x), live: x.live })));
   });
   // The raw item, for editing: file ids, with links beside them for the preview.
   r.get('/items/:id', async (req, res) => {
     const x = await Item.findById(req.params.id).lean();
     if (!x) return no(res, 404, 'Not found');
+    const [{ keptBy }] = await withSources([x]);
     const { _id: id, createdAt, updatedAt, __v, addedBy, place, gone, old, ...rest } = x;
-    res.json({ id, ...rest, links: Object.fromEntries(filesOf(x).map((f) => [f, linkTo(f)])) });
+    res.json({ id, ...rest, keptBy, links: Object.fromEntries(filesOf(x).map((f) => [f, linkTo(f)])) });
   });
   r.post('/items', async (req, res) => {
     const item = cleanItem(req.body);
+    if (item.type === 'sequence') await settleSequence(item.body, req.person.uid);
     // A new one stands last, until the admin moves it.
     const last = await Item.findOne({ area: item.area, gone: null, place: { $gt: 0 } }).sort({ place: -1 }).lean();
     const x = await Item.create({ ...item, place: (last?.place || 0) + 1, addedBy: req.person.uid });
@@ -140,6 +146,7 @@ export function adminRoutes({ verifyToken }) {
     const was = await Item.findById(req.params.id).lean();
     if (!was) return no(res, 404, 'Not found');
     const item = cleanItem(req.body);
+    if (item.type === 'sequence') await settleSequence(item.body, req.person.uid, was);
     const old = oldFiles(was, item.body);
     await Item.updateOne({ _id: was._id }, { $set: { ...item, ...(old && { old }) } });
     await dropFiles(filesOf(was));

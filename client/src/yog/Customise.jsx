@@ -30,7 +30,7 @@ function AddDialog({ prahar, only, onAdded, onNew, onClose }) {
   const { data } = useLibrary();
   const put = (seq) => onAdded({ name: seq.name, seq: seq.id, prahar, dur: seqLength(seq, plan.settle) });
   const ready = plan.sequences.filter((s) => practicesIn(s).length);
-  const library = (data?.items || []).filter((x) => x.area === 'yog' && !madeFrom(plan, x.id));
+  const library = (data?.items || []).filter((x) => x.area === 'yog' && x.type === 'practice' && !madeFrom(plan, x.id));
   return (
     <Dialog title={`Add to ${PRAHARS[prahar].name}`} onClose={onClose}>
       <h3>A practice</h3>
