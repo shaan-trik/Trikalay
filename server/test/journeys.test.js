@@ -7,8 +7,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createApp } from '../app.js';
 import { FILES, coverOfJourney, journeyBase, journeyMarks, missing } from '../journeys.js';
-import { cardOf, cleanItem, shutCardOf } from '../library.js';
-import { JOURNEY_ITEMS, LATER, NAAG } from '../starter.js';
+import { SAMAYAN, cardFor, cardOf, cleanItem, pageOf, shutCardOf } from '../library.js';
+import { JOURNEY_ITEMS, LATER, NAAG, NAAM, STARTER } from '../starter.js';
 import { JOURNEYS } from '../../shared/journeys.js';
 
 let server, base, media, dist;
@@ -83,7 +83,7 @@ test('new ones on their way leave those that are here open, and have a folder an
   assert.deepEqual(Object.keys(journeyMarks(false, 'poojan')), ['index.js', 'a/one.mp3']);
 });
 test('all are well made, for Samayans, and a locked card tells only their names', () => {
-  assert.deepEqual(JOURNEY_ITEMS.map((x) => x.body.journey), Object.keys(JOURNEYS));
+  assert.deepEqual(JOURNEY_ITEMS.map((x) => x.body.journey), Object.keys(JOURNEYS).filter((id) => id !== 'sumiran'));
   for (const x of JOURNEY_ITEMS) {
     const item = { _id: 'x', ...cleanItem({ ...x, groups: ['sturn'], live: true }) };
     assert.equal(cardOf(item).minutes, JOURNEYS[x.body.journey].usual);
@@ -118,7 +118,19 @@ test('a breath with a world of its own keeps its numbers', () => {
   assert.equal(inside({ from, world: 'naag', told: false, fast: { ...NAAG.body.fast, rounds: 9 } }).fast.rounds, 9);
   assert.throws(() => inside({ world: 'naag', fast: NAAG.body.fast }));
 });
+test('Naam Sumiran is open to all, with the voice only for whom an admin opens it', () => {
+  const was = [...STARTER, ...LATER].find((x) => x.title === 'Naam Sumiran');
+  const item = { _id: 'x', ...cleanItem({ ...was, summary: NAAM.summary, body: { kind: 'dhyan', care: '', how: NAAM.how, ...NAAM.body, voiced: SAMAYAN } }) };
+  assert.deepEqual([item.groups, cardOf(item).minutes, cardOf(item).naam, item.body.fig], [[], 20, 'शिव', undefined]);
+  const voiced = (person) => [cardFor(item, person).voiced, pageOf(item, person).voiced];
+  assert.deepEqual([null, { groups: [] }, { groups: [SAMAYAN] }, { groups: [], admin: true }].map(voiced), [[false, false], [false, false], [true, true], [true, true]]);
+  const shut = { ...item, body: { ...item.body, voiced: undefined } };
+  assert.deepEqual([{ groups: [SAMAYAN] }, { groups: [], admin: true }].map((p) => cardFor(shut, p).voiced), [false, true]);
+  FILES['naam/voice.json'] = FILES['naam/v/guide.mp3'] = FILES['naam/index.js'] = sha('n');
+  assert.deepEqual(Object.keys(journeyMarks(false, 'sumiran')), ['index.js']);
+  assert.throws(() => cleanItem({ area: 'yog', type: 'practice', title: 'T', body: { kind: 'dhyan', journey: 'sumiran', sec: 60 } }));
+});
 test('the real list has a mark for everything they need', async () => {
   const files = JSON.parse(await readFile(new URL('../journeys.json', import.meta.url), 'utf8'));
-  for (const f of ['index.js', 'voice.json', 'guru.json', 'bodies/index.js', 'bodies/voice.json', 'bodies/chants.json', 'bodies/body.json', 'naag/index.js', 'naag/voice.json', 'naag/body.json', 'naag/covers/naag.webp', ...Object.keys(JOURNEYS).map((id) => `${['shuddhi', 'nyas'].includes(id) ? 'bodies/' : ''}covers/${id}.webp`)]) assert.match(files[f] || '', /^[0-9a-f]{64}$/, f);
+  for (const f of ['index.js', 'voice.json', 'guru.json', 'bodies/index.js', 'bodies/voice.json', 'bodies/chants.json', 'bodies/body.json', 'naag/index.js', 'naag/voice.json', 'naag/body.json', 'naag/covers/naag.webp', 'naam/index.js', 'naam/voice.json', 'naam/body.webp', 'naam/f/naam.woff2', ...Object.keys(JOURNEYS).map((id) => `${{ shuddhi: 'bodies/', nyas: 'bodies/', sumiran: 'naam/' }[id] || ''}covers/${id}.webp`)]) assert.match(files[f] || '', /^[0-9a-f]{64}$/, f);
 });

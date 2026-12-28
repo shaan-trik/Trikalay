@@ -2,7 +2,7 @@ import express from 'express';
 import { maybeUser, requireUser } from './auth.js';
 import { dbState } from './db.js';
 import { Day, Plan, read, readDays, write } from './keep.js';
-import { GROUPS, Item, SAMAYAN, cardOf, cleanItem, dropFiles, filesOf, inOrder, isGroup, mayOpen, oldFiles, pageOf, settleSequence, shutCardOf, withSources } from './library.js';
+import { GROUPS, Item, SAMAYAN, cardFor, cardOf, cleanItem, dropFiles, filesOf, inOrder, isGroup, mayHear, mayOpen, oldFiles, pageOf, settleSequence, shutCardOf, withSources } from './library.js';
 import { insideOf } from '../shared/journeys.js';
 import { journeyBase, journeyMarks, missing } from './journeys.js';
 import { tellAdmins } from './mail.js';
@@ -34,7 +34,7 @@ export function libraryRoutes({ verifyToken }) {
     const rows = inOrder(await withSources(await Item.find({ gone: null, ...(!drafts && { live: true }) }).lean())).map((x, at) => ({ x, at }));
     const open = rows.filter(({ x }) => mayOpen(x, person));
     const locked = rows.filter(({ x }) => !mayOpen(x, person) && x.groups.includes(SAMAYAN));
-    res.json({ items: open.map(({ x, at }) => ({ ...cardOf(x), at, ...(drafts && { live: x.live, of: x.body.of }) })), locked: locked.map(({ x, at }) => ({ ...shutCardOf(x), at })), groups: GROUPS });
+    res.json({ items: open.map(({ x, at }) => ({ ...cardFor(x, person), at, ...(drafts && { live: x.live, of: x.body.of }) })), locked: locked.map(({ x, at }) => ({ ...shutCardOf(x), at })), groups: GROUPS });
   });
   const one = async (id) => {
     const x = await Item.findById(id).lean();
@@ -55,14 +55,14 @@ export function libraryRoutes({ verifyToken }) {
     if (!id) return no(res, 404, 'This practice is not here any more');
     if (!mayOpen(x, person)) return no(res, 403, 'This is private');
     if ((await missing(id)).length) return no(res, 503, 'This practice is still on its way to the site');
-    const told = !!x.body.voiced || !!person?.admin;
+    const told = mayHear(x, person);
     res.json({ base: journeyBase(told, id), marks: journeyMarks(told, id), told });
   });
   r.get('/:id', async (req, res) => {
     const [x, person] = await Promise.all([one(req.params.id), who(req)]);
     if (!x || x.gone || (!x.live && !person?.admin)) return no(res, 404, 'This page is not here any more');
     if (!mayOpen(x, person)) return res.status(403).json({ error: 'This is private', ...(x.groups.includes(SAMAYAN) && { card: shutCardOf(x) }) });
-    res.json(pageOf(x));
+    res.json(pageOf(x, person));
   });
   return r;
 }

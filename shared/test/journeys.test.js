@@ -14,7 +14,7 @@ test('one from Browse becomes a part with its own length and no other sound', ()
 });
 test('its minutes stay whole and never go under what the words need', () => {
   for (const [journey, j] of Object.entries(JOURNEYS)) {
-    assert.ok(j.least < j.told && j.told <= j.usual && j.usual < j.most, journey);
+    assert.ok(j.least <= j.told && j.told <= j.usual && j.usual < j.most, journey);
     assert.equal(fitJourney({ journey, sec: 1 }).sec, j.least * 60);
     assert.equal(fitJourney({ journey, told: true, sec: 1 }).sec, j.told * 60);
     assert.equal(fitJourney({ journey, sec: 99999 }).sec, j.most * 60);
@@ -41,6 +41,20 @@ test('a breath with a world of its own lasts as its numbers say, with the voice 
   assert.equal(practiceSec({ ...st, fast: { ...st.fast, rounds: 9, reps: 200, rest: 300 } }), practiceSec(st), 'the voice cannot be made longer');
   assert.ok(practiceSec({ ...st, told: false, fast: { ...st.fast, rounds: 9 } }) > 900);
   assert.deepEqual([limitsOf(st).reps, limitsOf(st).in, limitsOf({ ...st, fast: { ...st.fast, reps: 20 } }).in], [30, 1, 2]);
+});
+const naam = { id: 's1', title: 'Naam Sumiran', kind: 'dhyan', journey: 'sumiran', sec: 1200, voiced: true };
+test('Naam Sumiran goes with the one naam of the person', () => {
+  const st = { ...partOf(naam), naam: 'राम' };
+  assert.deepEqual(stepsOf({ steps: [st] }, 0)[0].journey, { id: 'sumiran', item: 's1', told: true, naam: 'राम' });
+  assert.equal(partOf(naam).naam, 'शिव');
+  const old = { id: 'p', name: 'Mine', kind: 'dhyan', sec: 900, sets: 3, fig: 'sumiran', naam: 'उमा', bed: 'sumiran.0' };
+  assert.deepEqual(renewed(old, [naam]), { id: 'p', name: 'Mine', kind: 'dhyan', sec: 900, from: 's1', journey: 'sumiran', naam: 'उमा', told: true });
+  assert.equal(renewed(old, [{ ...naam, voiced: false }]).told, false, 'a voice that is not open is not promised');
+  for (const p of [{ sec: 5400 }, { sec: 120 }, { voice: { id: 'v', sec: 900 } }, { fig: 'sky' }]) {
+    const st2 = { ...old, ...p };
+    assert.equal(renewed(st2, [naam]), st2);
+  }
+  assert.equal(renewed(old, []), old);
 });
 test('it replaces the one that was there before', () => {
   const old = { id: 'p', kind: 'pranayam', name: 'Naag Swas', sound: 'naag.2', fast: { way: 'naag', in: 3, out: 3, reps: 10, rounds: 3, rest: 30 } };

@@ -206,7 +206,7 @@ export function stepsOf(sequence, settle = 10) {
         music: bed === 'own' && st.music ? (st.music.item ? `lib:${st.music.item}:${st.music.id}` : `my:${st.music.id}`) : null,
         ...(st.flower && { flower: st.flower, colour: st.colour }),
         ...(figOf(st) && { fig: figOf(st), naam: st.naam }),
-        ...(st.journey && { journey: { id: st.journey, item: st.from, told: !!st.told } }),
+        ...(st.journey && { journey: { id: st.journey, item: st.from, told: !!st.told, ...(st.naam && { naam: st.naam }) } }),
         ...(st.world && { journey: { id: st.world, item: st.from, told: guided(st), set: fitJourney(st).fast } }),
       };
       const quiet = (i ? b.gap : b.ready) ?? settle;

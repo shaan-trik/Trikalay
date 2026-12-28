@@ -7,6 +7,7 @@ import { arcs, isDone, start as startNow, wayOut } from '../../../shared/follow.
 import { sitOf } from '../../../shared/only.js';
 import { leftOf, onlyParts, partIds, satTo } from '../../../shared/some.js';
 import { JOURNEYS, guided, insideOf, leastOf, limitsOf } from '../../../shared/journeys.js';
+import { hasNaam } from '../../../shared/ready.js';
 import Icon from '../Icon.jsx';
 import { keepLast, lastOf, openJourney } from '../lib/journey.js';
 import { maySleep, stayAwake } from '../lib/awake.js';
@@ -22,7 +23,7 @@ import { Num, Pick } from '../ui/numbers.jsx';
 import Choose from './Choose.jsx';
 import Figure from './Figure.jsx';
 import Journey from './Journey.jsx';
-import { VOICE, withVoice } from './Part.jsx';
+import { Naam, VOICE, withVoice } from './Part.jsx';
 import { dayNow, stepOf } from './sequences.js';
 import { trialOf } from './trial.js';
 import { Ended, Playhead, momentsOf } from './Watch.jsx';
@@ -137,11 +138,13 @@ function Sitting({ seq: given, entry, care, settle, back, trial, links, watch, r
   const [feel, setFeel] = useState(null);
   const [sound, setSound] = useState(() => (watch ? { ...QUIET, vol: readSound().vol } : readSound()));
   const [problem, setProblem] = useState('');
+  const [naming, setNaming] = useState(false); // another naam is being chosen
   const [coming, setComing] = useState(false); // begun, and its sounds are on their way
   const run = useRef(null);
   // For a dharana that is a world of its own the minutes and the voice are chosen here, each time.
   const [mine, setMine] = useState(() => {
-    const of = (x) => (ready ? lastOf(insideOf(x)) : posted && lastOf(insideOf(x)).told === false ? { told: false } : {});
+    const last = ({ naam: _n, ...x }) => x; // the naam came with the part itself
+    const of = (x) => (ready ? last(lastOf(insideOf(x))) : posted && lastOf(insideOf(x)).told === false ? { told: false } : {});
     return Object.fromEntries(practicesIn(given).filter(insideOf).map((x) => [x.id, of(x)]));
   });
   const [worlds, setWorlds] = useState({}); // by the id of the item, once they are here
@@ -186,7 +189,7 @@ function Sitting({ seq: given, entry, care, settle, back, trial, links, watch, r
   // The practices in this sitting that are a world of their own, each laid out for its length.
   const inner = useMemo(() => {
     const out = [];
-    for (const x of steps) if (x.journey && x.k !== 'settle' && worlds[x.journey.item]) out[x.step] = worlds[x.journey.item].make(x.journey.id, x.sec, x.journey.told, x.journey.set);
+    for (const x of steps) if (x.journey && x.k !== 'settle' && worlds[x.journey.item]) out[x.step] = worlds[x.journey.item].make(x.journey.id, x.sec, x.journey.told, x.journey.set || { naam: x.journey.naam });
     return out;
   }, [steps, worlds]);
   const moments = useMemo(() => (watch ? momentsOf(steps, inner) : []), [steps, inner]);
@@ -540,13 +543,14 @@ function Sitting({ seq: given, entry, care, settle, back, trial, links, watch, r
       run.current.close();
       setPhase('before');
     }
-    setMine((o) => ({ ...o, ...Object.fromEntries(voices.map((x) => { const { told: t, sec: long2, fast } = withVoice(x, id === 'told'); return [x.id, { told: t, sec: long2, ...(fast && { fast }) }]; })) }));
+    setMine((o) => ({ ...o, ...Object.fromEntries(voices.map((x) => { const { told: t, sec: long2, fast } = withVoice(x, id === 'told'); return [x.id, { ...o[x.id], told: t, sec: long2, ...(fast && { fast }) }]; })) }));
   };
   // The minutes it came with, for whoever has moved them and wants them back.
   const came = alone && withVoice(practicesIn(given).find((x) => x.id === alone.id), guided(alone));
   const asCame = came && (alone.world ? Object.keys(came.fast).every((k) => came.fast[k] === alone.fast[k]) : came.sec === alone.sec);
   const most = alone?.world && limitsOf(alone);
-  const counts = (p) => setMine({ ...mine, [alone.id]: { told: alone.told, fast: { ...alone.fast, ...p } } });
+  const change = (p) => setMine({ ...mine, [alone.id]: { ...mine[alone.id], told: alone.told, ...p } });
+  const counts = (p) => change({ fast: { ...alone.fast, ...p } });
   const notYet = coming || !chosen.length || (!loaded && !problem) || away;
   return (
     <div className={`sit t-yog is-${phase}${world ? ' is-journey' : ''}${watch ? ' is-watch' : ''}`} onClick={(e) => !watch && (phase === 'closing' ? setPhase('after') : phase === 'on' && setTools(tools && !e.target.closest('button, label') ? 0 : Date.now()))}>
@@ -568,10 +572,13 @@ function Sitting({ seq: given, entry, care, settle, back, trial, links, watch, r
               <Num label="Breaths in a round" value={alone.fast.reps} min={1} max={most.reps} step={5} onChange={(reps) => counts({ reps })} />
             </div>
           )}
-          {alone?.journey && <label className="loud minutes"><span>Your time <b>{Math.round(alone.sec / 60)} min</b></span><input type="range" min={leastOf(alone)} max={JOURNEYS[alone.journey].most} step="1" value={Math.round(alone.sec / 60)} onChange={(e) => setMine({ ...mine, [alone.id]: { told: alone.told, sec: Number(e.target.value) * 60 } })} /></label>}
+          {ready && !given.id && hasNaam(alone) && (naming
+            ? <Naam st={alone} set={change} />
+            : <p className="mine-naam">Your naam <b>{alone.naam}</b><button type="button" className="quiet" onClick={() => setNaming(true)}>Change it</button></p>)}
+          {alone?.journey && <label className="loud minutes"><span>Your time <b>{Math.round(alone.sec / 60)} min</b></span><input type="range" min={leastOf(alone)} max={JOURNEYS[alone.journey].most} step="1" value={Math.round(alone.sec / 60)} onChange={(e) => change({ sec: Number(e.target.value) * 60 })} /></label>}
           {alone && (asCame
             ? <p className="mut came">{long(practiceSec(came))} is {entry ? 'what you planned' : 'the default'}.</p>
-            : <button type="button" className="quiet came" onClick={() => setMine({ ...mine, [alone.id]: { told: alone.told, sec: came.sec, ...(came.fast && { fast: came.fast }) } })}>{entry ? 'Back to what you planned' : 'Back to the default'}, {long(practiceSec(came))}</button>)}
+            : <button type="button" className="quiet came" onClick={() => change({ sec: came.sec, ...(came.fast && { fast: came.fast }) })}>{entry ? 'Back to what you planned' : 'Back to the default'}, {long(practiceSec(came))}</button>)}
           {voices.length > 0 && <Pick label="What guides you" value={voices.some((x) => x.told) ? 'told' : 'sound'} options={VOICE} onPick={speak} />}
           <div className="sounds" role="group" aria-label="Sound">
             {counted && <button aria-pressed={sound.tick} onClick={() => setSound({ ...sound, tick: !sound.tick })}>Count each second</button>}
