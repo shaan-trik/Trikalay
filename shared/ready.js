@@ -1,6 +1,7 @@
 // The ready-made practices. They live in Browse, and a person takes the ones they want into their own practices.
 // From then on those can be chosen wherever a sequence is made. Without any, there is only "My own".
-import { CALM, FAST, kindId, practicesIn } from './breath.js';
+import { CALM, FAST, guideOf, kindId, practicesIn, wayOf } from './breath.js';
+import { JOURNEYS, fitJourney } from './journeys.js';
 
 // Dharanas that have a figure of their own. The others use the figure of their kind.
 export const FIGS = ['sumiran', 'tide', 'jyoti', 'sky', 'within'];
@@ -26,6 +27,27 @@ export const partOf = (x) => ({
 
 // Is this part of a sequence the same practice as this one from the library?
 const same = (st, x) => st.from === x.id || (kindId(st.kind) === kindId(x.kind) && st.name === x.title) || (!!x.fast && st.fast?.way === x.fast.way && x.fast.way !== 'own');
+// The length a part had when it came from the library, before anyone changed it: what to write into it to have that again.
+// Nothing for what a person made themselves, for a breath they made their own, and where their own recording sets the time.
+export function asItCame(st, items) {
+  const x = items.find((y) => y.id === st.from) || (!st.from && items.find((y) => same(st, y)));
+  if (st.journey) return { sec: fitJourney({ ...st, sec: x?.sec || JOURNEYS[st.journey].usual * 60 }).sec };
+  if (!x || guideOf(st) === 'voice') return null;
+  const was = partOf(x);
+  if (guideOf(st)) return was.sec ? { sec: was.sec } : null;
+  if (st.fast) return was.fast && wayOf(st) === wayOf(was) ? { fast: { ...st.fast, ...was.fast } } : null;
+  if (st.breath) {
+    if (!was.breath || !st.breath.own !== !was.breath.own || st.name === 'My breath') return null;
+    const { ratio, matra, rounds, sets, rest } = was.breath;
+    return { breath: { ...st.breath, ratio, matra, rounds, sets, rest, ...(was.breath.empty != null && { empty: was.breath.empty }) } };
+  }
+  if (st.rounds) return was.rounds ? { rounds: was.rounds } : null;
+  return was.sec ? { sec: was.sec, sets: was.sets || 1, rest: was.rest } : null;
+}
+const PLAIN = { sets: 1, matra: 1 };
+const alike = (a, b) => (a && b && typeof a === 'object' ? [...new Set([...Object.keys(a), ...Object.keys(b)])].every((k) => alike(a[k] ?? PLAIN[k], b[k] ?? PLAIN[k])) : a === b);
+export const isAsItCame = (st, came) => Object.keys(came).every((k) => (k === 'rest' && (came.sets || 1) === 1) || alike(st[k] ?? PLAIN[k], came[k] ?? PLAIN[k]));
+
 // What a person has: all they took from Browse, and all they already sit with, so nothing made before is lost.
 export function takenOf(plan, items) {
   const parts = plan.sequences.flatMap(practicesIn);

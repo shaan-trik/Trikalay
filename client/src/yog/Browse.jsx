@@ -87,6 +87,7 @@ export function YogBrowse() {
           <p className="sub">{lead.summary}</p>
           <div className="act">
             <Link className="btn main" to={`/sit/item-${lead.id}`}><Icon name="play" />Sit now, {lead.minutes} min</Link>
+            <Link className="btn" to={`/sit/look-${lead.id}`} state={{ back: '/yog/browse' }}><Icon name="gyan" />Preview</Link>
             <Link className="btn" to={`/yog/browse/${lead.id}`}>How it is done</Link>
           </div>
         </div>
@@ -108,6 +109,7 @@ export function YogBrowse() {
                   <b>{x.title}</b>
                   <small>{x.minutes} min{x.breath ? `, ${ratioText(x.breath.ratio)}` : ''}{forThem(x)}</small>
                 </Link>
+                <Link className="peek" to={`/sit/look-${x.id}`} state={{ back: `/yog/browse${taking.query}` }} aria-label={`Preview ${x.title}`}><Icon name="gyan" />Preview</Link>
                 <button type="button" className="take" disabled={!taking.seq && taking.has(x)} onClick={() => taking.add(x)}>{!taking.seq && taking.has(x) ? <><Icon name="check" />In my practices</> : <><Icon name="plus" />Add</>}</button>
               </div>
             )))}
@@ -160,6 +162,7 @@ export function YogItem({ id }) {
     if (!mine) changePlan((p) => ({ ...p, sequences: [...p.sequences, seq] }));
     go(`/yog/customise/${seq.id}`);
   };
+  const look = { to: `/sit/look-${x.id}`, state: { back: `/yog/browse/${x.id}${taking.query}` } };
   return (
     <div className="item practice">
       <Back to={`/yog/browse${taking.query}`}>{taking.seq ? 'Back to Browse' : 'All of Yog'}</Back>
@@ -172,6 +175,7 @@ export function YogItem({ id }) {
           {x.summary && <p className="sub">{x.summary}</p>}
           {taking.seq ? <div className="act"><button className="btn main" onClick={() => taking.add(x)}>{taking.word(x)}</button></div> : <div className="act">
             <Link className="btn main" to={`/sit/item-${x.id}`}><Icon name="play" />Sit now</Link>
+            <Link className="btn" {...look}><Icon name="gyan" />Preview it first</Link>
             {!taking.has(x) && <button className="btn" onClick={() => taking.add(x)}>{taking.word(x)}</button>}
             <button className="btn" onClick={() => whenIn(() => dayOpen() && setPick(true), 'Sign in to add it to your day')}>{followOf(plan) === 'sadhana' ? 'Add to my sadhana' : 'Add to my day'}</button>
             <button className="btn" onClick={() => whenIn(adjust, 'Sign in to make it yours')}>{body.breath ? 'Set my own ratio' : body.fig === 'sumiran' ? 'Choose my naam' : 'Make it mine'}</button>

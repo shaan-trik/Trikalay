@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { CALM, COUNTS, EMPTY, FAST, GRADES, LEAST, bedOf, bestBed, bestDesign, blockOf, breathsIn, byCount, designOf, figOf, guideOf, isByCount, itemLeads, long, ownWay, partsOf, practiceSec, setWords, setsIn, setsOf, soundId, splitsOf, wayOf } from '../../../shared/breath.js';
 import { JOURNEYS, fitJourney, guided, leastOf } from '../../../shared/journeys.js';
 import { isGroup } from '../../../shared/groups.js';
-import { NAAMS, NAAM_LONG, calmWays, fastWays, oneNaam, takenOf } from '../../../shared/ready.js';
+import { NAAMS, NAAM_LONG, asItCame, calmWays, fastWays, isAsItCame, oneNaam, takenOf } from '../../../shared/ready.js';
 import Icon from '../Icon.jsx';
 import { bring, leaveOpen, useBringing } from '../lib/bringing.js';
 import { useLibrary } from '../lib/library.js';
@@ -119,7 +119,24 @@ export function What({ st, set, find, lib }) {
 const calmOf = (b) => (b.ratio[1] === 0 ? 'even' : b.alternate ? 'Nadi Shodhan' : 'Matrika-baddha');
 const splits = (n, most, each) => partsOf(n, most).map((d) => ({ id: d, name: d === 1 ? 'In one go' : `${d} sets of ${each(d)}` }));
 
+// The way back to the length it came with, for whoever has changed it.
+function AsItCame({ st, set }) {
+  const { data } = useLibrary();
+  const came = asItCame(st, (data?.items || []).filter((x) => x.area === 'yog'));
+  if (!came) return null;
+  const is = long(practiceSec({ ...st, ...came }));
+  if (isAsItCame(st, came)) return <p className="mut">{is} is its default.</p>;
+  const back = () => {
+    const was = Object.fromEntries(Object.keys(came).map((k) => [k, st[k]]));
+    set(came);
+    toast(`${st.name || 'It'} is back to its default, ${is}`, () => set(was));
+  };
+  return <button type="button" className="btn" onClick={back}>Back to the default, {is}</button>;
+}
 export function HowLong({ st, set }) {
+  return <><Lasts st={st} set={set} /><AsItCame st={st} set={set} /></>;
+}
+function Lasts({ st, set }) {
   if (st.journey) {
     const least = leastOf(st);
     return (
