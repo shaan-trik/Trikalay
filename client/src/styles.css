@@ -772,6 +772,9 @@ dialog .room { margin: 16px 0 4px; font-size: 14.5px; }
 .card { position: relative; }
 .card > .peek { inset: 8px 8px auto auto; display: inline-flex; }
 .came { justify-self: start; margin-top: -4px; }
+.mine-naam { display: flex; align-items: center; gap: 8px; }
+.mine-naam b { color: #fff; font-size: 20px; }
+.mine-naam button { margin-left: 8px; }
 .minutes span b { color: #fff; margin-left: 6px; font-variant-numeric: tabular-nums; }
 
 @media (orientation: landscape) and (max-height: 560px) {

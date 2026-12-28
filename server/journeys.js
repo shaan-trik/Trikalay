@@ -12,10 +12,10 @@ import { mediaDir, signed, sameSign, untilWhen } from './media.js';
 export const FILES = JSON.parse(readFileSync(new URL('./journeys.json', import.meta.url), 'utf8'));
 const MAX = 4 * 1024 * 1024;
 // What came later has a folder of its own. The three of the morning are not in one.
-const PACKS = { 'bodies/': ['shuddhi', 'nyas'], 'naag/': ['naag'] };
+const PACKS = { 'bodies/': ['shuddhi', 'nyas'], 'naag/': ['naag'], 'naam/': ['sumiran'] };
 const packOf = (id) => Object.keys(PACKS).find((p) => PACKS[p].includes(id)) || '';
 const inPack = (pack) => Object.keys(FILES).filter((f) => (Object.keys(PACKS).find((p) => f.startsWith(p)) || '') === pack);
-const TOLD = /^(bodies\/|naag\/)?(v\/|voice\.json$)/; // the guiding voice has a lock of its own
+const TOLD = /^(bodies\/|naag\/|naam\/)?(v\/|voice\.json$)/; // the guiding voice has a lock of its own
 const folder = () => path.join(mediaDir(), 'journeys');
 
 const whole = new Set(); // once all of a folder is here nothing more is taken in

@@ -10,6 +10,9 @@ export const NAAM_LONG = 14;
 // One single name. It is never a mantra, so nothing after the first word is kept.
 export const oneNaam = (text) => String(text || '').trim().split(/\s+/)[0].slice(0, NAAM_LONG);
 
+// Naam Sumiran, as a world of its own or drawn as it was before.
+export const hasNaam = (x) => x.journey === 'sumiran' || x.fig === 'sumiran';
+
 // One practice from the library as a part of a person's own sequence. It is a whole copy, with the very recording it had:
 // what an admin changes later does not reach it.
 export const partOf = (x) => ({
@@ -18,7 +21,7 @@ export const partOf = (x) => ({
   ...(x.hasAudio && { item: x.id, ...(x.file && { file: x.file }), ...(x.led && { led: true, sec: x.sec }) }),
   ...(x.music && { music: { ...x.music, item: x.id } }),
   ...(x.fig && { fig: x.fig }),
-  ...(x.fig === 'sumiran' && { naam: x.naam || NAAMS[0] }),
+  ...(hasNaam(x) && { naam: x.naam || NAAMS[0] }),
   ...(x.journey && { journey: x.journey, told: !!x.voiced }),
   ...(x.world && { world: x.world, told: !!x.voiced }),
   ...(x.flower && { flower: x.flower, colour: x.colour }),
@@ -49,19 +52,29 @@ const PLAIN = { sets: 1, matra: 1 };
 const alike = (a, b) => (a && b && typeof a === 'object' ? [...new Set([...Object.keys(a), ...Object.keys(b)])].every((k) => alike(a[k] ?? PLAIN[k], b[k] ?? PLAIN[k])) : a === b);
 export const isAsItCame = (st, came) => Object.keys(came).every((k) => (k === 'rest' && (came.sets || 1) === 1) || alike(st[k] ?? PLAIN[k], came[k] ?? PLAIN[k]));
 
-// A breath that became a world of its own in Browse replaces the one it was before, wherever a person has it and may open it.
+// What became a world of its own in Browse replaces the one it was before, wherever a person has it and may open it.
 // Whoever had left the old numbers as they came gets the new ones, and numbers of their own stay. More than the voice guides
 // goes on with the sound alone. Only a part led by their own recording is left as it is.
 const CAME_AS = { naag: { in: 3, out: 3, reps: 10, rounds: 3, rest: 30 } };
-export const isBefore = (st) => !!st.fast && !st.world && isWorld(wayOf(st)) && guideOf(st) !== 'voice';
+const breathBefore = (st) => !!st.fast && !st.world && isWorld(wayOf(st)) && guideOf(st) !== 'voice';
+// Naam Sumiran, unless a recording guides it or its length is one the new one does not have.
+const naamBefore = (st) => st.fig === 'sumiran' && !st.journey && !guideOf(st) && st.sec >= JOURNEYS.sumiran.least * 60 && st.sec <= JOURNEYS.sumiran.most * 60;
+export const isBefore = (st) => breathBefore(st) || naamBefore(st);
 export function renewed(st, items) {
-  const x = isBefore(st) && items.find((y) => y.world === wayOf(st));
+  const naam = naamBefore(st) && items.find((y) => y.journey === 'sumiran');
+  if (naam) return renewedNaam(st, naam);
+  const x = breathBefore(st) && items.find((y) => y.world === wayOf(st));
   if (!x) return st;
   const was = CAME_AS[x.world];
   const fast = { ...(Object.keys(was).every((k) => st.fast[k] === was[k]) ? x.fast : st.fast), way: x.world };
   const next = { ...st, from: x.id, world: x.world, told: !!x.voiced, fast };
   const fit = fitJourney(next);
   return Object.keys(fast).every((k) => fit.fast[k] === fast[k]) ? next : fitJourney({ ...next, told: false });
+}
+
+// The naam, its name and its length stay as they were. Only what is seen and heard is new.
+function renewedNaam({ fig: _f, sound: _s, bed: _b, music: _m, sets: _n, rest: _r, guide: _g, ...st }, x) {
+  return fitJourney({ ...st, from: x.id, journey: 'sumiran', naam: st.naam || NAAMS[0], told: !!x.voiced });
 }
 
 // What a person has: all they took from Browse, and all they already sit with, so nothing made before is lost.

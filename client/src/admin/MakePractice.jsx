@@ -28,7 +28,7 @@ const blank = (kind) => ({ st: { ...newPart(kind), name: '' }, how: '', care: ''
 // What is saved in the library, as the part the questions are asked about. Its files stand where a person's own would.
 function read({ id, area: _a, type: _t, live: _l, title, sa, summary, cover, groups, links, body: b, ...rest }) {
   const { audio, audioName, audioSec, music, musicName, musicSec, led, how, care, ...of } = b;
-  const st = { id: 'made', ...partOf({ ...of, title, kind: kindId(b.kind) }), from: insideOf(b) ? id : undefined, ...(insideOf(b) && { voiced: !!b.voiced }) };
+  const st = { id: 'made', ...partOf({ ...of, title, kind: kindId(b.kind) }), from: insideOf(b) ? id : undefined, ...(insideOf(b) && { voiced: b.voiced }) };
   if (audio) {
     st.voice = { id: audio, name: audioName || 'Its recording', sec: audioSec || b.sec };
     if (ownWay(st) && !led) st.guide = 'bells';
@@ -123,7 +123,7 @@ export default function MakePractice({ item, kind, back, onDirty, onClose, onSav
         </>
       ))}
       {ask('long', 'How long?', [total, !guideOf(st) && aboutPart({ ...st, bed: 'silence', sound: undefined })].filter(Boolean).join(', '), <HowLong st={st} set={set} />)}
-      {ask('hear', 'What do they hear?', insideOf(st) ? `Its own sound${st.voiced ? ', and the voice for all who can open it' : ', and the voice for admins'}` : heard(st), <Hear st={st} set={set} lib={files} />)}
+      {ask('hear', 'What do they hear?', insideOf(st) ? `Its own sound${st.voiced === SAMAYAN ? ', and the voice for S-Turn Samayans' : st.voiced ? ', and the voice for all who can open it' : ', and the voice for admins'}` : heard(st), <Hear st={st} set={set} lib={files} />)}
       {st.kind === 'bhajan' && ask('flower', 'Which flower?', flowerWords(st), <Flower st={st} set={set} />)}
       {ask('words', 'What do they read?', [x.summary ? 'A line about it' : 'No line about it yet', steps ? `${steps} ${steps === 1 ? 'step' : 'steps'}` : 'no steps yet', x.care && 'a care note'].filter(Boolean).join(', '), (
         <>

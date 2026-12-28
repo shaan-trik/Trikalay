@@ -7,6 +7,7 @@ export const JOURNEYS = {
   udaya: { least: 10, told: 19, most: 60, usual: 21 },
   shuddhi: { least: 7, told: 16, most: 45, usual: 16 },
   nyas: { least: 6, told: 7, most: 45, usual: 15 },
+  sumiran: { least: 6, told: 6, most: 60, usual: 20 }, // with the one naam a person has chosen
 };
 // Breaths that are a world of their own. A person keeps every number of theirs, and the sound follows it. With the voice each
 // can be made less than what it guides, never more: `pace` is the seconds of its round, `stroke` the shortest way in or out.

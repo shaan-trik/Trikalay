@@ -4,7 +4,7 @@ import { KINDS, blockOf, breathsIn, long, practiceSec, practicesIn, ratioText } 
 import { PRAHARS, praharAt } from '../../../shared/day.js';
 import { addInto } from '../../../shared/groups.js';
 import { followOf } from '../../../shared/only.js';
-import { leadOf, letGo, take, takenOf } from '../../../shared/ready.js';
+import { hasNaam, leadOf, letGo, take, takenOf } from '../../../shared/ready.js';
 import { Dialog } from '../account/ui.jsx';
 import Icon from '../Icon.jsx';
 import { useAdminMode } from '../lib/admin.js';
@@ -278,7 +278,7 @@ export function YogItem({ id }) {
             <Link className="btn" {...look}><Icon name="gyan" />Preview it first</Link>
             {!taking.has(x) && <button className="btn" onClick={() => taking.add(x)}>{taking.word(x)}</button>}
             <button className="btn" onClick={() => whenIn(() => dayOpen() && setPick(true), 'Sign in to add it to your day')}>{followOf(plan) === 'sadhana' ? 'Add to my sadhana' : 'Add to my day'}</button>
-            <button className="btn" onClick={() => whenIn(adjust, 'Sign in to make it yours')}>{body.breath ? 'Set my own ratio' : body.fig === 'sumiran' ? 'Choose my naam' : 'Make it mine'}</button>
+            <button className="btn" onClick={() => whenIn(adjust, 'Sign in to make it yours')}>{body.breath ? 'Set my own ratio' : hasNaam(body) ? 'Choose my naam' : 'Make it mine'}</button>
           </div>}
           {admin && !taking.seq && <Link className="text" to={`/yog/browse?edit=${x.id}`}>Change this practice</Link>}
           {!taking.seq && taking.has(x) && <p className="taken"><Icon name="check" />In your practices. {taking.drop(x) && <button type="button" onClick={taking.drop(x)}>Take it out</button>}</p>}

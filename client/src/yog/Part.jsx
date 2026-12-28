@@ -3,13 +3,14 @@ import { Link } from 'react-router';
 import { CALM, COUNTS, EMPTY, FAST, GRADES, LEAST, bedOf, bestBed, bestDesign, blockOf, breathsIn, byCount, designOf, figOf, guideOf, isByCount, itemLeads, long, ownWay, partsOf, practiceSec, setWords, setsIn, setsOf, soundId, splitsOf, wayOf } from '../../../shared/breath.js';
 import { JOURNEYS, fitJourney, guided, insideOf, leastOf, limitsOf } from '../../../shared/journeys.js';
 import { isGroup } from '../../../shared/groups.js';
-import { NAAMS, NAAM_LONG, asItCame, calmWays, fastWays, isAsItCame, oneNaam, takenOf } from '../../../shared/ready.js';
+import { NAAMS, NAAM_LONG, asItCame, calmWays, fastWays, hasNaam, isAsItCame, oneNaam, takenOf } from '../../../shared/ready.js';
 import Icon from '../Icon.jsx';
 import { bring, leaveOpen, useBringing } from '../lib/bringing.js';
 import { useLibrary } from '../lib/library.js';
 import { useSession } from '../lib/session.js';
 import { useSounds } from '../lib/sounds.js';
 import { hush, taste } from '../lib/taste.js';
+import { SAMAYAN } from '../ui/Samayan.jsx';
 import { toast } from '../ui/bits.jsx';
 import { howFar } from '../ui/Bringing.jsx';
 import { Length, Num, Pick } from '../ui/numbers.jsx';
@@ -42,7 +43,7 @@ export function Ask({ q, answer, open, onOpen, locked, children }) {
 }
 
 // One single name, always there. It is shown as they write it, in any script.
-function Naam({ st, set }) {
+export function Naam({ st, set }) {
   const [text, setText] = useState(null);
   return (
     <>
@@ -68,7 +69,7 @@ export function What({ st, set, find, lib }) {
       <input value={st.name} maxLength={60} onChange={(e) => set({ name: e.target.value })} />
     </label>
   );
-  if (st.journey) return name;
+  if (st.journey) return hasNaam(st) ? <><Naam st={st} set={set} />{name}</> : name;
   if (lib && blockOf(st.kind).id === 'dhyan') {
     return (
       <>
@@ -142,13 +143,14 @@ function AsItCame({ st, set }) {
 export function HowLong({ st, set }) {
   return <><Lasts st={st} set={set} /><AsItCame st={st} set={set} /></>;
 }
+const NAAM_TIME = (told) => (told ? 'The words are only at the beginning and at the end. Every minute more is yours alone with the naam.' : 'More minutes let you fall deeper into the naam.');
 function Lasts({ st, set }) {
   if (st.journey) {
     const least = leastOf(st);
     return (
       <>
         <Length label="This part lasts" sec={st.sec} min={least * 60} max={JOURNEYS[st.journey].most * 60} units={[60]} onChange={(sec) => set({ sec: fitJourney({ ...st, sec }).sec })} />
-        <p className="mut">{guided(st) ? `Its words need at least ${least} minutes. Every minute more becomes silence between them.` : 'All of it stretches with your time, every sound and every movement.'}</p>
+        <p className="mut">{hasNaam(st) ? NAAM_TIME(guided(st)) : guided(st) ? `Its words need at least ${least} minutes. Every minute more becomes silence between them.` : 'All of it stretches with your time, every sound and every movement.'}</p>
       </>
     );
   }
@@ -301,7 +303,7 @@ export const withVoice = (st, told) => fitJourney({ ...st, told });
 function HearJourney({ st, set, lib }) {
   const { me } = useSession();
   const { data } = useLibrary();
-  if (lib) return <><Pick label="Who can have the voice in it?" value={st.voiced ? 'all' : 'us'} options={[{ id: 'us', name: 'Only admins' }, { id: 'all', name: 'All who can open it' }]} onPick={(id) => set({ ...withVoice(st, id === 'all'), voiced: id === 'all' })} /><p className="mut">Its sound is always there. The voice guides from the start, and each person may choose the sound alone.</p></>;
+  if (lib) return <><Pick label="Who can have the voice in it?" value={st.voiced === SAMAYAN ? SAMAYAN : st.voiced ? 'all' : 'us'} options={[{ id: 'us', name: 'Only admins' }, { id: SAMAYAN, name: 'S-Turn Samayans' }, { id: 'all', name: 'All who can open it' }]} onPick={(id) => set({ ...withVoice(st, id !== 'us'), voiced: id === 'all' || (id === SAMAYAN && id) })} /><p className="mut">Its sound is always there. The voice guides from the start, and each person may choose the sound alone.</p></>;
   if (!me.admin && !data?.items.find((x) => x.id === st.from)?.voiced) return <p className="mut">Its own sound, made for this practice alone.</p>;
   return <Pick label="What guides you" value={guided(st) ? 'told' : 'sound'} options={VOICE} onPick={(id) => { const { told, sec } = withVoice(st, id === 'told'); set({ told, sec }); }} />;
 }

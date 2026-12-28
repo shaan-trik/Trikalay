@@ -1,11 +1,12 @@
 // A person's own practices. In the saved plan they are `sequences`, each with blocks that hold its parts.
 import { BLOCKS, EMPTY, bedOf, bestBed, bestDesign, blockOf, breathsIn, designOf, guideOf, long, minutesOf, practicesIn, setWords, setsIn, setsOf, soundId } from '../../../shared/breath.js';
-import { isBefore, partOf, renewed } from '../../../shared/ready.js';
+import { hasNaam, isBefore, partOf, renewed } from '../../../shared/ready.js';
 import { DAY, basePlan, livePlan, onDay } from '../../../shared/day.js';
 import { guided } from '../../../shared/journeys.js';
 import { addOnly, followOf, sitsOf, wholeOf } from '../../../shared/only.js';
 import { dropPractices, usingOf } from '../../../shared/plans.js';
 import { toast } from '../ui/bits.jsx';
+import { lastOf } from '../lib/journey.js';
 import { newId } from '../lib/marks.js';
 import { changePlan, getSession } from '../lib/session.js';
 import { DESIGNS, bedNamed } from './pieces.js';
@@ -26,7 +27,8 @@ export const startOf = (kind) => START[kind];
 export const blockWith = (part) => ({ id: newId(), kind: blockOf(part.kind).id, steps: [part] });
 
 // One practice from the library as a part the person can make their own.
-export const stepOf = (x) => ({ id: newId(), ...partOf(x) });
+// The naam they chose last goes with it.
+export const stepOf = (x) => ({ id: newId(), ...partOf(x), ...(hasNaam(x) && lastOf('sumiran').naam && { naam: lastOf('sumiran').naam }) });
 export const seqLength = (seq, settle) => (practicesIn(seq).length ? minutesOf(seq, settle) : 1);
 export const newSequence = (name, parts) => ({ id: newId(), name, blocks: parts.map(blockWith) });
 
@@ -43,8 +45,8 @@ export const madeFrom = (plan, item) => plan.sequences.find((q) => {
 // One line that says what the part is, in the person's own terms.
 export function aboutPart(st) {
   const by = guideOf(st);
-  const out = st.fig === 'sumiran' ? [st.naam] : [];
-  if (st.journey) return guided(st) ? 'with the voice' : '';
+  const out = hasNaam(st) ? [st.naam] : [];
+  if (st.journey) return [...out, guided(st) && 'with the voice'].filter(Boolean).join(', ');
   if (by) out.push(by === 'voice' && !st.voice.item ? 'your recording' : 'guided');
   else if (st.fast) out.push(`${st.fast.rounds} × ${st.fast.reps} breaths`);
   else if (st.breath) {
@@ -101,7 +103,7 @@ export function spreadCount({ ratio, matra }) {
   changePlan((p) => p.sequences.map(all).reduce(withSequence, p));
   return () => changePlan((p) => before.reduce(withSequence, p));
 }
-// Where a breath has become a world of its own, every practice that holds it follows, and so does its time in the day.
+// Where a practice has become a world of its own, every sequence that holds it follows, and so does its time in the day.
 export const holdsBefore = (plan) => plan.sequences.some((q) => practicesIn(q).some(isBefore));
 export function renewParts(items) {
   const all = (p) => p.sequences.map((q) => ({ ...q, blocks: q.blocks.map((b) => ({ ...b, steps: b.steps.map((s) => renewed(s, items)) })) })).filter((q, i) => practicesIn(q).some((s, n) => s !== practicesIn(p.sequences[i])[n]));

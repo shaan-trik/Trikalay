@@ -3,7 +3,7 @@ import mongoose from 'mongoose';
 import { randomUUID } from 'node:crypto';
 import { BLOCKS, FAST, KINDS, blockOf, guideOf, kindId, minutesOf, practiceSec, practicesIn, wayOf } from '../shared/breath.js';
 import { JOURNEYS, fitJourney, insideOf, isJourney, isWorld } from '../shared/journeys.js';
-import { FIGS, NAAM_LONG, oneNaam, partOf } from '../shared/ready.js';
+import { FIGS, NAAMS, NAAM_LONG, hasNaam, oneNaam, partOf } from '../shared/ready.js';
 import { coverOfJourney } from './journeys.js';
 import { isFile, isPicture, linkTo, removeFile, twinOf } from './media.js';
 import { Sound } from './mine.js';
@@ -97,6 +97,9 @@ const named = (b, what) => ({
   ...(b[`${what}Sec`] && { [`${what}Sec`]: Math.round(number(b[`${what}Sec`], 1, 86400, 'The length')) }),
 });
 
+// The guiding voice may be open for all who can open the practice, or for a group of them. Else only admins have it.
+const voicedOf = (b) => (b.voiced === true || isGroup(b.voiced)) && { voiced: b.voiced };
+const naamOf = (b) => hasNaam(b) && { naam: oneNaam(text(b.naam, NAAM_LONG, 'The naam')) || NAAMS[0] };
 // A breath that is a world of its own keeps its count, and brings its own sound and figure.
 function worldOf(b) {
   if (!isWorld(b.world) || !b.fast || wayOf(b) !== b.world) throw bad('That practice does not exist');
@@ -160,7 +163,7 @@ function partIn(p) {
   if (p.journey) {
     if (!isJourney(p.journey) || !out.from) throw bad(`${out.name} does not exist`);
     const { least, most } = JOURNEYS[p.journey];
-    return { ...out, journey: p.journey, sec: Math.round(number(p.sec, least * 60, most * 60, `The length of ${out.name}`)), ...(typeof p.told === 'boolean' && { told: p.told }) };
+    return { ...out, journey: p.journey, sec: Math.round(number(p.sec, least * 60, most * 60, `The length of ${out.name}`)), ...(typeof p.told === 'boolean' && { told: p.told }), ...naamOf(p) };
   }
   if (p.world) {
     if (!out.from) throw bad(`${out.name} does not exist`);
@@ -204,9 +207,9 @@ const BODY = {
     if (b.journey) {
       if (!isJourney(b.journey)) throw bad('That practice does not exist');
       const { least, most } = JOURNEYS[b.journey];
-      return { kind, how: out.how, care: out.care, journey: b.journey, sec: Math.round(number(b.sec, least * 60, most * 60, 'The length')), ...(b.voiced === true && { voiced: true }) };
+      return { kind, how: out.how, care: out.care, journey: b.journey, sec: Math.round(number(b.sec, least * 60, most * 60, 'The length')), ...naamOf(b), ...voicedOf(b) };
     }
-    if (b.world) return { kind, how: out.how, care: out.care, ...worldOf(b), ...(b.voiced === true && { voiced: true }) };
+    if (b.world) return { kind, how: out.how, care: out.care, ...worldOf(b), ...voicedOf(b) };
     if (b.audio && b.led === true) out.led = true;
     if (b.music) Object.assign(out, { music: file(b.music, isFile, 'The music') }, named(b, 'music'));
     Object.assign(out, settingsOf(b, { guided: !!out.audio }));
@@ -376,6 +379,9 @@ export const cardOf = (x) => {
   if (x.type === 'sequence') card.parts = practicesIn(b).map((s) => faceOf(s, x.sources));
   return { ...card, minutes: minutes(x, card) };
 };
+export const mayHear = ({ body }, person) => body.voiced === true || !!person?.admin || !!person?.groups?.includes(body.voiced);
+// The same card, as this person has it: is the voice open for them?
+export const cardFor = (x, person) => ({ ...cardOf(x), ...(insideOf(x.body) && { voiced: mayHear(x, person) }) });
 // What anyone may see of a Samayan item: that it is here, and its name. Nothing of what is inside.
 export const shutCardOf = (x) => ({
   id: x._id, area: x.area, type: x.type, title: x.title, topic: x.topic, series: x.series, ...(x.body.kind && { kind: kindId(x.body.kind) }),
@@ -390,8 +396,8 @@ const sequenceOut = (x) => ({
   // What to take care of in each part, said once.
   cares: [...new Set(practicesIn(x.body).map((s) => x.sources?.get(s.from)?.body?.care).filter(Boolean))],
 });
-export const pageOf = (x) => (x.type === 'sequence' ? { ...cardOf(x), body: sequenceOut(x) } : {
-  ...cardOf(x),
+export const pageOf = (x, person) => (x.type === 'sequence' ? { ...cardOf(x), body: sequenceOut(x) } : {
+  ...cardFor(x, person),
   body: { ...x.body, ...(x.body.kind && { kind: kindId(x.body.kind) }), audio: linkTo(x.body.audio), ...(x.body.slides && { slides: x.body.slides.map((s) => ({ ...s, file: linkTo(s.file) })) }) },
 });
 export const filesOf = (x) => [x.cover, x.body?.audio, x.body?.music, ...(x.body?.slides || []).map((s) => s.file), ...ownIn(x.body || {}).map((r) => r.id), ...(x.old || [])].filter(Boolean);

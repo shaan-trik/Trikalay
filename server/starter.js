@@ -183,6 +183,7 @@ const PLANTED = [['journeys', ['poojan', 'darshan', 'udaya']], ['journeys.bodies
 export async function plantJourneys() {
   for (const [name, ids] of PLANTED) await plantGroup(name, ids);
   await wakeNaag();
+  await wakeNaam();
 }
 async function plantGroup(name, ids) {
   if (mongoose.connection.readyState !== 1 || (await missing(ids[0])).length) return;
@@ -203,7 +204,7 @@ async function plantGroup(name, ids) {
 }
 
 // Naag Swas had been here as a fast breath like the others. As soon as its own files are on the server it becomes a world of its
-// own: once, and only the one that we planted. Whoever had already added it keeps theirs as it was.
+// own: once, and only the one that we planted. What people had already added follows it (`renewed`).
 export const NAAG = {
   summary: 'Two snakes rise and come down with your breath. Full force in, full force out, and then a deep rest.',
   body: { fast: { way: 'naag', in: 1, out: 1, reps: 30, rounds: 3, rest: 30 }, world: 'naag', voiced: true },
@@ -223,6 +224,30 @@ async function wakeNaag() {
   const done = await Item.updateOne(
     { addedBy: 'trikalay', title: 'Naag Swas', gone: null, 'body.fast.way': 'naag', 'body.world': { $exists: false } },
     { $set: { summary, 'body.how': how, 'body.fast': body.fast, 'body.world': body.world, 'body.voiced': body.voiced }, $unset: { 'body.sound': 1, 'body.bed': 1 } },
+  );
+  if (done.modifiedCount) await Setting.create({ _id, at: new Date() });
+}
+
+// Naam Sumiran, in the same way. Its sound and figure are for everyone. The voice in it is for
+// admins only, until one of them opens it in Browse.
+export const NAAM = {
+  summary: 'One name, made of itself without end. You fall into it, until the one who listens is also the name.',
+  body: { journey: 'sumiran', sec: 1200 },
+  how: [
+    'Choose one name, only one, and your minutes. Sit easily and close your eyes when you wish.',
+    'Let the name begin in your mind by itself. Do not say it, do not count it, and do not join it to the breath. Only listen.',
+    'When all sound turns dull and slides to one side, a thought has taken you. Three warm notes mean that you are home again.',
+    'At the end let the name go, take a deep breath, and move your fingers a little before you open your eyes.',
+  ],
+};
+async function wakeNaam() {
+  if (mongoose.connection.readyState !== 1 || (await missing('sumiran')).length) return;
+  const _id = 'journeys.naam';
+  if (await Setting.exists({ _id })) return;
+  const { summary, how, body } = NAAM;
+  const done = await Item.updateOne(
+    { addedBy: 'trikalay', title: 'Naam Sumiran', gone: null, 'body.fig': 'sumiran', 'body.journey': { $exists: false }, 'body.audio': { $exists: false } },
+    { $set: { summary, 'body.how': how, 'body.journey': body.journey, 'body.sec': body.sec }, $unset: Object.fromEntries(['fig', 'sound', 'bed', 'music', 'sets', 'rest'].map((k) => [`body.${k}`, 1])) },
   );
   if (done.modifiedCount) await Setting.create({ _id, at: new Date() });
 }

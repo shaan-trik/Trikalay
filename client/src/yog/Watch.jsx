@@ -27,7 +27,7 @@ export function momentsOf(steps, worlds) {
       if (name !== last) out.push({ t, name });
       last = name;
     }
-    const heart = out.findLast((m) => m.t <= world.poster);
+    const heart = out.findLast((m) => m.t <= (world.heart ?? world.poster));
     return out.map((m) => ({ ...m, heart: m === heart }));
   }
   const marks = [];
