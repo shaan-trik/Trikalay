@@ -727,6 +727,15 @@ dialog .room { margin: 16px 0 4px; font-size: 14.5px; }
 .ball-foot { position: fixed; inset: auto 0 0; padding: 0 var(--gutter) calc(30px + var(--sb)); display: grid; justify-items: center; gap: 14px; text-align: center; }
 .ball-foot .loud { width: min(320px, 100%); }
 .eyes { position: fixed; inset: 0; z-index: 2; display: grid; place-items: end center; width: 100%; padding-bottom: calc(44px + var(--sb)); border-radius: 0; background: #000; color: #5f6066; animation: dissolve 1s ease; }
+/* A dharana that is a world of its own fills the screen, and its words stand under it */
+.is-journey .ball-word { inset: auto 0 calc(84px + var(--sb)); gap: 8px; padding-top: 60px; background: linear-gradient(transparent, #07080ac0 45%); }
+.is-journey .ball-word p { font-size: clamp(24px, 6.4vw, 34px); }
+.is-journey .ball-word small { max-width: 34em; min-height: 3em; font-size: 16px; }
+.is-journey .ball-word .place { font-size: 15px; color: var(--soft); }
+.is-journey:has(.tools) .ball-word { bottom: calc(210px + var(--sb)); }
+.is-journey:has(.tools) .ball-word small { display: none; }
+.minutes span b { color: #fff; margin-left: 6px; font-variant-numeric: tabular-nums; }
+
 @media (orientation: landscape) and (max-height: 560px) {
   .ball-word { inset: 72px 0 52px 50%; align-content: center; gap: 8px; }
   .ball-word p { font-size: 30px; }

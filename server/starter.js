@@ -1,7 +1,8 @@
 // A small first library, so the site is useful before anyone uploads. Written for Trikalay.
 // It is planted once. After that it belongs to the admins, who can change or delete it.
 import mongoose from 'mongoose';
-import { Item, cleanItem } from './library.js';
+import { missing } from './journeys.js';
+import { Item, SAMAYAN, cleanItem } from './library.js';
 
 const Setting = mongoose.model('Setting', new mongoose.Schema({ _id: String, at: Date }));
 
@@ -150,4 +151,37 @@ export async function nameDharana() {
   await Item.updateMany({ area: 'yog', 'body.kind': 'visual' }, { $set: { 'body.kind': 'dhyan' } });
   await Item.updateMany({ addedBy: 'trikalay', area: 'yog', topic: 'Dhyan' }, { $set: { topic: 'Dharana' } });
   for (const [was, sa] of Object.entries(RENAMED)) await Item.updateMany({ addedBy: 'trikalay', sa: was }, { $set: { sa } });
+}
+
+// Three morning dharanas for S-Turn Samayans. They are planted once, as soon as their files are on the server.
+const MORNING = 'Do it right after waking, sitting with your back upright. Come back slowly before you stand up. If a breath or a pause is too long for you, breathe as your body wants.';
+export const JOURNEY_ITEMS = [
+  practice('Guru Poojan', 'गुरु पूजन', 'Dharana', 'The guru in the lotus above your crown, and all of you given to him, until everything dissolves in consciousness.', {
+    kind: 'dhyan', journey: 'poojan', sec: 780, voiced: true, care: MORNING,
+    how: ['Choose your minutes, sit, and close your eyes. The sound tells you where you are.', 'A small bell opens each part. A tone that climbs, with a bowl answering from above, means that what you gave is received.', 'At the end every sound moves away. Stay with what is left.'],
+  }),
+  practice('Shakti Darshan', 'शक्ति दर्शन', 'Dharana', 'The breath through the crown becomes light, coils at the seat, and opens into everything.', {
+    kind: 'dhyan', journey: 'darshan', sec: 480, voiced: true, care: MORNING,
+    how: ['Choose your minutes, sit, and close your eyes.', 'Between two bells nothing asks you to breathe in or out. Your own breath leads.', 'When the flute climbs and three bells ring, return and open your eyes slowly.'],
+  }),
+  practice('Udaya Dhyan', 'उदय ध्यान', 'Dharana', 'Guru Poojan, and out of its stillness Shakti Darshan, as one unbroken practice.', {
+    kind: 'dhyan', journey: 'udaya', sec: 1260, voiced: true, care: MORNING,
+    how: ['Choose your minutes, sit, and close your eyes.', 'First comes Guru Poojan. When all of it has dissolved, stay.', 'Out of that stillness the opening at the crown is found, and Shakti Darshan begins by itself.', 'When the flute climbs and three bells ring, return and open your eyes slowly.'],
+  }),
+];
+export async function plantJourneys() {
+  if (mongoose.connection.readyState !== 1 || (await missing()).length) return;
+  try {
+    await Setting.create({ _id: 'journeys', at: new Date() });
+  } catch (err) {
+    if (err.code === 11000) return;
+    throw err;
+  }
+  try {
+    const last = await Item.findOne({ area: 'yog', gone: null, place: { $gt: 0 } }).sort({ place: -1 }).lean();
+    await Item.insertMany(JOURNEY_ITEMS.map((x, i) => ({ ...cleanItem({ ...x, groups: [SAMAYAN], live: true, order: 40 + i }), place: (last?.place || 0) + 1 + i, addedBy: 'trikalay' })));
+  } catch (err) {
+    await Setting.deleteOne({ _id: 'journeys' });
+    throw err;
+  }
 }

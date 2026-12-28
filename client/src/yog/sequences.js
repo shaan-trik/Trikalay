@@ -39,6 +39,7 @@ export const madeFrom = (plan, item) => plan.sequences.find((q) => {
 export function aboutPart(st) {
   const by = guideOf(st);
   const out = st.fig === 'sumiran' ? [st.naam] : [];
+  if (st.journey) return st.told ? 'with the voice' : '';
   if (by) out.push(by === 'voice' ? 'your recording' : 'guided');
   else if (st.fast) out.push(`${st.fast.rounds} × ${st.fast.reps} breaths`);
   else if (st.breath) {

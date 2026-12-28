@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
-import { freeIn, long, practicesIn, seconds, stepsOf, strokeAt } from '../../../shared/breath.js';
+import { freeIn, long, practicesIn, seconds, stepsOf, strokeAt, withBlocks } from '../../../shared/breath.js';
 import { PRAHARS, clock, lasting, roomAfter } from '../../../shared/day.js';
 import { figureName, momentAt, openingOf, storyOf } from '../../../shared/figure.js';
 import { arcs, isDone, start as startNow, wayOut } from '../../../shared/follow.js';
 import { sitOf } from '../../../shared/only.js';
 import { leftOf, onlyParts, partIds, satTo } from '../../../shared/some.js';
+import { JOURNEYS, leastOf } from '../../../shared/journeys.js';
 import Icon from '../Icon.jsx';
+import { keepLast, lastOf, openJourney } from '../lib/journey.js';
 import { maySleep, stayAwake } from '../lib/awake.js';
 import { linksOfSounds } from '../lib/sounds.js';
 import { useItem } from '../lib/library.js';
@@ -19,6 +21,8 @@ import { Broken, Levels, Waiting, toast } from '../ui/bits.jsx';
 import { Pick } from '../ui/numbers.jsx';
 import Choose from './Choose.jsx';
 import Figure from './Figure.jsx';
+import Journey from './Journey.jsx';
+import { VOICE, withVoice } from './Part.jsx';
 import { dayNow, stepOf } from './sequences.js';
 import { trialOf } from './trial.js';
 
@@ -118,7 +122,7 @@ function Strokes({ quick, now, fill }) {
 }
 const SHOWN = 7000; // how long the controls stay after the last touch
 
-function Sitting({ seq, entry, care, settle, back, trial, links }) {
+function Sitting({ seq: given, entry, care, settle, back, trial, links }) {
   const go = useNavigate();
   const { key, min, day } = useToday();
   const { plan, days } = useSession();
@@ -132,6 +136,19 @@ function Sitting({ seq, entry, care, settle, back, trial, links }) {
   const [problem, setProblem] = useState('');
   const [coming, setComing] = useState(false); // begun, and its sounds are on their way
   const run = useRef(null);
+  // For a dharana that is a world of its own the minutes and the voice are chosen here, each time.
+  const [mine, setMine] = useState(() => (entry || trial ? {} : Object.fromEntries(practicesIn(given).filter((x) => x.journey).map((x) => [x.id, lastOf(x.journey)]))));
+  const [worlds, setWorlds] = useState({}); // by the id of the item, once they are here
+  const [near, setNear] = useState(null); // how much of its first sound is here
+  const seq = useMemo(() => {
+    const as = (x) => {
+      if (!x.journey) return x;
+      const y = { ...x, ...mine[x.id] };
+      return withVoice(y, !!y.told && worlds[x.from]?.told !== false);
+    };
+    const q = withBlocks(given);
+    return { ...q, blocks: q.blocks.map((b) => ({ ...b, steps: b.steps.map(as) })) };
+  }, [given, mine, worlds]);
   const began = useRef(min);
   const ended = useRef(null);
   const over = useRef(false); // no place is kept once it has ended
@@ -160,6 +177,12 @@ function Sitting({ seq, entry, care, settle, back, trial, links }) {
     for (const x of steps) if (x.k === 'fast') out[x.step] ||= x;
     return out;
   }, [steps]);
+  // The practices in this sitting that are a world of their own, each laid out for its length.
+  const inner = useMemo(() => {
+    const out = [];
+    for (const x of steps) if (x.journey && x.k !== 'settle' && worlds[x.journey.item]) out[x.step] = worlds[x.journey.item].make(x.journey.id, x.sec, x.journey.told);
+    return out;
+  }, [steps, worlds]);
   const strokes = useRef({});
   const timer = useRef(null);
   // For each breath, the sides it comes in and goes out by. For each moment, the side that is used next.
@@ -203,8 +226,35 @@ function Sitting({ seq, entry, care, settle, back, trial, links }) {
   const strained = entry && breath && Object.keys(days).sort().reverse().flatMap((k) => (days[k].sat || []).toReversed()).find((x) => x.seq === seq.id && x.feel)?.feel === 'strained';
   const [loaded, setLoaded] = useState(() => !stepsOf(seq, settle).some((s) => s.voice || s.music));
 
+  const asked = [...new Set(practicesIn(given).filter((x) => x.journey).map((x) => x.from))];
+  const away = asked.some((x) => !worlds[x]); // something is still on its way
+  const bringWorlds = () => {
+    setProblem('');
+    Promise.all(asked.map(async (x) => [x, await openJourney(x)])).then((all2) => setWorlds(Object.fromEntries(all2)), (err) => {
+      setProblem(err.status === 403 ? 'This practice is kept for S-Turn Samayans.' : 'This practice did not arrive. Check your internet and try again.');
+    });
+  };
+  // Its first sounds come while the card is being read. Then those of the practices after it.
+  useEffect(() => {
+    const all2 = inner.filter(Boolean);
+    if (!all2.length) return undefined;
+    let on = true;
+    const t = setTimeout(async () => {
+      try {
+        for (const w of all2) await w.first(w === all2[0] && left ? Math.max(0, left.at - steps[0].sec) : 0, (u) => on && w === all2[0] && setNear(u));
+      } catch {
+        if (on) setNear(null); // it is asked for once more in Begin
+      }
+    }, 300);
+    return () => {
+      on = false;
+      clearTimeout(t);
+    };
+  }, [inner]);
+
   useEffect(() => {
     pauseAudio();
+    if (asked.length) bringWorlds();
     const need = [...new Set(stepsOf(seq, settle).flatMap((s) => [s.voice, s.music]).filter(Boolean))];
     // A trial from the editor brings its own files, which are in no practice yet.
     const mine = need.some((k) => k.startsWith('my:') && !links?.[k.slice(3)]) ? linksOfSounds() : {};
@@ -249,7 +299,9 @@ function Sitting({ seq, entry, care, settle, back, trial, links }) {
       const quick = fasts[s.step];
       const stroke = s.k === 'fast' ? strokeAt(s, into) : null;
       const round = s.n ?? steps.slice(0, n.i).findLast((x) => x.step === s.step && x.n)?.n;
-      Object.assign(ball.current, { m, k: s.k, f, side: s.side, ring: breaths[s.step]?.parts, from: sides[n.i].from, to: sides[n.i].to, fast: quick, round, of: quick?.of, n: 0, soft: false }, stroke, stroke && { soft: freeIn(s) });
+      const w = inner[s.step];
+      const told2 = w && s.k !== 'settle' ? w.moment(n.t - parts[s.step].from - parts[s.step].quiet) : null;
+      Object.assign(ball.current, { t: n.t, m, k: s.k, f, side: s.side, ring: breaths[s.step]?.parts, from: sides[n.i].from, to: sides[n.i].to, fast: quick, round, of: quick?.of, n: 0, soft: false }, stroke, stroke && { soft: freeIn(s) });
       if (stroke) {
         for (const k of ['in', 'out']) if (strokes.current[k]) strokes.current[k].style.transform = `scaleX(${stroke.k === k ? stroke.f : 0})`;
         // Whole seconds for a long breath, and tenths for a short one.
@@ -258,10 +310,10 @@ function Sitting({ seq, entry, care, settle, back, trial, links }) {
       }
       for (const side of ['left', 'right']) if (nostrils.current[side]) nostrils.current[side].style.transform = `scaleY(${![side, 'both'].includes(s.side) ? 0 : s.k === 'in' ? f : 1 - f})`;
       parts.forEach((p, i) => line.current[i] && (line.current[i].style.transform = `scaleX(${Math.min(1, Math.max(0, (n.t - p.from) / p.sec))})`));
-      const tag = `${n.i}:${stroke ? `${stroke.n}${stroke.k}` : Math.ceil(n.left)}:${n.waiting}:${m.phase}:${m.k}`;
+      const tag = `${n.i}:${stroke ? `${stroke.n}${stroke.k}` : Math.ceil(n.left)}:${n.waiting}:${m.phase}:${m.k}:${told2?.i}`;
       if (tag !== shown) {
         shown = tag;
-        setNow({ step: s, m, next: sides[n.i].next, left: Math.ceil(n.left), t: n.t, waiting: n.waiting, breath: round, stroke });
+        setNow({ step: s, m, next: sides[n.i].next, left: Math.ceil(n.left), t: n.t, waiting: n.waiting, breath: round, stroke, moment: told2 });
       }
       id = requestAnimationFrame(loop);
     };
@@ -346,9 +398,10 @@ function Sitting({ seq, entry, care, settle, back, trial, links }) {
       /* it lasts for this sitting */
     }
     if (story.parts[0].kind !== 'pranayam') ball.current.cut += 1; // from the picture on the card to the beginning
-    run.current = createSitting(steps, { ...sound, cues: true, files: files.current, onEnd: finish });
+    run.current = createSitting(steps, { ...sound, cues: true, files: files.current, worlds: inner, onEnd: finish });
     began.current = (place && day.live?.[entry.id]?.s) || min;
     setComing(true);
+    if (!entry && !trial) for (const x of practicesIn(seq)) if (x.journey) keepLast(x.journey, x);
     try {
       if (!await run.current.begin(place)) return;
       setPhase('on');
@@ -356,9 +409,9 @@ function Sitting({ seq, entry, care, settle, back, trial, links }) {
         const { live } = dayNow(plan, day, min);
         setToday(key, startNow(day.live || {}, live, day, entry.id, min));
       }
-    } catch {
+    } catch (err) {
       maySleep('sitting');
-      setProblem('Your browser did not let the sound begin. Please tap Begin once more.');
+      setProblem(err?.sound ? 'Its sound did not arrive. Check your internet and tap Begin once more.' : 'Your browser did not let the sound begin. Please tap Begin once more.');
     } finally {
       setComing(false);
     }
@@ -418,7 +471,7 @@ function Sitting({ seq, entry, care, settle, back, trial, links }) {
   const s = now?.step;
   const one = breaths[s ? s.step : 0];
   const quick = fasts[s ? s.step : 0];
-  const told = s && telling(s.k === 'rest' ? { ...s, next: now.breath + 1 } : s, one, quick);
+  const told = s && now.moment ? [now.moment.name, now.moment.see] : s && telling(s.k === 'rest' ? { ...s, next: now.breath + 1 } : s, one, quick);
   const part = s && parts[s.step];
   const next = s && parts[s.step + 1];
   const said = s && ending(now.m, phase === 'closing' ? '' : told[1] || s.name);
@@ -439,9 +492,16 @@ function Sitting({ seq, entry, care, settle, back, trial, links }) {
     return r.wall && r.room < 180 ? r : null;
   })();
   const roomWords = room && (room.room > 0 ? `There is room for ${lasting(room.room)} before ${room.wall.name} at ${clock(room.wall.start)}` : `${room.wall.name} is at ${clock(room.wall.start)}`);
+  // Which picture: the world of its own while it runs, and on the card before it.
+  const seen = phase === 'before' ? 0 : s && phase !== 'after' && now.m.phase === 'run' ? s.step : -1;
+  const world = inner[seen];
+  const alone = all.length === 1 && practicesIn(seq)[0].journey ? practicesIn(seq)[0] : null;
+  const voices = practicesIn(seq).filter((x) => x.journey && worlds[x.from]?.told);
+  const speak = (id) => setMine((o) => ({ ...o, ...Object.fromEntries(voices.map((x) => { const { told: t, sec: long2 } = withVoice(x, id === 'told'); return [x.id, { told: t, sec: long2 }]; })) }));
+  const notYet = coming || !chosen.length || (!loaded && !problem) || away;
   return (
-    <div className={`sit t-yog is-${phase}`} onClick={(e) => (phase === 'closing' ? setPhase('after') : phase === 'on' && setTools(tools && !e.target.closest('button, label') ? 0 : Date.now()))}>
-      <Figure look={ball} />
+    <div className={`sit t-yog is-${phase}${world ? ' is-journey' : ''}`} onClick={(e) => (phase === 'closing' ? setPhase('after') : phase === 'on' && setTools(tools && !e.target.closest('button, label') ? 0 : Date.now()))}>
+      {world ? <Journey key={`w${seen}`} look={ball} world={world} from={parts[seen].from + parts[seen].quiet} resting={phase === 'before'} /> : !(phase === 'before' && steps[0].journey) && <Figure look={ball} />}
       {phase === 'before' && (
         <div className="sit-card">
           <h1>{seq.name}</h1>
@@ -453,6 +513,8 @@ function Sitting({ seq, entry, care, settle, back, trial, links }) {
           {strained && <p className="care-line">Last time this was a strain. {counted ? 'Make the hold shorter today' : 'Use a little less force today'}, or breathe normally whenever you need to.</p>}
           {tight && <p className="care-line">Begun now, it moves your day {lasting(tight.over)} into {tight.wall.name} at {clock(tight.wall.at)}.</p>}
           {(counted || quicks) && <Pick label="What guides your breath" value={sound.breath} options={GUIDES} onPick={(b) => setSound({ ...sound, breath: b })} />}
+          {alone && <label className="loud minutes"><span>Your time <b>{Math.round(alone.sec / 60)} min</b></span><input type="range" min={leastOf(alone)} max={JOURNEYS[alone.journey].most} step="1" value={Math.round(alone.sec / 60)} onChange={(e) => setMine({ ...mine, [alone.id]: { told: alone.told, sec: Number(e.target.value) * 60 } })} /></label>}
+          {voices.length > 0 && <Pick label="What guides you" value={voices.some((x) => x.told) ? 'told' : 'sound'} options={VOICE} onPick={speak} />}
           <div className="sounds" role="group" aria-label="Sound">
             {counted && <button aria-pressed={sound.tick} onClick={() => setSound({ ...sound, tick: !sound.tick })}>Count each second</button>}
             {steps.some((x) => x.bed === 'drone' || (x.auto && x.bed !== 'silence')) && <button aria-pressed={sound.tone} onClick={() => setSound({ ...sound, tone: !sound.tone })}>Sound behind it</button>}
@@ -460,8 +522,9 @@ function Sitting({ seq, entry, care, settle, back, trial, links }) {
           {loud}
           {problem && <p className="problem" role="alert">{problem}</p>}
           <div className="act">
-            {left && <button className="btn main" onClick={() => begin(left.at)} disabled={coming || !chosen.length || (!loaded && !problem)}>Continue from {time(left.at)}</button>}
-            <button className={`btn${left ? '' : ' main'}`} onClick={() => begin(0)} disabled={coming || !chosen.length || (!loaded && !problem)}>{coming ? 'Bringing the sound' : left ? 'Begin again' : 'Begin'}</button>
+            {left && <button className="btn main" onClick={() => begin(left.at)} disabled={notYet}>Continue from {time(left.at)}</button>}
+            <button className={`btn${left ? '' : ' main'}`} onClick={() => begin(0)} disabled={notYet}>{coming || (away && !problem) ? `Bringing the sound${near && near < 1 ? `, ${Math.round(near * 100)}%` : ''}` : left ? 'Begin again' : 'Begin'}</button>
+            {away && problem && <button className="btn main" onClick={bringWorlds}>Try again</button>}
             <Link className="btn" to={back}>Not now</Link>
           </div>
           {all.length > 1 && !some && <button type="button" className="quiet" onClick={() => { setChosen(all); setSome(true); }}>{rest.length ? 'Choose the parts yourself' : 'Not able to sit the whole of it today?'}</button>}

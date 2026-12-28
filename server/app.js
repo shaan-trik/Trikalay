@@ -6,9 +6,11 @@ import compression from 'compression';
 import { tokenVerifier } from './auth.js';
 import { firebaseFromEnv } from './config.js';
 import { dbSettled, dbState } from './db.js';
+import { journeyRoutes, serveJourney } from './journeys.js';
 import { meRoutes, mongoStore } from './me.js';
 import { serveMedia } from './media.js';
 import { adminRoutes, keepRoutes, libraryRoutes } from './routes.js';
+import { plantJourneys } from './starter.js';
 
 const DIST = fileURLToPath(new URL('../client/dist', import.meta.url));
 
@@ -56,8 +58,10 @@ export function createApp({
   });
 
   app.get('/media/:id', serveMedia);
+  app.get('/media/journey/:exp/:sig/:scope/{*file}', serveJourney);
 
   const api = express.Router();
+  api.put('/journeys/:hash', journeyRoutes(plantJourneys));
   api.use(express.json({ limit: '4mb' })); // a whole book is saved in one go
   api.use((req, res, next) => {
     res.set('Cache-Control', 'no-store');

@@ -14,10 +14,10 @@ const ID = /^[0-9a-f-]{36}\.(mp3|m4a|ogg|wav|mp4|jpg|png|webp)$/;
 export const isFile = (id) => typeof id === 'string' && ID.test(id);
 export const isPicture = (id) => isFile(id) && /\.(jpg|png|webp)$/.test(id);
 
-const dir = () => process.env.MEDIA_DIR || path.join(userInfo().homedir, 'trikalay-media');
+export const mediaDir = () => process.env.MEDIA_DIR || path.join(userInfo().homedir, 'trikalay-media');
 // The database address is already secret and stays the same between restarts, so links keep working.
 const secret = () => createHash('sha256').update(`trikalay-media:${process.env.MEDIA_SECRET || process.env.MONGODB_URI || ''}`).digest();
-const sign = (id, exp) => createHmac('sha256', secret()).update(`${id}:${exp}`).digest('base64url');
+export const signed = (id, exp) => createHmac('sha256', secret()).update(`${id}:${exp}`).digest('base64url');
 
 // The kind of file is read from its first bytes, never from its name.
 export function kindOf(b) {
@@ -34,9 +34,14 @@ export function kindOf(b) {
 
 const refuse = (status, message) => Object.assign(new Error(message), { status, expose: true });
 
+export function sameSign(sig, id, exp) {
+  const [want, got] = [Buffer.from(signed(id, exp)), Buffer.from(sig)];
+  return want.length === got.length && timingSafeEqual(want, got);
+}
+
 export async function saveUpload(stream) {
-  await mkdir(dir(), { recursive: true, mode: 0o700 });
-  const temp = path.join(dir(), `${randomUUID()}.part`);
+  await mkdir(mediaDir(), { recursive: true, mode: 0o700 });
+  const temp = path.join(mediaDir(), `${randomUUID()}.part`);
   let size = 0;
   let head = Buffer.alloc(0);
   const watch = new Transform({
@@ -51,31 +56,30 @@ export async function saveUpload(stream) {
     const kind = kindOf(head);
     if (!kind) throw refuse(415, 'Use an MP3, M4A, OGG, WAV, MP4, JPG, PNG or WebP file');
     const id = `${randomUUID()}.${kind}`;
-    await rename(temp, path.join(dir(), id));
+    await rename(temp, path.join(mediaDir(), id));
     return { id, size };
   } catch (err) {
     await rm(temp, { force: true });
     throw err;
   }
 }
-export const removeFile = (id) => (isFile(id) ? rm(path.join(dir(), id), { force: true }) : undefined);
+export const removeFile = (id) => (isFile(id) ? rm(path.join(mediaDir(), id), { force: true }) : undefined);
 
 // The same address for half a day, so the browser can keep what it has already loaded.
+export const untilWhen = (now = Date.now() / 1000) => (Math.floor(now / HALF_DAY) + 3) * HALF_DAY;
 export function linkTo(id, now = Date.now() / 1000) {
   if (!isFile(id)) return null;
-  const exp = (Math.floor(now / HALF_DAY) + 3) * HALF_DAY;
-  return `/media/${id}?e=${exp}&s=${sign(id, exp)}`;
+  const exp = untilWhen(now);
+  return `/media/${id}?e=${exp}&s=${signed(id, exp)}`;
 }
 
 export async function serveMedia(req, res) {
   const { id } = req.params;
   const { e, s } = req.query;
   if (!isFile(id) || typeof e !== 'string' || typeof s !== 'string') return res.sendStatus(404);
-  const want = Buffer.from(sign(id, e));
-  const got = Buffer.from(s);
-  if (want.length !== got.length || !timingSafeEqual(want, got) || Number(e) < Date.now() / 1000) return res.sendStatus(403);
-  if (!existsSync(path.join(dir(), id))) return res.sendStatus(404);
-  res.sendFile(id, { root: dir(), dotfiles: 'allow', headers: { 'Cache-Control': 'private, max-age=43200' } }, (err) => {
+  if (!sameSign(s, id, e) || Number(e) < Date.now() / 1000) return res.sendStatus(403);
+  if (!existsSync(path.join(mediaDir(), id))) return res.sendStatus(404);
+  res.sendFile(id, { root: mediaDir(), dotfiles: 'allow', headers: { 'Cache-Control': 'private, max-age=43200' } }, (err) => {
     if (err && !res.headersSent) res.sendStatus(404);
   });
 }

@@ -2,7 +2,9 @@
 import mongoose from 'mongoose';
 import { randomUUID } from 'node:crypto';
 import { FAST, KINDS, kindId, practiceSec } from '../shared/breath.js';
+import { JOURNEYS, isJourney } from '../shared/journeys.js';
 import { FIGS, NAAM_LONG, oneNaam, partOf } from '../shared/ready.js';
+import { coverOfJourney } from './journeys.js';
 import { isFile, isPicture, linkTo, removeFile } from './media.js';
 
 // An item is open to everyone, or only to S-Turn Samayans.
@@ -110,6 +112,12 @@ const BODY = {
       ...audioOf(b),
       ...(b.audio && named(b, 'audio')),
     };
+    // A world of its own has its own sound and figure. Only its length can be chosen, and who hears the voice in it.
+    if (b.journey) {
+      if (!isJourney(b.journey)) throw bad('That practice does not exist');
+      const { least, most } = JOURNEYS[b.journey];
+      return { kind, how: out.how, care: out.care, journey: b.journey, sec: Math.round(number(b.sec, least * 60, most * 60, 'The length')), ...(b.voiced === true && { voiced: true }) };
+    }
     if (b.audio && b.led === true) out.led = true;
     if (b.music) Object.assign(out, { music: file(b.music, isFile, 'The music') }, named(b, 'music'));
     if (b.fig) out.fig = one(b.fig, FIGS, 'That figure does not exist');
@@ -208,8 +216,8 @@ export const cardOf = (x) => {
   const b = x.body;
   const card = {
     id: x._id, area: x.area, type: x.type, title: x.title, sa: x.sa, summary: x.summary, by: x.by, topic: x.topic,
-    series: x.series, order: x.order, groups: x.groups, cover: linkTo(x.cover), kind: kindId(b.kind),
-    line: b.live || '', hasAudio: !!b.audio, rules: b.rules?.length, breath: b.breath, fast: b.fast, fig: b.fig, sec: b.sec,
+    series: x.series, order: x.order, groups: x.groups, cover: linkTo(x.cover) || (b.journey ? coverOfJourney(b.journey) : null), kind: kindId(b.kind),
+    line: b.live || '', hasAudio: !!b.audio, rules: b.rules?.length, breath: b.breath, fast: b.fast, fig: b.fig, sec: b.sec, journey: b.journey, voiced: b.voiced,
   };
   if (x.type === 'practice') {
     Object.assign(card, {
