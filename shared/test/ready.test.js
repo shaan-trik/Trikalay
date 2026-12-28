@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { stepsOf } from '../breath.js';
 import { momentAt, storyOf } from '../figure.js';
-import { calmWays, fastWays, letGo, oneNaam, pictureOf, take, takenOf } from '../ready.js';
+import { calmWays, fastWays, leadOf, letGo, PATH, oneNaam, pictureOf, take, takenOf } from '../ready.js';
 
 const items = [
   { id: 'n', kind: 'pranayam', title: 'Nadi Shodhan', breath: { ratio: [4, 16, 8], rounds: 12, alternate: true } },
@@ -33,4 +33,19 @@ test('its figure and its naam reach the picture of the sitting', () => {
   const s = storyOf(stepsOf({ blocks: [{ id: 'b', steps: [{ id: 'x', name: 'N', kind: 'dhyan', sec: 60, fig: 'sumiran', naam: 'शिव' }] }] }, 10));
   const { part } = momentAt(s, 30);
   assert.deepEqual([part.fig, part.naam, pictureOf(items[0]), pictureOf(items[1])], ['sumiran', 'शिव', 'turn', 'kapalbhati']);
+});
+test('Browse brings forward the first practice on the path that the person does not have yet', () => {
+  const lib = [{ id: 'k', kind: 'pranayam', title: 'Kapalbhati', at: 0 }, ...PATH.toReversed().map((title, i) => ({ id: title, kind: 'dhyan', title, at: i + 1 }))];
+  let p = plan([]);
+  const seen = lib.map(() => {
+    const x = leadOf(p, lib);
+    p = take(p, x.id);
+    return x.id;
+  });
+  assert.deepEqual(seen, [...PATH, 'k']);
+  assert.equal(leadOf(p, lib).id, 'Naam Sumiran');
+  assert.equal(leadOf(letGo(p, 'Udaya Dhyan'), lib).id, 'Udaya Dhyan');
+  // Those still locked for the person are not in the list, so the first open one leads.
+  assert.equal(leadOf(plan([]), lib.filter((x) => ['Nadi Shodhan', 'Matrika-baddha', 'k'].includes(x.id))).id, 'Matrika-baddha');
+  assert.equal(leadOf(plan([]), []), undefined);
 });
