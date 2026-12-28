@@ -2,9 +2,9 @@ import express from 'express';
 import { maybeUser, requireUser } from './auth.js';
 import { dbState } from './db.js';
 import { Day, Plan, read, readDays, write } from './keep.js';
-import { GROUPS, Item, SAMAYAN, cardOf, cleanItem, filesOf, isGroup, mayOpen, pageOf, shutCardOf } from './library.js';
+import { GROUPS, Item, SAMAYAN, cardOf, cleanItem, dropFiles, filesOf, inOrder, isGroup, mayOpen, oldFiles, pageOf, shutCardOf } from './library.js';
 import { tellAdmins } from './mail.js';
-import { linkTo, removeFile, saveUpload } from './media.js';
+import { linkTo, saveUpload } from './media.js';
 import { addSound, dropSound, soundsOf } from './mine.js';
 import { Request, isFirstAdmin, personOf, standingOf } from './people.js';
 import { User } from './users.js';
@@ -25,14 +25,26 @@ export function libraryRoutes({ verifyToken }) {
   const who = (req) => (req.user ? personOf(req.user) : null);
 
   // A Samayan item shows its name to everyone, and nothing more until the person is approved.
+  // `at` is its place among all of them, so the locked ones can stand where they belong.
   r.get('/', async (req, res) => {
-    const [items, person] = await Promise.all([Item.find({ live: true }).sort({ topic: 1, series: 1, order: 1, createdAt: 1 }).lean(), who(req)]);
-    const locked = items.filter((i) => !mayOpen(i, person) && i.groups.includes(SAMAYAN)).map(shutCardOf);
-    res.json({ items: items.filter((i) => mayOpen(i, person)).map(cardOf), locked, groups: GROUPS });
+    const person = await who(req);
+    const drafts = req.query.drafts === '1' && !!person?.admin; // admin mode: also what is not posted
+    const rows = inOrder(await Item.find({ gone: null, ...(!drafts && { live: true }) }).lean()).map((x, at) => ({ x, at }));
+    const open = rows.filter(({ x }) => mayOpen(x, person));
+    const locked = rows.filter(({ x }) => !mayOpen(x, person) && x.groups.includes(SAMAYAN));
+    res.json({ items: open.map(({ x, at }) => ({ ...cardOf(x), at, ...(drafts && { live: x.live }) })), locked: locked.map(({ x, at }) => ({ ...shutCardOf(x), at })), groups: GROUPS });
+  });
+  // A recording of a practice, for someone who has made it theirs. It is found also when the practice is hidden or changed.
+  r.get('/:id/sound/:file', async (req, res) => {
+    const [x, person] = await Promise.all([Item.findById(req.params.id).lean(), who(req)]);
+    const f = req.params.file === 'audio' ? x?.body.audio : req.params.file;
+    if (!f || x.type !== 'practice' || ![x.body.audio, x.body.music, ...(x.old || [])].includes(f)) return no(res, 404, 'This recording is not here any more');
+    if (!mayOpen(x, person)) return no(res, 403, 'This is private');
+    res.json({ link: linkTo(f) });
   });
   r.get('/:id', async (req, res) => {
     const [x, person] = await Promise.all([Item.findById(req.params.id).lean(), who(req)]);
-    if (!x || (!x.live && !person?.admin)) return no(res, 404, 'This page is not here any more');
+    if (!x || x.gone || (!x.live && !person?.admin)) return no(res, 404, 'This page is not here any more');
     if (!mayOpen(x, person)) return res.status(403).json({ error: 'This is private', ...(x.groups.includes(SAMAYAN) && { card: shutCardOf(x) }) });
     res.json(pageOf(x));
   });
@@ -97,40 +109,48 @@ export function adminRoutes({ verifyToken }) {
   });
 
   r.get('/items', async (req, res) => {
-    const rows = await Item.find().sort({ updatedAt: -1 }).lean();
+    const rows = await Item.find({ gone: null }).sort({ updatedAt: -1 }).lean();
     res.json(rows.map((x) => ({ ...cardOf(x), live: x.live })));
   });
   // The raw item, for editing: file ids, with links beside them for the preview.
   r.get('/items/:id', async (req, res) => {
     const x = await Item.findById(req.params.id).lean();
     if (!x) return no(res, 404, 'Not found');
-    const { _id: id, createdAt, updatedAt, __v, addedBy, ...rest } = x;
+    const { _id: id, createdAt, updatedAt, __v, addedBy, place, gone, old, ...rest } = x;
     res.json({ id, ...rest, links: Object.fromEntries(filesOf(x).map((f) => [f, linkTo(f)])) });
   });
   r.post('/items', async (req, res) => {
-    const x = await Item.create({ ...cleanItem(req.body), addedBy: req.person.uid });
+    const item = cleanItem(req.body);
+    // A new one stands last, until the admin moves it.
+    const last = await Item.findOne({ area: item.area, gone: null, place: { $gt: 0 } }).sort({ place: -1 }).lean();
+    const x = await Item.create({ ...item, place: (last?.place || 0) + 1, addedBy: req.person.uid });
     res.status(201).json({ id: x._id });
   });
-  const unused = async (files) => {
-    for (const f of files) {
-      if (!(await Item.exists({ $or: [{ cover: f }, { 'body.audio': f }, { 'body.slides.file': f }] }))) await removeFile(f);
-    }
-  };
   r.put('/items/:id', async (req, res) => {
-    const old = await Item.findByIdAndUpdate(req.params.id, { $set: cleanItem(req.body) }).lean();
-    if (!old) return no(res, 404, 'Not found');
-    await unused(filesOf(old));
-    res.json({ id: old._id });
+    const was = await Item.findById(req.params.id).lean();
+    if (!was) return no(res, 404, 'Not found');
+    const item = cleanItem(req.body);
+    const old = oldFiles(was, item.body);
+    await Item.updateOne({ _id: was._id }, { $set: { ...item, ...(old && { old }) } });
+    await dropFiles(filesOf(was));
+    res.json({ id: was._id });
   });
+  // Show or hide, or bring back what was deleted.
   r.patch('/items/:id', async (req, res) => {
-    if (typeof req.body?.live !== 'boolean') return no(res, 400, 'Nothing to change');
-    const x = await Item.findByIdAndUpdate(req.params.id, { $set: { live: req.body.live } });
+    const { live, gone } = req.body || {};
+    if (typeof live !== 'boolean' && gone !== false) return no(res, 400, 'Nothing to change');
+    const x = await Item.findByIdAndUpdate(req.params.id, { ...(typeof live === 'boolean' && { $set: { live } }), ...(gone === false && { $unset: { gone: 1 } }) });
     return x ? res.sendStatus(204) : no(res, 404, 'Not found');
   });
   r.delete('/items/:id', async (req, res) => {
-    const x = await Item.findByIdAndDelete(req.params.id).lean();
-    if (!x) return no(res, 404, 'Not found');
-    await unused(filesOf(x));
+    const x = await Item.findByIdAndUpdate(req.params.id, { $set: { gone: new Date() } });
+    return x ? res.sendStatus(204) : no(res, 404, 'Not found');
+  });
+  // The order of one shelf. A row is one card: one item, or all the parts of a series.
+  r.put('/order', async (req, res) => {
+    const { rows } = req.body || {};
+    if (!Array.isArray(rows) || !rows.length || rows.length > 1000 || !rows.every((ids) => Array.isArray(ids) && ids.every((id) => typeof id === 'string'))) return no(res, 400, 'Nothing to order');
+    await Item.bulkWrite(rows.flatMap((ids, i) => ids.map((id) => ({ updateOne: { filter: { _id: id }, update: { $set: { place: i + 1 } }, timestamps: false } }))));
     res.sendStatus(204);
   });
 

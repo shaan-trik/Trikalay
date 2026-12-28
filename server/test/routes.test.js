@@ -7,7 +7,7 @@ import path from 'node:path';
 import mongoose from 'mongoose';
 import { createApp } from '../app.js';
 import { connectDb } from '../db.js';
-import { Item } from '../library.js';
+import { Item, clearGone } from '../library.js';
 import { LATER, STARTER } from '../starter.js';
 
 const uri = process.env.TEST_MONGODB_URI;
@@ -86,10 +86,11 @@ it('a Samayan sadhana: a name with a lock, asked for, approved, opened, taken ba
     assert.equal(all.body.locked.length, 1);
     const [card] = all.body.locked;
     assert.deepEqual([card.id, card.title, card.kind], [id, 'Secret name', 'dhyan']);
-    assert.ok(Object.keys(card).every((k) => ['id', 'area', 'type', 'kind', 'title', 'topic', 'series'].includes(k)));
+    assert.ok(Object.keys(card).every((k) => ['id', 'area', 'type', 'kind', 'title', 'topic', 'series', 'at'].includes(k)));
     assert.ok(!/Hidden|media/.test(JSON.stringify(all.body)));
     const page = await call(who, 'GET', `/api/library/${id}`);
-    assert.deepEqual([page.status, page.body.card], [403, card]);
+    assert.deepEqual([page.status, page.body.card.title, page.body.card.id], [403, 'Secret name', id]);
+    assert.ok(!/Hidden|media/.test(JSON.stringify(page.body)));
   }
   assert.equal((await call('asha', 'POST', '/api/keep/requests', ask)).body.requests.sturn, 'waiting');
   await call('asha', 'POST', '/api/keep/requests', { ...ask, batch: 4 });
@@ -115,7 +116,14 @@ it('a Samayan sadhana: a name with a lock, asked for, approved, opened, taken ba
   await call('boss', 'PATCH', '/api/admin/people/asha', { groups: [] });
   assert.equal((await call('asha', 'GET', `/api/library/${id}`)).status, 403);
   assert.equal((await call('boss', 'DELETE', `/api/admin/items/${id}`)).status, 204);
-  assert.deepEqual(await readdir(media), [], 'its file goes too');
+  assert.equal((await call('boss', 'GET', `/api/library/${id}`)).status, 404);
+  assert.equal((await call('boss', 'PATCH', `/api/admin/items/${id}`, { gone: false })).status, 204);
+  assert.equal((await call('boss', 'GET', `/api/library/${id}`)).status, 200, 'it can be brought back');
+  await call('boss', 'DELETE', `/api/admin/items/${id}`);
+  await clearGone();
+  assert.equal((await readdir(media)).length, 1);
+  await clearGone(Date.now() + 31 * 864e5);
+  assert.deepEqual(await readdir(media), [], 'after thirty days its file goes too');
 });
 
 it('what was kept for an earlier group stays hidden, and its people keep it', async () => {
@@ -127,6 +135,69 @@ it('what was kept for an earlier group stays hidden, and its people keep it', as
   assert.equal((await call('ravi', 'GET', `/api/library/${id}`)).status, 200);
   await call('boss', 'PATCH', '/api/admin/people/ravi', { groups: [] });
   await call('boss', 'DELETE', `/api/admin/items/${id}`);
+});
+
+it('every setting of a practice is kept, and a wrong one is refused', async () => {
+  const save = async (body, extra) => {
+    const r = await call('boss', 'POST', '/api/admin/items', { area: 'yog', type: 'practice', title: 'Full', live: true, body, ...extra });
+    if (r.status !== 201) return r;
+    const page = (await call(null, 'GET', `/api/library/${r.body.id}`)).body;
+    await call('boss', 'DELETE', `/api/admin/items/${r.body.id}`);
+    return page;
+  };
+  const breath = { ratio: [6, 12, 8], rounds: 6, alternate: false, sets: 2, rest: 45, own: true, empty: 4, by: ['right', 'left'] };
+  let x = await save({ kind: 'pranayam', breath, sound: 'custom.1', bed: 'tide.2' });
+  assert.deepEqual([x.body.breath, x.breath, x.sound, x.bed], [breath, breath, 'custom.1', 'tide.2']);
+  assert.equal(x.minutes, Math.round((12 * 30 + 45) / 60));
+  const fast = { way: 'own', in: 0.7, out: 0.4, reps: 20, rounds: 2, rest: 15 };
+  assert.deepEqual((await save({ kind: 'pranayam', fast })).fast, fast);
+  x = await save({ kind: 'dhyan', sec: 1800, sets: 3, rest: 60, fig: 'within' });
+  assert.deepEqual([x.sec, x.sets, x.rest, x.fig, x.minutes], [1800, 3, 60, 'within', 32]);
+  assert.deepEqual((await save({ kind: 'yoga', rounds: { n: 12, sec: 50, rest: 0 } })).rounds, { n: 12, sec: 50, rest: 0 });
+  x = await save({ kind: 'bhajan', sec: 600, flower: 'rose', colour: 'red' });
+  assert.deepEqual([x.flower, x.colour], ['rose', 'red']);
+  for (const [body, why] of [
+    [{ kind: 'pranayam', fast: { ...fast, way: 'x' } }, /fast breath/], [{ kind: 'pranayam', breath: { ...breath, by: ['up', 'left'] } }, /nostrils/],
+    [{ kind: 'dhyan', sec: 600, sound: '<b>' }, /sound/], [{ kind: 'dhyan', sec: 600, bed: 'own' }, /music/], [{ kind: 'dhyan', sec: 600, sets: 40 }, /Sets/],
+  ]) {
+    const r = await save(body);
+    assert.equal(r.status, 400);
+    assert.match(r.body.error, why);
+  }
+});
+
+it('a changed recording reaches nobody who already has the practice', async () => {
+  const up = async () => (await call('boss', 'PUT', '/api/admin/files', null, MP3)).body.id;
+  const [first, second] = [await up(), await up()];
+  const body = (audio) => ({ area: 'yog', type: 'practice', title: 'Guided', live: true, body: { kind: 'dhyan', audio, audioName: 'v.mp3', sec: 600 } });
+  const { id } = (await call('boss', 'POST', '/api/admin/items', body(first))).body;
+  assert.equal((await call('ravi', 'GET', `/api/library/${id}`)).body.file, first);
+  await call('boss', 'PUT', `/api/admin/items/${id}`, body(second));
+  await call('boss', 'PATCH', `/api/admin/items/${id}`, { live: false });
+  const sound = (file, who = 'ravi') => call(who, 'GET', `/api/library/${id}/sound/${file}`);
+  assert.ok((await sound(first)).body.link.includes(first));
+  assert.ok((await sound('audio')).body.link.includes(second));
+  assert.equal((await sound('nothing.mp3')).status, 404);
+  await call('boss', 'PUT', `/api/admin/items/${id}`, { ...body(second), groups: ['sturn'] });
+  assert.equal((await sound(first)).status, 403);
+  await call('boss', 'DELETE', `/api/admin/items/${id}`);
+  await clearGone(Date.now() + 31 * 864e5);
+  assert.deepEqual(await readdir(media), []);
+});
+
+it('an admin orders a shelf, and drafts are shown only to admins', async () => {
+  const yog = async (who = null, q = '') => (await call(who, 'GET', `/api/library${q}`)).body.items.filter((x) => x.area === 'yog');
+  const was = (await yog()).map((x) => x.id);
+  const next = [...was].reverse();
+  assert.equal((await call('asha', 'PUT', '/api/admin/order', { rows: next.map((x) => [x]) })).status, 403);
+  assert.equal((await call('boss', 'PUT', '/api/admin/order', { rows: next.map((x) => [x]) })).status, 204);
+  assert.deepEqual((await yog()).map((x) => x.id), next);
+  const { id } = (await call('boss', 'POST', '/api/admin/items', { ...STARTER[3], title: 'Coming', live: false })).body;
+  assert.ok(!(await yog('asha', '?drafts=1')).some((x) => x.id === id));
+  const mine = await yog('boss', '?drafts=1');
+  assert.deepEqual([mine.at(-1).id, mine.at(-1).live], [id, false]);
+  await call('boss', 'DELETE', `/api/admin/items/${id}`);
+  assert.equal((await call('boss', 'PUT', '/api/admin/order', { rows: 'x' })).status, 400);
 });
 
 it('a draft is seen only by admins', async () => {

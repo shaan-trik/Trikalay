@@ -1,6 +1,6 @@
 // A person's own practices. In the saved plan they are `sequences`, each with blocks that hold its parts.
 import { BLOCKS, EMPTY, bedOf, bestBed, bestDesign, blockOf, breathsIn, designOf, guideOf, long, minutesOf, practicesIn, setWords, setsIn, setsOf, soundId } from '../../../shared/breath.js';
-import { NAAMS } from '../../../shared/ready.js';
+import { partOf } from '../../../shared/ready.js';
 import { DAY, basePlan, livePlan, onDay } from '../../../shared/day.js';
 import { addOnly, followOf, sitsOf, wholeOf } from '../../../shared/only.js';
 import { dropPractices, usingOf } from '../../../shared/plans.js';
@@ -25,13 +25,7 @@ export const startOf = (kind) => START[kind];
 export const blockWith = (part) => ({ id: newId(), kind: blockOf(part.kind).id, steps: [part] });
 
 // One practice from the library as a part the person can make their own.
-export const stepOf = (x) => ({
-  id: newId(), name: x.title, kind: x.kind, from: x.id,
-  ...(x.fast ? { fast: { ...x.fast } } : x.breath ? { breath: { ...x.breath, matra: 1, sets: 1, rest: 30 } } : { sec: x.sec || 600 }),
-  ...(x.hasAudio && { item: x.id }),
-  ...(x.fig && { fig: x.fig }),
-  ...(x.fig === 'sumiran' && { naam: NAAMS[0] }),
-});
+export const stepOf = (x) => ({ id: newId(), ...partOf(x) });
 export const seqLength = (seq, settle) => (practicesIn(seq).length ? minutesOf(seq, settle) : 1);
 export const newSequence = (name, parts) => ({ id: newId(), name, blocks: parts.map(blockWith) });
 

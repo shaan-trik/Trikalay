@@ -1,9 +1,9 @@
 // The library: everything people can browse in Gyan, Yog and Charya. Admins write it.
 import mongoose from 'mongoose';
 import { randomUUID } from 'node:crypto';
-import { FAST, KINDS, breathsIn, kindId } from '../shared/breath.js';
-import { FIGS } from '../shared/ready.js';
-import { isFile, isPicture, linkTo } from './media.js';
+import { FAST, KINDS, kindId, practiceSec } from '../shared/breath.js';
+import { FIGS, NAAM_LONG, oneNaam, partOf } from '../shared/ready.js';
+import { isFile, isPicture, linkTo, removeFile } from './media.js';
 
 // An item is open to everyone, or only to S-Turn Samayans.
 export const SAMAYAN = 'sturn';
@@ -32,6 +32,9 @@ export const Item = mongoose.model(
       cover: String,
       body: { type: mongoose.Schema.Types.Mixed, default: {} },
       addedBy: String,
+      place: Number, // where an admin put it on its shelf
+      gone: Date, // deleted then. It can be brought back for a while
+      old: { type: [String], default: undefined }, // recordings it had before, for those who made it theirs
     },
     { timestamps: true, minimize: false },
   ),
@@ -76,6 +79,21 @@ const sectionsOf = (b, required) => {
   return out;
 };
 
+const one = (v, all, message) => {
+  if (!all.includes(v)) throw bad(message);
+  return v;
+};
+// The name of a sound, a flower or a colour, such as `nadi.2`. The screens know them; one they don't know plays the usual.
+const word = (v, label) => {
+  if (typeof v !== 'string' || !/^[a-z]{2,20}(\.[0-2])?$/.test(v)) throw bad(`${label} is not one of ours`);
+  return v;
+};
+// What an admin sees beside a file they brought: its name, and how long it is.
+const named = (b, what) => ({
+  ...(b[`${what}Name`] && { [`${what}Name`]: text(b[`${what}Name`], 160, 'The name of the file') }),
+  ...(b[`${what}Sec`] && { [`${what}Sec`]: Math.round(number(b[`${what}Sec`], 1, 86400, 'The length')) }),
+});
+
 const BODY = {
   audio: (b) => {
     if (!b.audio) throw bad('Add the audio file');
@@ -90,23 +108,43 @@ const BODY = {
       how: list(b.how, 30, 'Steps').map((s) => text(s, 600, 'A step')).filter(Boolean),
       care: text(b.care, 600, 'The care note'),
       ...audioOf(b),
+      ...(b.audio && named(b, 'audio')),
     };
-    if (b.fig) {
-      if (!FIGS.includes(b.fig)) throw bad('That figure does not exist');
-      out.fig = b.fig;
-    }
+    if (b.audio && b.led === true) out.led = true;
+    if (b.music) Object.assign(out, { music: file(b.music, isFile, 'The music') }, named(b, 'music'));
+    if (b.fig) out.fig = one(b.fig, FIGS, 'That figure does not exist');
+    if (b.fig === 'sumiran' && b.naam) out.naam = oneNaam(text(b.naam, NAAM_LONG, 'The naam'));
+    if (b.flower) Object.assign(out, { flower: word(b.flower, 'The flower'), colour: word(b.colour, 'The colour') });
+    if (b.sound) out.sound = word(b.sound, 'The sound');
+    if (b.bed) out.bed = word(b.bed, 'The music');
+    if (out.bed === 'own' && !out.music) throw bad('Add the music file, or choose other music');
+    const rest = (v) => Math.round(number(v ?? 0, 0, 1800, 'The rest'));
     if (b.fast) {
       const f = b.fast;
-      if (!FAST.some((x) => x.way === f.way)) throw bad('Choose which fast breath it is');
       out.fast = {
-        way: f.way, in: number(f.in, 0, 10, 'The breath in'), out: number(f.out, 0.2, 10, 'The breath out'),
-        reps: Math.round(number(f.reps, 1, 500, 'Breaths')), rounds: Math.round(number(f.rounds, 1, 50, 'Rounds')), rest: Math.round(number(f.rest, 0, 1800, 'The rest')),
+        way: one(f.way, [...FAST.map((x) => x.way), 'own'], 'Choose which fast breath it is'),
+        in: number(f.in, 0, 10, 'The breath in'), out: number(f.out, 0.2, 10, 'The breath out'),
+        reps: Math.round(number(f.reps, 1, 500, 'Breaths')), rounds: Math.round(number(f.rounds, 1, 50, 'Rounds')), rest: rest(f.rest),
       };
     } else if (b.breath) {
-      const ratio = list(b.breath.ratio, 3, 'The ratio').map((n, i) => number(n, i === 1 ? 0 : 1, 120, 'The ratio'));
+      const w = b.breath;
+      const ratio = list(w.ratio, 3, 'The ratio').map((n, i) => number(n, i === 1 ? 0 : 1, 300, 'The ratio'));
       if (ratio.length !== 3) throw bad('The ratio needs three numbers');
-      out.breath = { ratio, rounds: Math.round(number(b.breath.rounds, 1, 200, 'Rounds')), alternate: !!b.breath.alternate };
-    } else if (!out.audio) out.sec = Math.round(number(b.sec, 10, 86400, 'The length'));
+      out.breath = { ratio, rounds: number(w.rounds, 0.5, 400, 'Rounds'), alternate: !!w.alternate };
+      if (w.sets != null) out.breath.sets = Math.round(number(w.sets, 1, 200, 'Sets'));
+      if (w.rest != null) out.breath.rest = rest(w.rest);
+      if (w.own) Object.assign(out.breath, { own: true, empty: Math.round(number(w.empty ?? 2, 0, 120, 'Hold empty')) });
+      if (w.own && w.by) {
+        if (!Array.isArray(w.by) || w.by.length !== 2) throw bad('Choose the nostrils');
+        out.breath.by = w.by.map((n) => one(n, ['left', 'right', 'both'], 'Choose the nostrils'));
+      }
+    } else if (b.rounds) {
+      const r = b.rounds;
+      out.rounds = { n: Math.round(number(r.n, 1, 500, 'Rounds')), sec: Math.round(number(r.sec, 3, 7200, 'The length of a round')), rest: rest(r.rest) };
+    } else {
+      if (!out.audio) out.sec = Math.round(number(b.sec, 10, 86400, 'The length'));
+      if (b.sets > 1) Object.assign(out, { sets: Math.round(number(b.sets, 1, 12, 'Sets')), rest: rest(b.rest) });
+    }
     return out;
   },
   conduct: (b) => {
@@ -161,23 +199,26 @@ export function cleanItem(b) {
 export const mayOpen = (item, person) => !item.groups.length || !!person?.admin || item.groups.some((g) => person?.groups?.includes(g));
 
 // Minutes shown on a card, worked out once here so every screen says the same.
-function minutes({ type, body }) {
+function minutes({ type, body }, card) {
   if (type === 'reading') return Math.max(1, Math.round(body.sections.reduce((a, s) => a + s.text.split(/\s+/).length, 0) / 200));
-  if (body.breath) {
-    const { ratio } = body.breath;
-    return Math.max(1, Math.round((breathsIn(body.breath) * (ratio[0] + ratio[1] + ratio[2] + 2)) / 60));
-  }
-  if (body.fast) {
-    const { in: a, out: b, reps, rounds, rest } = body.fast;
-    return Math.max(1, Math.round((rounds * reps * (a + b) + (rounds - 1) * rest) / 60));
-  }
-  return body.sec ? Math.max(1, Math.round(body.sec / 60)) : 0;
+  const sec = type === 'practice' ? practiceSec(partOf(card)) : body.sec;
+  return sec ? Math.max(1, Math.round(sec / 60)) : 0;
 }
-export const cardOf = (x) => ({
-  id: x._id, area: x.area, type: x.type, title: x.title, sa: x.sa, summary: x.summary, by: x.by, topic: x.topic,
-  series: x.series, order: x.order, groups: x.groups, cover: linkTo(x.cover), minutes: minutes(x), kind: kindId(x.body.kind),
-  line: x.body.live || '', hasAudio: !!x.body.audio, rules: x.body.rules?.length, breath: x.body.breath, fast: x.body.fast, fig: x.body.fig, sec: x.body.sec,
-});
+export const cardOf = (x) => {
+  const b = x.body;
+  const card = {
+    id: x._id, area: x.area, type: x.type, title: x.title, sa: x.sa, summary: x.summary, by: x.by, topic: x.topic,
+    series: x.series, order: x.order, groups: x.groups, cover: linkTo(x.cover), kind: kindId(b.kind),
+    line: b.live || '', hasAudio: !!b.audio, rules: b.rules?.length, breath: b.breath, fast: b.fast, fig: b.fig, sec: b.sec,
+  };
+  if (x.type === 'practice') {
+    Object.assign(card, {
+      rounds: b.rounds, sets: b.sets, rest: b.rest, file: b.audio, led: b.led, naam: b.naam, flower: b.flower, colour: b.colour, sound: b.sound, bed: b.bed,
+      ...(b.music && { music: { id: b.music, name: b.musicName || 'Its own music', sec: b.musicSec || 0 } }),
+    });
+  }
+  return { ...card, minutes: minutes(x, card) };
+};
 // What anyone may see of a Samayan item: that it is here, and its name. Nothing of what is inside.
 export const shutCardOf = (x) => ({
   id: x._id, area: x.area, type: x.type, title: x.title, topic: x.topic, series: x.series, ...(x.body.kind && { kind: kindId(x.body.kind) }),
@@ -186,4 +227,30 @@ export const pageOf = (x) => ({
   ...cardOf(x),
   body: { ...x.body, ...(x.body.kind && { kind: kindId(x.body.kind) }), audio: linkTo(x.body.audio), ...(x.body.slides && { slides: x.body.slides.map((s) => ({ ...s, file: linkTo(s.file) })) }) },
 });
-export const filesOf = (x) => [x.cover, x.body?.audio, ...(x.body?.slides || []).map((s) => s.file)].filter(Boolean);
+export const filesOf = (x) => [x.cover, x.body?.audio, x.body?.music, ...(x.body?.slides || []).map((s) => s.file), ...(x.old || [])].filter(Boolean);
+// The recordings of a practice stay after it is changed, for those who made it theirs with the one it had.
+export function oldFiles(was, body) {
+  if (was.type !== 'practice') return undefined;
+  const now = [body.audio, body.music];
+  return [...new Set([...(was.old || []), was.body.audio, was.body.music])].filter((f) => f && !now.includes(f));
+}
+
+// The order on the shelves. An admin's own order comes first, and until there is one it is by topic, as it was planted.
+const order = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+export const inOrder = (items) => items.toSorted((a, b) =>
+  (a.area !== 'yog' && order(a.topic || '', b.topic || '')) || (a.place || 0) - (b.place || 0) || order(a.topic || '', b.topic || '')
+  || order(a.series || '', b.series || '') || a.order - b.order || order(a.createdAt, b.createdAt));
+
+export async function dropFiles(files) {
+  for (const f of files) {
+    if (!(await Item.exists({ $or: [{ cover: f }, { 'body.audio': f }, { 'body.music': f }, { 'body.slides.file': f }, { old: f }] }))) await removeFile(f);
+  }
+}
+// What was deleted can be brought back for thirty days. Then it goes for good, and its files with it.
+export const KEEP_DAYS = 30;
+export async function clearGone(now = Date.now()) {
+  for (const x of await Item.find({ gone: { $lt: new Date(now - KEEP_DAYS * 864e5) } }).lean()) {
+    await Item.deleteOne({ _id: x._id });
+    await dropFiles(filesOf(x));
+  }
+}

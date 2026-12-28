@@ -1,26 +1,24 @@
-import { useRef, useState } from 'react';
-import { KINDS } from '../../../shared/breath.js';
+import { useEffect, useRef, useState } from 'react';
 import { Problem } from '../account/ui.jsx';
 import Icon from '../Icon.jsx';
-import { useLibrary } from '../lib/library.js';
+import { useShelves } from '../lib/admin.js';
+import { renewLibrary } from '../lib/library.js';
 import { SAMAYAN } from '../ui/Samayan.jsx';
 import { time } from '../lib/player.js';
 import { call, upload } from '../lib/session.js';
 import { lengthOfAudio } from '../lib/sounds.js';
 import { toast } from '../ui/bits.jsx';
 
-const AREA = { audio: 'gyan', reading: 'gyan', practice: 'yog', conduct: 'charya' };
-const NAME = { audio: 'audio', reading: 'reading', practice: 'practice', conduct: 'set of rules' };
+const AREA = { audio: 'gyan', reading: 'gyan', conduct: 'charya' };
 const EMPTY = {
   audio: { audio: null, sec: 0, slides: [], sections: [], live: '' },
   reading: { audio: null, sections: [{ title: '', text: '' }], live: '' },
-  practice: { kind: 'dhyan', how: [], care: '', sec: 600, audio: null },
   conduct: { rules: [{ id: '1', name: '', text: '', ask: '' }], layouts: [] },
 };
 // "1:05" and "65" are the same moment.
 const toSec = (t) => t.split(':').reduce((a, x) => a * 60 + (Number(x) || 0), 0);
 
-function Upload({ label, accept, multiple, onFiles, children }) {
+export function Upload({ label, accept, multiple, onFiles, children }) {
   const ref = useRef(null);
   const [done, setDone] = useState(null);
   const [error, setError] = useState('');
@@ -56,7 +54,7 @@ function Upload({ label, accept, multiple, onFiles, children }) {
   );
 }
 
-const Text = ({ label, area, value, onChange, ...rest }) => (
+export const Text = ({ label, area, value, onChange, ...rest }) => (
   <label className="field"><span>{label}</span>{area ? <textarea rows={area} value={value || ''} onChange={(e) => onChange(e.target.value)} {...rest} /> : <input value={value || ''} onChange={(e) => onChange(e.target.value)} {...rest} />}</label>
 );
 
@@ -79,10 +77,13 @@ function Rows({ list, onChange, blank, add, children }) {
   );
 }
 
-export default function Editor({ item, type: asked, onSaved }) {
+// Audio, readings and rules. A practice has an editor of its own.
+export default function Editor({ item, type: asked, topic = '', onDirty, onSaved }) {
   const type = item?.type || (EMPTY[asked] ? asked : 'audio');
-  const { data: library } = useLibrary();
-  const [x, setX] = useState(() => item || { area: AREA[type], type, title: '', sa: '', summary: '', by: '', topic: '', series: '', order: 0, groups: [], cover: null, live: true, body: EMPTY[type], links: {} });
+  const { data: library } = useShelves();
+  const [x, setX] = useState(() => item || { area: AREA[type], type, title: '', sa: '', summary: '', by: '', topic, series: '', order: 0, groups: [], cover: null, live: true, body: EMPTY[type], links: {} });
+  const [first] = useState(x);
+  useEffect(() => void onDirty(JSON.stringify(x) !== JSON.stringify(first)), [x]);
   const [links, setLinks] = useState(x.links || {});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -100,7 +101,8 @@ export default function Editor({ item, type: asked, onSaved }) {
     const send = { ...rest, live, body: type === 'conduct' ? { ...b, rules: b.rules.filter((r) => r.name.trim()) } : type === 'reading' || type === 'audio' ? { ...b, sections: b.sections.filter((s) => s.title.trim() || s.text.trim()) } : b };
     try {
       await call(id ? `/admin/items/${id}` : '/admin/items', id ? 'PUT' : 'POST', { body: send });
-      toast(live ? `${x.title} is live` : 'Draft saved');
+      await renewLibrary();
+      toast(!live ? `${x.title} is saved, and only admins see it` : item?.live ? `${x.title} is saved` : `${x.title} is posted`);
       onSaved();
     } catch (e) {
       setError(e.message);
@@ -120,8 +122,6 @@ export default function Editor({ item, type: asked, onSaved }) {
 
   return (
     <form className="editor" onSubmit={(e) => { e.preventDefault(); save(true); }}>
-      <h1>{x.id ? `Edit ${x.title}` : `New ${NAME[type]}`}</h1>
-
       {type === 'conduct' && (
         <label className="btn file">Fill from a file<input type="file" accept=".json,application/json" onChange={(e) => e.target.files[0] && importRules(e.target.files[0])} /></label>
       )}
@@ -153,23 +153,6 @@ export default function Editor({ item, type: asked, onSaved }) {
         </Upload>
         {x.cover && <button type="button" className="quiet" onClick={() => set({ cover: null })}>Take the cover out</button>}
       </section>
-
-      {type === 'practice' && (
-        <section>
-          <h2>The practice</h2>
-          <div className="choice wrap" role="group" aria-label="Kind">{KINDS.map((k) => <button key={k.id} type="button" aria-pressed={b.kind === k.id} onClick={() => body({ kind: k.id })}>{k.name}</button>)}</div>
-          <label className="check"><input type="checkbox" checked={!!b.breath} onChange={(e) => body({ ...(e.target.checked && { fast: undefined }), breath: e.target.checked ? { ratio: [4, 4, 8], rounds: 12, alternate: true } : undefined })} /><span>Led by a breath count</span></label>
-          {b.breath ? (
-            <div className="two-fields">
-              {['Breathe in', 'Hold', 'Breathe out'].map((n, i) => <Text key={n} label={n} type="number" min={i === 1 ? 0 : 1} max="120" value={String(b.breath.ratio[i])} onChange={(v) => body({ breath: { ...b.breath, ratio: b.breath.ratio.with(i, v) } })} />)}
-              <Text label="Rounds" type="number" min="1" max="200" value={String(b.breath.rounds)} onChange={(rounds) => body({ breath: { ...b.breath, rounds } })} />
-              <label className="check"><input type="checkbox" checked={b.breath.alternate} onChange={(e) => body({ breath: { ...b.breath, alternate: e.target.checked } })} /><span>Alternate the nostrils</span></label>
-            </div>
-          ) : !b.audio && <Text label="Minutes" type="number" min="1" max="600" value={String(Math.round((b.sec || 0) / 60) || '')} onChange={(v) => body({ sec: Number(v) * 60 })} />}
-          <Text label="How it is done, one step on each line" area={5} value={b.how.join('\n')} onChange={(v) => body({ how: v.split('\n') })} />
-          <Text label="Take care: who should be careful, and when to stop" area={3} value={b.care} onChange={(care) => body({ care })} maxLength={600} />
-        </section>
-      )}
 
       {type === 'audio' && (
         <section>
@@ -225,7 +208,7 @@ export default function Editor({ item, type: asked, onSaved }) {
       </section>
 
       {error && <Problem>{error}</Problem>}
-      <div className="act save"><button className="btn main" disabled={busy}>{busy ? 'Saving…' : 'Publish'}</button><button type="button" className="btn" disabled={busy || !x.title.trim()} onClick={() => save(false)}>Save as draft</button></div>
+      <div className="act save"><button className="btn main" disabled={busy}>{busy ? 'Saving…' : item?.live ? 'Save' : 'Post it'}</button>{!item?.live && <button type="button" className="btn" disabled={busy || !x.title.trim()} onClick={() => save(false)}>Save as draft</button>}</div>
     </form>
   );
 }

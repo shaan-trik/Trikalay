@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
-import { KINDS, blockOf, practicesIn, ratioText } from '../../../shared/breath.js';
+import { KINDS, blockOf, breathsIn, practicesIn, ratioText } from '../../../shared/breath.js';
 import { PRAHARS, praharAt } from '../../../shared/day.js';
 import { addInto } from '../../../shared/groups.js';
 import { followOf } from '../../../shared/only.js';
 import { letGo, take, takenOf } from '../../../shared/ready.js';
 import { Dialog } from '../account/ui.jsx';
 import Icon from '../Icon.jsx';
+import { useAdminMode } from '../lib/admin.js';
 import { useItem, useLibrary } from '../lib/library.js';
 import { changePlan, useSession, useToday, whenIn } from '../lib/session.js';
 import Cover from '../ui/Cover.jsx';
@@ -100,7 +101,7 @@ export function YogBrowse() {
         <section key={k.id} className="shelf">
           <h2>{k.name} <small>{k.about}</small></h2>
           <div className="row">
-            {all.filter((x) => x.kind === k.id).map((x) => (
+            {[...all, ...shut].filter((x) => x.kind === k.id).toSorted((a, b) => a.at - b.at).map((x) => (shut.includes(x) ? <LockedCard key={x.id} item={x} /> : (
               <div key={x.id} className="card">
                 <Link to={`/yog/browse/${x.id}${taking.query}`}>
                   <span className="pic"><Cover item={{ ...x, cover: coverOf(x) }} /></span>
@@ -109,8 +110,7 @@ export function YogBrowse() {
                 </Link>
                 <button type="button" className="take" disabled={!taking.seq && taking.has(x)} onClick={() => taking.add(x)}>{!taking.seq && taking.has(x) ? <><Icon name="check" />In my practices</> : <><Icon name="plus" />Add</>}</button>
               </div>
-            ))}
-            {shut.filter((x) => x.kind === k.id).map((x) => <LockedCard key={x.id} item={x} />)}
+            )))}
           </div>
         </section>
       ))}
@@ -141,6 +141,7 @@ export function YogItem({ id }) {
   const go = useNavigate();
   const [pick, setPick] = useState(false);
   const taking = useTaking();
+  const admin = useAdminMode();
   if (error?.status === 403) return <Locked error={error} />;
   if (error) return <Broken error={error} retry={retry} />;
   if (!x) return <Waiting />;
@@ -167,7 +168,7 @@ export function YogItem({ id }) {
         <div>
           {x.sa && <p className="sa" lang="sa">{x.sa}</p>}
           <h1>{x.title}</h1>
-          <p className="by">{[kindName(body.kind), `${x.minutes} min`, body.breath && `${body.breath.ratio.filter(Boolean).join('-')}, ${body.breath.rounds} rounds`].filter(Boolean).join(', ')}</p>
+          <p className="by">{[kindName(body.kind), `${x.minutes} min`, body.breath && `${body.breath.ratio.filter(Boolean).join('-')}, ${breathsIn(body.breath)} rounds`].filter(Boolean).join(', ')}</p>
           {x.summary && <p className="sub">{x.summary}</p>}
           {taking.seq ? <div className="act"><button className="btn main" onClick={() => taking.add(x)}>{taking.word(x)}</button></div> : <div className="act">
             <Link className="btn main" to={`/sit/item-${x.id}`}><Icon name="play" />Sit now</Link>
@@ -175,6 +176,7 @@ export function YogItem({ id }) {
             <button className="btn" onClick={() => whenIn(() => dayOpen() && setPick(true), 'Sign in to add it to your day')}>{followOf(plan) === 'sadhana' ? 'Add to my sadhana' : 'Add to my day'}</button>
             <button className="btn" onClick={() => whenIn(adjust, 'Sign in to make it yours')}>{body.breath ? 'Set my own ratio' : body.fig === 'sumiran' ? 'Choose my naam' : 'Make it mine'}</button>
           </div>}
+          {admin && !taking.seq && <Link className="text" to={`/yog/browse?edit=${x.id}`}>Change this practice</Link>}
           {!taking.seq && taking.has(x) && <p className="taken"><Icon name="check" />In your practices. {taking.drop(x) && <button type="button" onClick={taking.drop(x)}>Take it out</button>}</p>}
         </div>
       </div>

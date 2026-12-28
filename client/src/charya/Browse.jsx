@@ -24,14 +24,13 @@ export function CharyaBrowse() {
         <section key={t} className="shelf">
           <h2>{t}</h2>
           <div className="row">
-            {all.filter((x) => (x.topic || 'More to explore') === t).map((x) => (
+            {[...all, ...shut].filter((x) => (x.topic || 'More to explore') === t).toSorted((a, b) => a.at - b.at).map((x) => (shut.includes(x) ? <LockedCard key={x.id} item={x} /> : (
               <Link key={x.id} to={`/charya/browse/${x.id}`} className="card">
                 <span className="pic"><Cover item={x} /></span>
                 <b>{x.title}</b>
                 <small>{x.rules} rules{forThem(x)}</small>
               </Link>
-            ))}
-            {shut.filter((x) => (x.topic || 'More to explore') === t).map((x) => <LockedCard key={x.id} item={x} />)}
+            )))}
           </div>
         </section>
       ))}

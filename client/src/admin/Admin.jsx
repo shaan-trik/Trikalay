@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, NavLink, Route, Routes, useNavigate, useParams } from 'react-router';
-import { Dialog, Problem } from '../account/ui.jsx';
-import { forgetLibrary } from '../lib/library.js';
+import { Link, NavLink, Route, Routes } from 'react-router';
+import { Problem } from '../account/ui.jsx';
+import { post, removeItem, setAdminMode } from '../lib/admin.js';
 import { call, pull, useSession } from '../lib/session.js';
 import { SAMAYAN } from '../ui/Samayan.jsx';
-import { Back, Empty, Waiting, toast } from '../ui/bits.jsx';
-import Editor from './Editor.jsx';
+import { Empty, Waiting, toast } from '../ui/bits.jsx';
 
-const KIND = { audio: 'Audio', reading: 'Reading', practice: 'Practice', conduct: 'Rules' };
+const KIND = { audio: ['Audio', 'gyan'], reading: ['Reading', 'gyan'], practice: ['Practice', 'yog'], conduct: ['Rules', 'charya'] };
 
 function useAdmin(path) {
   const [data, setData] = useState(null);
@@ -17,47 +16,30 @@ function useAdmin(path) {
   return { data, error, load, setData };
 }
 
+// Everything on the site in one list, the newest first. It is changed in Browse, where it is seen.
 function Items() {
   const { data, error, load } = useAdmin('/admin/items');
-  const [gone, setGone] = useState(null);
   if (error) return <Problem>{error}</Problem>;
   if (!data) return <Waiting />;
-  const act = async (fn, text) => {
-    try {
-      await fn();
-      forgetLibrary();
-      toast(text);
-      await load();
-    } catch (e) {
-      toast(e.message);
-    }
-  };
   const whose = (x) => (!x.groups.length ? 'open to all' : x.groups.includes(SAMAYAN) ? 'S-Turn Samayans only' : 'hidden, open it to choose who sees it');
+  const on = () => setAdminMode(true);
   return (
     <>
+      <p className="mut">Tap one to change it in Browse, with admin mode on.</p>
       <div className="newrow">
-        {Object.entries(KIND).map(([t, name]) => <Link key={t} className="btn" to={`/admin/new/${t}`}>New {name.toLowerCase()}</Link>)}
+        {Object.entries(KIND).map(([t, [name, area]]) => <Link key={t} className="btn" onClick={on} to={`/${area}/browse?edit=new&type=${t}`}>New {name.toLowerCase()}</Link>)}
       </div>
       {!data.length && <Empty title="Nothing here yet">Add the first audio, reading, practice or set of rules.</Empty>}
       <ul className="admin-list">
         {data.map((x) => (
           <li key={x.id} className={`t-${x.area}`}>
-            <Link to={`/admin/items/${x.id}`}><b>{x.title}</b><small>{KIND[x.type]}{x.series ? `, ${x.series}` : ''}, {whose(x)}</small></Link>
-            <button className="btn" onClick={() => act(() => call(`/admin/items/${x.id}`, 'PATCH', { body: { live: !x.live } }), x.live ? `${x.title} is hidden` : `${x.title} is live`)}>{x.live ? 'Hide' : 'Publish'}</button>
+            <Link onClick={on} to={`/${x.area}/browse?edit=${x.id}`}><b>{x.title}</b><small>{KIND[x.type][0]}{x.series ? `, ${x.series}` : ''}, {whose(x)}</small></Link>
+            <button className="btn" onClick={() => post(x, !x.live, load)}>{x.live ? 'Hide' : 'Post'}</button>
             <span className={x.live ? 'good' : 'mut'}>{x.live ? 'Live' : 'Draft'}</span>
-            <button className="quiet red" onClick={() => setGone(x)}>Delete</button>
+            <button className="quiet red" onClick={() => removeItem(x, load)}>Delete</button>
           </li>
         ))}
       </ul>
-      {gone && (
-        <Dialog title={`Delete ${gone.title}?`} onClose={() => setGone(null)}>
-          <p>Its files are deleted too. This can’t be undone. To take it off the site for now, hide it instead.</p>
-          <div className="actions">
-            <button className="btn" onClick={() => setGone(null)}>Keep it</button>
-            <button className="btn danger" onClick={() => { act(() => call(`/admin/items/${gone.id}`, 'DELETE'), 'Deleted'); setGone(null); }}>Delete</button>
-          </div>
-        </Dialog>
-      )}
     </>
   );
 }
@@ -141,19 +123,6 @@ function People() {
   );
 }
 
-function Edit() {
-  const { id, type } = useParams();
-  const go = useNavigate();
-  const [item, setItem] = useState(null);
-  const [error, setError] = useState('');
-  useEffect(() => {
-    if (id) call(`/admin/items/${id}`).then(setItem, (e) => setError(e.message));
-  }, [id]);
-  if (error) return <Problem>{error}</Problem>;
-  if (id && !item) return <Waiting />;
-  return <><Back to="/admin">All content</Back><Editor item={item} type={type} onSaved={() => { forgetLibrary(); go('/admin'); }} /></>;
-}
-
 export default function Admin() {
   const { auth, ready, me, problem } = useSession();
   if (auth === 'starting' || (auth === 'in' && !ready && !problem)) return <Waiting />;
@@ -165,8 +134,6 @@ export default function Admin() {
         <Route index element={<Items />} />
         <Route path="requests" element={<Requests />} />
         <Route path="people" element={<People />} />
-        <Route path="new/:type" element={<Edit />} />
-        <Route path="items/:id" element={<Edit />} />
       </Routes>
     </div>
   );

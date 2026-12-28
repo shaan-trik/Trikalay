@@ -10,6 +10,7 @@ import { usePlayer } from './lib/player.js';
 import Bringing from './ui/Bringing.jsx';
 import PlayerBar from './ui/PlayerBar.jsx';
 import Upgrade from './ui/Samayan.jsx';
+import { useAdminMode } from './lib/admin.js';
 import { Toasts, Waiting } from './ui/bits.jsx';
 import { GyanAbhyas, GyanCustomise } from './gyan/Gyan.jsx';
 import GyanBrowse from './gyan/Browse.jsx';
@@ -36,6 +37,7 @@ const Practice = page(() => import('./yog/Practice.jsx'));
 const Sit = page(() => import('./yog/Sit.jsx'));
 const You = page(() => import('./account/You.jsx')); // brings Firebase, so it loads only when needed
 const Gate = page(() => import('./ui/Gate.jsx'));
+const AdminBrowse = lazy(() => import('./admin/Browse.jsx')); // only for admins, so nobody else loads it
 const Admin = lazy(() => import('./admin/Admin.jsx'));
 
 const MAIN = [...TABS, { id: 'you', name: 'You' }];
@@ -57,6 +59,7 @@ function Layout({ tab, title, modes, children }) {
   const { pathname } = useLocation();
   const { item } = usePlayer();
   const { saving, problem, auth } = useSession();
+  const admin = useAdminMode();
   const drafted = !pathname.startsWith('/sankalp') && draft.get();
   useEffect(() => {
     document.title = tab === 'home' ? 'Trikalay · Gyan, Yog, Charya' : `${title} · Trikalay`;
@@ -68,6 +71,7 @@ function Layout({ tab, title, modes, children }) {
         <div className="bar">
           <Link to="/" className="logo"><Logo /></Link>
           <MainNav className="topnav" />
+          {admin && <Link to="/you#admin" className="mode-on">Admin mode</Link>}
         </div>
         {modes && (
           <nav className="modes" aria-label={title}>
@@ -102,6 +106,8 @@ function PathPage({ t }) {
   const { mode, id } = useParams();
   const tab = t.id;
   const { auth, ready, problem, plan } = useSession();
+  const admin = useAdminMode();
+  const { search } = useLocation();
   if (mode === 'follow') return <Navigate to={`/${tab}/abhyas`} replace />;
   if (!MODES.some((m) => m.id === mode)) {
     // Someone with a sadhana lands on today. Everyone else lands where there is something to find.
@@ -109,7 +115,9 @@ function PathPage({ t }) {
     return <Navigate to={`/${tab}/${plan[tab].length ? 'abhyas' : 'browse'}`} replace />;
   }
   if (id && mode !== 'browse' && !(tab === 'yog' && mode === 'customise')) return <Navigate to={`/${tab}/${mode}`} replace />;
-  const Page = mode === 'track' ? Track : id ? (mode === 'browse' ? PAGES[tab].item : Practice) : PAGES[tab][mode];
+  // Someone choosing for their own practice sees Browse as everyone does, also in admin mode.
+  const change = admin && mode === 'browse' && !id && !new URLSearchParams(search).has('for');
+  const Page = change ? AdminBrowse : mode === 'track' ? Track : id ? (mode === 'browse' ? PAGES[tab].item : Practice) : PAGES[tab][mode];
   return (
     <Layout tab={tab} title={t.name} modes>
       <Page key={id || mode} tab={tab} id={id} />
