@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { CALM, COUNTS, EMPTY, FAST, GRADES, LEAST, bedOf, bestBed, bestDesign, blockOf, breathsIn, byCount, designOf, figOf, guideOf, isByCount, itemLeads, long, ownWay, partsOf, practiceSec, setWords, setsIn, setsOf, soundId, splitsOf, wayOf } from '../../../shared/breath.js';
-import { JOURNEYS, fitJourney, guided, leastOf } from '../../../shared/journeys.js';
+import { JOURNEYS, fitJourney, guided, insideOf, leastOf, limitsOf } from '../../../shared/journeys.js';
 import { isGroup } from '../../../shared/groups.js';
 import { NAAMS, NAAM_LONG, asItCame, calmWays, fastWays, isAsItCame, oneNaam, takenOf } from '../../../shared/ready.js';
 import Icon from '../Icon.jsx';
@@ -17,6 +17,10 @@ import Flower, { flowerWords } from './Flower.jsx';
 import SoundPicker from './Sound.jsx';
 import { BEDS, DESIGNS, GROUPS, bedNamed } from './pieces.js';
 import { aboutPart, blockName, newFast, spreadCount, startOf } from './sequences.js';
+
+// A fast breath with the world of its own that it has in Browse, and without it.
+const PLAIN = { world: undefined, told: undefined };
+const inWorld = (st, x) => ({ world: x.world, from: x.id, told: !!x.voiced });
 
 // One breath, drawn as long as it lasts.
 function Bar({ ratio }) {
@@ -56,6 +60,7 @@ const SEEN = [['light', 'A body of light'], ['within', 'The universe within'], [
 export function What({ st, set, find, lib }) {
   const { plan } = useSession();
   const { data } = useLibrary();
+  const inside = (way) => (data?.items || []).find((x) => x.world === way);
   const { all: have } = takenOf(plan, (data?.items || []).filter((x) => x.kind === 'pranayam'));
   const name = (
     <label className="field">
@@ -82,7 +87,7 @@ export function What({ st, set, find, lib }) {
   const way = (id) => {
     if ((id === 'fast') === fast) return;
     if (id === 'fast') set({ name: newFast().name, breath: undefined, fast: newFast().fast });
-    else set({ ...structuredClone(startOf('pranayam')), fast: undefined });
+    else set({ ...structuredClone(startOf('pranayam')), fast: undefined, ...PLAIN });
   };
   const calm = (n) => {
     const b = { ...st.breath };
@@ -105,9 +110,10 @@ export function What({ st, set, find, lib }) {
         onPick={(n) => {
           if (!fast) return calm(n);
           if (n === wayOf(st)) return undefined;
-          if (n === 'own') return set({ name: 'My fast breath', fast: { ...st.fast, way: 'own', in: st.fast.in || st.fast.out } });
+          if (n === 'own') return set({ name: 'My fast breath', ...PLAIN, fast: { ...st.fast, way: 'own', in: st.fast.in || st.fast.out } });
           const { name: called, way, in: wayIn, out } = FAST.find((f) => f.way === n);
-          return set({ name: called, fast: { ...st.fast, way, in: wayIn, out } });
+          const x = inside(way);
+          return set({ name: called, ...(x ? { ...inWorld(st, x), fast: { ...x.fast } } : { ...PLAIN, fast: { ...st.fast, way, in: wayIn, out } }) });
         }}
       />
       {find && <Link className="find" to={find}>Find more in Browse</Link>}
@@ -160,13 +166,15 @@ function Lasts({ st, set }) {
   if (st.fast) {
     const f = st.fast;
     const to = (p) => set({ fast: { ...f, ...p } });
+    const most = st.world ? limitsOf(st) : { reps: 500, rounds: 50, rest: 1800, in: 10, out: 10 };
     return (
       <div className="counts">
-        <Num label="Breaths in a round" value={f.reps} min={1} max={500} step={5} onChange={(reps) => to({ reps })} />
-        <Num label="Rounds" value={f.rounds} min={1} max={50} onChange={(rounds) => to({ rounds })} />
-        <Num label="Breathe in, seconds" value={f.in} min={0} max={10} step={0.1} whole={false} onChange={(v) => to({ in: v })} />
-        <Num label="Breathe out, seconds" value={f.out} min={0.2} max={10} step={0.1} whole={false} onChange={(v) => to({ out: v })} />
-        {f.rounds > 1 && <Length label="Rest between rounds" sec={f.rest} min={0} max={1800} onChange={(rest) => to({ rest })} />}
+        <Num label="Breaths in a round" value={f.reps} min={1} max={most.reps} step={5} onChange={(reps) => to({ reps })} />
+        <Num label="Rounds" value={f.rounds} min={1} max={most.rounds} onChange={(rounds) => to({ rounds })} />
+        <Num label="Breathe in, seconds" value={f.in} min={most.least ?? 0} max={most.in} step={0.1} whole={false} onChange={(v) => to({ in: v })} />
+        <Num label="Breathe out, seconds" value={f.out} min={most.least ?? 0.2} max={most.out} step={0.1} whole={false} onChange={(v) => to({ out: v })} />
+        {f.rounds > 1 && <Length label="Rest between rounds" sec={f.rest} min={0} max={most.rest} onChange={(rest) => to({ rest })} />}
+        {st.world && guided(st) && <p className="mut">The voice guides up to 3 rounds of 30 breaths, a minute each. Make it as short as you like. With fewer breaths each can be slower. For more, choose the sound alone under What do you hear.</p>}
         {wayOf(st) === 'pranoday' && f.in > 0 && <p className="mut">It begins with the breath out. The seconds in are for rising up, while the breath comes in by itself.</p>}
         {f.in === 0 && <p className="mut">With 0 in, the breath comes back in by itself.</p>}
       </div>
@@ -297,8 +305,27 @@ function HearJourney({ st, set, lib }) {
   if (!me.admin && !data?.items.find((x) => x.id === st.from)?.voiced) return <p className="mut">Its own sound, made for this practice alone.</p>;
   return <Pick label="What guides you" value={guided(st) ? 'told' : 'sound'} options={VOICE} onPick={(id) => { const { told, sec } = withVoice(st, id === 'told'); set({ told, sec }); }} />;
 }
+// A breath with a world of its own: with the voice in it, or its sound alone.
+function HearWorld({ st, set, x }) {
+  const { me } = useSession();
+  const now = !st.world ? null : guided(st) ? 'told' : 'sound';
+  const choose = (id) => {
+    if (id === now) return;
+    hush();
+    const to = withVoice({ ...st, ...inWorld(st, x) }, id === 'told');
+    const was = { world: st.world, from: st.from, told: st.told, fast: st.fast };
+    set({ world: to.world, from: to.from, told: to.told, fast: to.fast });
+    if (Object.keys(st.fast).some((k) => st.fast[k] !== to.fast[k])) toast(`The voice guides ${to.fast.rounds} × ${to.fast.reps} breaths, so it is that now`, () => set(was));
+  };
+  const ways = VOICE.filter((v) => v.id !== 'told' || me.admin || x.voiced);
+  return <Pick label="What guides you" value={now} options={ways} onPick={choose} />;
+}
 export function Hear(props) {
-  return props.st.journey ? <HearJourney {...props} /> : <HearAny {...props} />;
+  const { st, lib } = props;
+  const { data } = useLibrary();
+  if (st.journey || (st.world && lib)) return <HearJourney {...props} />;
+  const x = !lib && st.fast && (data?.items || []).find((y) => y.world && y.world === wayOf(st));
+  return <>{x && <HearWorld {...props} x={x} />}{!st.world && <HearAny {...props} />}</>;
 }
 function HearAny({ st, set, lib }) {
   const { sounds } = useSounds();
@@ -387,7 +414,7 @@ function HearAny({ st, set, lib }) {
   );
 }
 export const heard = (st) => {
-  if (st.journey) return guided(st) ? 'Its own sound, with the voice' : 'Its own sound';
+  if (insideOf(st)) return guided(st) ? 'Its own sound, with the voice' : 'Its own sound';
   const by = guideOf(st);
   const bed = bedOf(st);
   const first = by === 'voice' ? st.voice.name : by === 'item' ? 'Its own audio' : st.breath || st.fast ? DESIGNS[soundId(st)][designOf(st)][0] : null;

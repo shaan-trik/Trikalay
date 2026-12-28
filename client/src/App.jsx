@@ -11,6 +11,8 @@ import Bringing from './ui/Bringing.jsx';
 import PlayerBar from './ui/PlayerBar.jsx';
 import Upgrade from './ui/Samayan.jsx';
 import { useAdminMode } from './lib/admin.js';
+import { useGet } from './lib/library.js';
+import { holdsBefore, renewParts } from './yog/sequences.js';
 import { Toasts, Waiting } from './ui/bits.jsx';
 import { GyanAbhyas, GyanCustomise } from './gyan/Gyan.jsx';
 import GyanBrowse from './gyan/Browse.jsx';
@@ -58,7 +60,10 @@ function MainNav({ className, icons }) {
 function Layout({ tab, title, modes, children }) {
   const { pathname } = useLocation();
   const { item } = usePlayer();
-  const { saving, problem, auth } = useSession();
+  const { saving, problem, auth, plan, ready } = useSession();
+  const old = ready && holdsBefore(plan);
+  const { data: library } = useGet(old && '/library');
+  useEffect(() => void (old && library && renewParts(library.items)), [old, library]);
   const admin = useAdminMode();
   const drafted = !pathname.startsWith('/sankalp') && draft.get();
   useEffect(() => {

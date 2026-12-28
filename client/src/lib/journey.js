@@ -3,7 +3,7 @@
 import { get } from './session.js';
 
 const open = new Map();
-// The whole of one, as this person may have it: { make(id, sec, told), told }.
+// The whole of one, as this person may have it: { make(id, sec, told, set), told }. `set`: the numbers of a breath.
 export function openJourney(item) {
   if (!open.has(item)) {
     const p = get(`/library/${item}/journey`).then(async ({ base, marks, told }) => {
@@ -17,7 +17,7 @@ export function openJourney(item) {
   return open.get(item);
 }
 
-// The minutes and the voice someone chose last, for a practice that is not in their day.
+// The minutes, or the numbers of a breath, and the voice someone chose last, for a practice that is not in their day.
 const KEY = 'trikalay.journeys.2'; // before this, the sound alone was where everyone began
 const read = () => {
   try {
@@ -27,9 +27,9 @@ const read = () => {
   }
 };
 export const lastOf = (id) => read()[id] || {};
-export function keepLast(id, { sec, told }) {
+export function keepLast(id, { sec, told, fast }) {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ ...read(), [id]: { sec, told } }));
+    localStorage.setItem(KEY, JSON.stringify({ ...read(), [id]: { sec, told, fast } }));
   } catch {
     /* it lasts for this sitting */
   }

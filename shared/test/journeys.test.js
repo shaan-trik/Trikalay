@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { practiceSec, stepsOf } from '../breath.js';
-import { JOURNEYS, fitJourney, guided, leastOf } from '../journeys.js';
-import { partOf } from '../ready.js';
+import { JOURNEYS, fitJourney, guided, leastOf, limitsOf } from '../journeys.js';
+import { partOf, renewed } from '../ready.js';
 
 const item = { id: 'i1', title: 'Udaya Dhyan', kind: 'dhyan', journey: 'udaya', sec: 1260 };
 test('one from Browse becomes a part with its own length and no other sound', () => {
@@ -28,4 +28,30 @@ test('the voice guides unless someone chose the sound alone', () => {
   assert.equal(guided({ journey: 'nyas', sec: 900 }), true);
   assert.equal(guided({ journey: 'nyas', sec: 900, told: false }), false, 'their choice stays');
   assert.equal(guided({ journey: 'udaya', sec: 600 }), false, 'a part too short for the words keeps its length');
+});
+
+const naag = { id: 'n1', title: 'Naag Swas', kind: 'pranayam', world: 'naag', voiced: true, fast: { way: 'naag', in: 1, out: 1, reps: 30, rounds: 3, rest: 30 } };
+test('a breath with a world of its own lasts as its numbers say, with the voice and without', () => {
+  const st = partOf(naag);
+  const steps = stepsOf({ steps: [st] }, 10);
+  assert.deepEqual(steps.map((s) => s.k), ['settle', 'sit']);
+  assert.deepEqual(steps[1].journey, { id: 'naag', item: 'n1', told: true, set: naag.fast });
+  assert.ok(Math.abs(steps[1].sec - 475.85) < 1e-6);
+  assert.equal(practiceSec({ ...st, told: false }), 346);
+  assert.equal(practiceSec({ ...st, fast: { ...st.fast, rounds: 9, reps: 200, rest: 300 } }), practiceSec(st), 'the voice cannot be made longer');
+  assert.ok(practiceSec({ ...st, told: false, fast: { ...st.fast, rounds: 9 } }) > 900);
+  assert.deepEqual([limitsOf(st).reps, limitsOf(st).in, limitsOf({ ...st, fast: { ...st.fast, reps: 20 } }).in], [30, 1, 2]);
+});
+test('it replaces the one that was there before', () => {
+  const old = { id: 'p', kind: 'pranayam', name: 'Naag Swas', sound: 'naag.2', fast: { way: 'naag', in: 3, out: 3, reps: 10, rounds: 3, rest: 30 } };
+  const now = renewed(old, [naag]);
+  assert.deepEqual([now.world, now.from, now.told, now.fast, now.id], ['naag', 'n1', true, naag.fast, 'p']);
+  const mine = renewed({ ...old, fast: { ...old.fast, in: 2, out: 2 } }, [naag]);
+  assert.deepEqual([mine.told, mine.fast.in, mine.fast.reps], [true, 2, 10], 'numbers of their own stay');
+  const more = renewed({ ...old, fast: { ...old.fast, rounds: 7 } }, [naag]);
+  assert.deepEqual([more.told, more.fast.rounds], [false, 7], 'more than the voice guides goes on with the sound alone');
+  const led = { ...old, voice: { id: 'v', sec: 60 } };
+  assert.equal(renewed(led, [naag]), led);
+  assert.equal(renewed(old, []), old, 'locked for this person');
+  assert.equal(renewed(now, [naag]), now);
 });

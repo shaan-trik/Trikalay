@@ -783,6 +783,7 @@ dialog .room { margin: 16px 0 4px; font-size: 14.5px; }
   .watch :is(.moments, .pick), .is-watch .nadis { display: none; }
   .is-watch .ball-word, .is-watch.is-journey .ball-word { inset: 60px 0 var(--foot, 180px) 50%; padding-top: 0; background: none; }
   .is-watch.is-journey > canvas { height: 100%; width: 50%; }
+  .is-journey .ball-word .tally { font-size: 15px; }
 }
 
 @media (max-height: 720px) and (orientation: portrait) {
