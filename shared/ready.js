@@ -5,7 +5,7 @@ import { JOURNEYS, fitJourney } from './journeys.js';
 
 // Dharanas that have a figure of their own. The others use the figure of their kind.
 export const FIGS = ['sumiran', 'tide', 'jyoti', 'sky', 'within'];
-export const NAAMS = ['राम', 'शिव', 'राधा', 'कृष्ण', 'हरि', 'दुर्गा'];
+export const NAAMS = ['शिव', 'भैरव', 'काली', 'उमा', 'राधा', 'राम'];
 export const NAAM_LONG = 14;
 // One single name. It is never a mantra, so nothing after the first word is kept.
 export const oneNaam = (text) => String(text || '').trim().split(/\s+/)[0].slice(0, NAAM_LONG);
