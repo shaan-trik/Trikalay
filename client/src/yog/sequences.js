@@ -1,6 +1,6 @@
 // A person's own practices. In the saved plan they are `sequences`, each with blocks that hold its parts.
 import { BLOCKS, EMPTY, bedOf, bestBed, bestDesign, blockOf, breathsIn, designOf, guideOf, long, minutesOf, practicesIn, setWords, setsIn, setsOf, soundId } from '../../../shared/breath.js';
-import { partOf } from '../../../shared/ready.js';
+import { isBefore, partOf, renewed } from '../../../shared/ready.js';
 import { DAY, basePlan, livePlan, onDay } from '../../../shared/day.js';
 import { guided } from '../../../shared/journeys.js';
 import { addOnly, followOf, sitsOf, wholeOf } from '../../../shared/only.js';
@@ -52,6 +52,7 @@ export function aboutPart(st) {
     if (setsIn(st.breath).length > 1) out.push(setWords(st.breath));
   } else if (st.rounds) out.push(st.rounds.n === 1 ? '1 round' : `${st.rounds.n} rounds`);
   else if (setsOf(st) > 1) out.push(`${st.sets} sets of ${long(st.sec / st.sets)}`);
+  if (st.world) return [...out, guided(st) && 'with the voice'].filter(Boolean).join(', ');
   const bed = bedOf(st);
   if ((st.breath || st.fast) && !by && designOf(st) !== bestDesign(st)) out.push(DESIGNS[soundId(st)][designOf(st)][0]);
   if (bed !== 'silence' && bed !== bestBed(st)) out.push(bed === 'own' ? 'your music' : bedNamed(bed).name);
@@ -99,6 +100,12 @@ export function spreadCount({ ratio, matra }) {
   const all = (q) => (q.lock ? q : { ...q, blocks: q.blocks.map((b) => ({ ...b, steps: b.steps.map((s) => (s.breath && s.breath.ratio[1] > 0 ? { ...s, breath: { ...s.breath, ratio, matra } } : s)) })) });
   changePlan((p) => p.sequences.map(all).reduce(withSequence, p));
   return () => changePlan((p) => before.reduce(withSequence, p));
+}
+// Where a breath has become a world of its own, every practice that holds it follows, and so does its time in the day.
+export const holdsBefore = (plan) => plan.sequences.some((q) => practicesIn(q).some(isBefore));
+export function renewParts(items) {
+  const all = (p) => p.sequences.map((q) => ({ ...q, blocks: q.blocks.map((b) => ({ ...b, steps: b.steps.map((s) => renewed(s, items)) })) })).filter((q, i) => practicesIn(q).some((s, n) => s !== practicesIn(p.sequences[i])[n]));
+  if (all(getSession().plan).length) changePlan((p) => all(p).reduce(withSequence, p));
 }
 export const followsOnly = () => followOf(getSession().plan) === 'sadhana';
 // Every change to what is followed when it is only the sadhana, with Undo.

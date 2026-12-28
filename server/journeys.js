@@ -11,16 +11,17 @@ import { mediaDir, signed, sameSign, untilWhen } from './media.js';
 
 export const FILES = JSON.parse(readFileSync(new URL('./journeys.json', import.meta.url), 'utf8'));
 const MAX = 4 * 1024 * 1024;
-const BODIES = 'bodies/'; // Bhootshuddhi and Matrika Nyas have a folder of their own. The three of the morning are not in one
-const packOf = (id) => (['shuddhi', 'nyas'].includes(id) ? BODIES : '');
-const inPack = (pack) => Object.keys(FILES).filter((f) => f.startsWith(BODIES) === (pack === BODIES));
-const TOLD = /^(bodies\/)?(v\/|voice\.json$)/; // the guiding voice has a lock of its own
+// What came later has a folder of its own. The three of the morning are not in one.
+const PACKS = { 'bodies/': ['shuddhi', 'nyas'], 'naag/': ['naag'] };
+const packOf = (id) => Object.keys(PACKS).find((p) => PACKS[p].includes(id)) || '';
+const inPack = (pack) => Object.keys(FILES).filter((f) => (Object.keys(PACKS).find((p) => f.startsWith(p)) || '') === pack);
+const TOLD = /^(bodies\/|naag\/)?(v\/|voice\.json$)/; // the guiding voice has a lock of its own
 const folder = () => path.join(mediaDir(), 'journeys');
 
 const whole = new Set(); // once all of a folder is here nothing more is taken in
 // What is still to come, for one of them or for all. New ones on their way never close those that are here.
 export async function missing(id) {
-  const packs = (id ? [packOf(id)] : ['', BODIES]).filter((p) => !whole.has(p));
+  const packs = (id ? [packOf(id)] : ['', ...Object.keys(PACKS)]).filter((p) => !whole.has(p));
   if (!packs.length) return [];
   const here = new Set(await readdir(folder()).catch(() => []));
   const out = packs.flatMap((p) => {

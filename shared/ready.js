@@ -1,7 +1,7 @@
 // The ready-made practices. They live in Browse, and a person takes the ones they want into their own practices.
 // From then on those can be chosen wherever a sequence is made. Without any, there is only "My own".
 import { CALM, FAST, guideOf, kindId, practicesIn, wayOf } from './breath.js';
-import { JOURNEYS, fitJourney } from './journeys.js';
+import { JOURNEYS, fitJourney, isWorld } from './journeys.js';
 
 // Dharanas that have a figure of their own. The others use the figure of their kind.
 export const FIGS = ['sumiran', 'tide', 'jyoti', 'sky', 'within'];
@@ -20,6 +20,7 @@ export const partOf = (x) => ({
   ...(x.fig && { fig: x.fig }),
   ...(x.fig === 'sumiran' && { naam: x.naam || NAAMS[0] }),
   ...(x.journey && { journey: x.journey, told: !!x.voiced }),
+  ...(x.world && { world: x.world, told: !!x.voiced }),
   ...(x.flower && { flower: x.flower, colour: x.colour }),
   ...(x.sound && { sound: x.sound }),
   ...(x.bed && { bed: x.bed }),
@@ -35,7 +36,7 @@ export function asItCame(st, items) {
   if (!x || guideOf(st) === 'voice') return null;
   const was = partOf(x);
   if (guideOf(st)) return was.sec ? { sec: was.sec } : null;
-  if (st.fast) return was.fast && wayOf(st) === wayOf(was) ? { fast: { ...st.fast, ...was.fast } } : null;
+  if (st.fast) return was.fast && wayOf(st) === wayOf(was) ? { fast: (st.world ? fitJourney({ ...st, fast: { ...st.fast, ...was.fast } }) : { fast: { ...st.fast, ...was.fast } }).fast } : null;
   if (st.breath) {
     if (!was.breath || !st.breath.own !== !was.breath.own || st.name === 'My breath') return null;
     const { ratio, matra, rounds, sets, rest } = was.breath;
@@ -47,6 +48,21 @@ export function asItCame(st, items) {
 const PLAIN = { sets: 1, matra: 1 };
 const alike = (a, b) => (a && b && typeof a === 'object' ? [...new Set([...Object.keys(a), ...Object.keys(b)])].every((k) => alike(a[k] ?? PLAIN[k], b[k] ?? PLAIN[k])) : a === b);
 export const isAsItCame = (st, came) => Object.keys(came).every((k) => (k === 'rest' && (came.sets || 1) === 1) || alike(st[k] ?? PLAIN[k], came[k] ?? PLAIN[k]));
+
+// A breath that became a world of its own in Browse replaces the one it was before, wherever a person has it and may open it.
+// Whoever had left the old numbers as they came gets the new ones, and numbers of their own stay. More than the voice guides
+// goes on with the sound alone. Only a part led by their own recording is left as it is.
+const CAME_AS = { naag: { in: 3, out: 3, reps: 10, rounds: 3, rest: 30 } };
+export const isBefore = (st) => !!st.fast && !st.world && isWorld(wayOf(st)) && guideOf(st) !== 'voice';
+export function renewed(st, items) {
+  const x = isBefore(st) && items.find((y) => y.world === wayOf(st));
+  if (!x) return st;
+  const was = CAME_AS[x.world];
+  const fast = { ...(Object.keys(was).every((k) => st.fast[k] === was[k]) ? x.fast : st.fast), way: x.world };
+  const next = { ...st, from: x.id, world: x.world, told: !!x.voiced, fast };
+  const fit = fitJourney(next);
+  return Object.keys(fast).every((k) => fit.fast[k] === fast[k]) ? next : fitJourney({ ...next, told: false });
+}
 
 // What a person has: all they took from Browse, and all they already sit with, so nothing made before is lost.
 export function takenOf(plan, items) {

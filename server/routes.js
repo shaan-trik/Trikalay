@@ -3,6 +3,7 @@ import { maybeUser, requireUser } from './auth.js';
 import { dbState } from './db.js';
 import { Day, Plan, read, readDays, write } from './keep.js';
 import { GROUPS, Item, SAMAYAN, cardOf, cleanItem, dropFiles, filesOf, inOrder, isGroup, mayOpen, oldFiles, pageOf, settleSequence, shutCardOf, withSources } from './library.js';
+import { insideOf } from '../shared/journeys.js';
 import { journeyBase, journeyMarks, missing } from './journeys.js';
 import { tellAdmins } from './mail.js';
 import { linkTo, saveUpload } from './media.js';
@@ -50,11 +51,12 @@ export function libraryRoutes({ verifyToken }) {
   // What is inside a practice that is a world of its own. An admin always has the voice, the others once it is opened for them.
   r.get('/:id/journey', async (req, res) => {
     const [x, person] = await Promise.all([Item.findById(req.params.id).lean(), who(req)]);
-    if (!x?.body.journey) return no(res, 404, 'This practice is not here any more');
+    const id = x && insideOf(x.body);
+    if (!id) return no(res, 404, 'This practice is not here any more');
     if (!mayOpen(x, person)) return no(res, 403, 'This is private');
-    if ((await missing(x.body.journey)).length) return no(res, 503, 'This practice is still on its way to the site');
+    if ((await missing(id)).length) return no(res, 503, 'This practice is still on its way to the site');
     const told = !!x.body.voiced || !!person?.admin;
-    res.json({ base: journeyBase(told, x.body.journey), marks: journeyMarks(told, x.body.journey), told });
+    res.json({ base: journeyBase(told, id), marks: journeyMarks(told, id), told });
   });
   r.get('/:id', async (req, res) => {
     const [x, person] = await Promise.all([one(req.params.id), who(req)]);

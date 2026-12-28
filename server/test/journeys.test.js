@@ -8,7 +8,7 @@ import path from 'node:path';
 import { createApp } from '../app.js';
 import { FILES, coverOfJourney, journeyBase, journeyMarks, missing } from '../journeys.js';
 import { cardOf, cleanItem, shutCardOf } from '../library.js';
-import { JOURNEY_ITEMS } from '../starter.js';
+import { JOURNEY_ITEMS, LATER, NAAG } from '../starter.js';
 import { JOURNEYS } from '../../shared/journeys.js';
 
 let server, base, media, dist;
@@ -95,7 +95,30 @@ test('all are well made, for Samayans, and a locked card tells only their names'
   assert.throws(body({ journey: 'poojan', sec: 60 }));
   assert.equal(body({ journey: 'poojan', sec: 600, voiced: true })().body.voiced, true);
 });
+test('Naag Swas has a folder and a voice lock of its own, and nothing else waits for it', async () => {
+  const files = { 'naag/index.js': Buffer.from('export const n = 3;'), 'naag/v/one.mp3': Buffer.from('ID3 naag') };
+  for (const [k, b] of Object.entries(files)) FILES[k] = sha(b);
+  assert.deepEqual([(await missing('naag')).length, (await missing('poojan')).length, (await missing('nyas')).length], [2, 0, 0]);
+  for (const [k, b] of Object.entries(files)) assert.equal((await put(FILES[k], b)).status, 200, k);
+  const read = async (b, f) => (await fetch(base + b + f)).status;
+  assert.deepEqual([await read(journeyBase(false, 'naag'), 'index.js'), await read(journeyBase(false, 'naag'), 'v/one.mp3'), await read(journeyBase(true, 'naag'), 'v/one.mp3')], [200, 403, 200]);
+  assert.deepEqual(Object.keys(journeyMarks(false, 'naag')), ['index.js']);
+  assert.deepEqual(Object.keys(journeyMarks(false, 'poojan')), ['index.js', 'a/one.mp3']);
+});
+test('a breath with a world of its own keeps its numbers', () => {
+  const was = LATER.find((x) => x.title === 'Naag Swas');
+  const now = { ...was, summary: NAAG.summary, body: { ...was.body, ...NAAG.body, how: NAAG.how } };
+  const card = cardOf({ _id: 'x', ...cleanItem(now) });
+  assert.deepEqual([card.world, card.voiced, card.minutes, card.fast], ['naag', true, 8, NAAG.body.fast]);
+  assert.throws(() => cleanItem({ ...now, body: { ...now.body, world: 'else' } }));
+  assert.throws(() => cleanItem({ ...now, body: { ...now.body, fast: { ...now.body.fast, way: 'bhastrika' } } }));
+  const inside = (p) => cleanItem({ area: 'yog', type: 'sequence', title: 'S', body: { blocks: [{ steps: [{ kind: 'pranayam', name: 'N', ...p }] }] } }).body.blocks[0].steps[0];
+  const from = '0b41827c-b5ad-4d04-abd6-39d7fb29e657';
+  assert.equal(inside({ from, world: 'naag', told: true, fast: { ...NAAG.body.fast, rounds: 9 } }).fast.rounds, 3, 'not longer than the voice');
+  assert.equal(inside({ from, world: 'naag', told: false, fast: { ...NAAG.body.fast, rounds: 9 } }).fast.rounds, 9);
+  assert.throws(() => inside({ world: 'naag', fast: NAAG.body.fast }));
+});
 test('the real list has a mark for everything they need', async () => {
   const files = JSON.parse(await readFile(new URL('../journeys.json', import.meta.url), 'utf8'));
-  for (const f of ['index.js', 'voice.json', 'guru.json', 'bodies/index.js', 'bodies/voice.json', 'bodies/chants.json', 'bodies/body.json', ...Object.keys(JOURNEYS).map((id) => `${['shuddhi', 'nyas'].includes(id) ? 'bodies/' : ''}covers/${id}.webp`)]) assert.match(files[f] || '', /^[0-9a-f]{64}$/, f);
+  for (const f of ['index.js', 'voice.json', 'guru.json', 'bodies/index.js', 'bodies/voice.json', 'bodies/chants.json', 'bodies/body.json', 'naag/index.js', 'naag/voice.json', 'naag/body.json', 'naag/covers/naag.webp', ...Object.keys(JOURNEYS).map((id) => `${['shuddhi', 'nyas'].includes(id) ? 'bodies/' : ''}covers/${id}.webp`)]) assert.match(files[f] || '', /^[0-9a-f]{64}$/, f);
 });

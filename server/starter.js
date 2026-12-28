@@ -182,6 +182,7 @@ export const JOURNEY_ITEMS = [
 const PLANTED = [['journeys', ['poojan', 'darshan', 'udaya']], ['journeys.bodies', ['shuddhi', 'nyas']]];
 export async function plantJourneys() {
   for (const [name, ids] of PLANTED) await plantGroup(name, ids);
+  await wakeNaag();
 }
 async function plantGroup(name, ids) {
   if (mongoose.connection.readyState !== 1 || (await missing(ids[0])).length) return;
@@ -199,4 +200,29 @@ async function plantGroup(name, ids) {
     await Setting.deleteOne({ _id: name });
     throw err;
   }
+}
+
+// Naag Swas had been here as a fast breath like the others. As soon as its own files are on the server it becomes a world of its
+// own: once, and only the one that we planted. Whoever had already added it keeps theirs as it was.
+export const NAAG = {
+  summary: 'Two snakes rise and come down with your breath. Full force in, full force out, and then a deep rest.',
+  body: { fast: { way: 'naag', in: 1, out: 1, reps: 30, rounds: 3, rest: 30 }, world: 'naag', voiced: true },
+  how: [
+    'Sit upright. Close the throat lightly, so that the breath hisses like a snake, and take three deep breaths.',
+    'Fold your arms, with a fist beside each shoulder.',
+    'Breathe in with full force as the hands rise and the fists open. Breathe out with full force as they come down and close.',
+    'After each round lay your palms open in your lap, close your eyes and only feel.',
+    'Before the next round, one long breath in, and let it go with a smile.',
+  ],
+};
+async function wakeNaag() {
+  if (mongoose.connection.readyState !== 1 || (await missing('naag')).length) return;
+  const _id = 'journeys.naag';
+  if (await Setting.exists({ _id })) return;
+  const { summary, how, body } = NAAG;
+  const done = await Item.updateOne(
+    { addedBy: 'trikalay', title: 'Naag Swas', gone: null, 'body.fast.way': 'naag', 'body.world': { $exists: false } },
+    { $set: { summary, 'body.how': how, 'body.fast': body.fast, 'body.world': body.world, 'body.voiced': body.voiced }, $unset: { 'body.sound': 1, 'body.bed': 1 } },
+  );
+  if (done.modifiedCount) await Setting.create({ _id, at: new Date() });
 }
