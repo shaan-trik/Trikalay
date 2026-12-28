@@ -558,7 +558,7 @@ function Sitting({ seq: given, entry, care, settle, back, trial, links, watch, r
           {rest.length > 0 && !some && !left && <p className="mut">You sat {all.length - rest.length} of {all.length} parts today. This is what is left.</p>}
           {some && <Choose seq={seq} all={all} chosen={chosen} onChoose={setChosen} onClose={() => { setChosen(all); setSome(false); }} />}
           {care && <p className="care-line">{care}</p>}
-          {forced && <p className="care-line">Breathe with full force, and stop if you feel dizzy. Not in pregnancy, or with high blood pressure or heart trouble.</p>}
+          {forced && !(care && alone) && <p className="care-line">Breathe with full force, and stop if you feel dizzy. Not in pregnancy, or with high blood pressure or heart trouble.</p>}
           {strained && <p className="care-line">Last time this was a strain. {counted ? 'Make the hold shorter today' : 'Use a little less force today'}, or breathe normally whenever you need to.</p>}
           {tight && <p className="care-line">Begun now, it moves your day {lasting(tight.over)} into {tight.wall.name} at {clock(tight.wall.at)}.</p>}
           {(counted || quicks) && <Pick label="What guides your breath" value={sound.breath} options={GUIDES} onPick={(b) => setSound({ ...sound, breath: b })} />}
@@ -678,7 +678,7 @@ function Sitting({ seq: given, entry, care, settle, back, trial, links, watch, r
 // What Browse gives, as something to sit: one practice, or a whole sequence with what to take care of in each part of it.
 const whole = (x) => (x.type === 'sequence'
   ? { seq: { name: x.title, blocks: x.body.blocks }, care: [x.body.care, ...x.body.cares].filter(Boolean).join(' '), posted: true }
-  : { seq: { name: x.title, steps: [stepOf(x)] }, care: x.body.care, ready: !!x.journey });
+  : { seq: { name: x.title, steps: [stepOf(x)] }, care: x.body.care, ready: !!insideOf(x) });
 
 // /sit/minute, /sit/item-…, /sit/look-… (its preview), /sit/seq-…, /sit/try-…, /sit/day-…
 export default function Sit() {
