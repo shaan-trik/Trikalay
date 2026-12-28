@@ -25,9 +25,9 @@ const READY = [...CALM, ...FAST.map((f) => f.name), 'Even breath'];
 
 const blank = (kind) => ({ st: { ...newPart(kind), name: '' }, how: '', care: '', sa: '', summary: '', cover: null, groups: [], links: {}, rest: { by: '', topic: kindName(kind), series: '', order: 0 } });
 // What is saved in the library, as the part the questions are asked about. Its files stand where a person's own would.
-function read({ id: _id, area: _a, type: _t, live: _l, title, sa, summary, cover, groups, links, body: b, ...rest }) {
+function read({ id, area: _a, type: _t, live: _l, title, sa, summary, cover, groups, links, body: b, ...rest }) {
   const { audio, audioName, audioSec, music, musicName, musicSec, led, how, care, ...of } = b;
-  const st = { id: 'made', ...partOf({ ...of, title, kind: kindId(b.kind) }), from: undefined };
+  const st = { id: 'made', ...partOf({ ...of, title, kind: kindId(b.kind) }), from: b.journey ? id : undefined, ...(b.journey && { voiced: !!b.voiced }) };
   if (audio) {
     st.voice = { id: audio, name: audioName || 'Its recording', sec: audioSec || b.sec };
     if (ownWay(st) && !led) st.guide = 'bells';
@@ -45,7 +45,7 @@ function write({ st, how, care, sa, summary, cover, groups, rest }) {
     body: {
       kind: kindId(st.kind), how: how.split('\n').map((s) => s.trim()).filter(Boolean), care, fig: st.fig, naam: st.naam, flower: st.flower, colour: st.colour, sound: st.sound, bed: st.bed,
       ...(st.fast ? { fast: st.fast } : st.breath ? { breath: { ...breath, ratio: breath.ratio.map((n) => n * matra) } } : st.rounds ? { rounds: st.rounds } : { sets: st.sets, rest: st.rest }),
-      sec: st.sec,
+      sec: st.sec, journey: st.journey, voiced: st.voiced,
       ...(st.voice && (leads || counted) && { audio: st.voice.id, audioName: st.voice.name, audioSec: st.voice.sec, sec: leads ? st.sec : st.voice.sec, led: leads && counted }),
       ...(st.music && st.bed === 'own' && { music: st.music.id, musicName: st.music.name, ...(st.music.sec && { musicSec: st.music.sec }) }),
     },
@@ -122,7 +122,7 @@ export default function MakePractice({ item, kind, back, onDirty, onClose, onSav
         </>
       ))}
       {ask('long', 'How long?', [total, !guideOf(st) && aboutPart({ ...st, bed: 'silence', sound: undefined })].filter(Boolean).join(', '), <HowLong st={st} set={set} />)}
-      {ask('hear', 'What do they hear?', heard(st), <Hear st={st} set={set} lib={files} />)}
+      {ask('hear', 'What do they hear?', st.journey ? `Its own sound${st.voiced ? ', and the voice for all who can open it' : ', and the voice for admins'}` : heard(st), <Hear st={st} set={set} lib={files} />)}
       {st.kind === 'bhajan' && ask('flower', 'Which flower?', flowerWords(st), <Flower st={st} set={set} />)}
       {ask('words', 'What do they read?', [x.summary ? 'A line about it' : 'No line about it yet', steps ? `${steps} ${steps === 1 ? 'step' : 'steps'}` : 'no steps yet', x.care && 'a care note'].filter(Boolean).join(', '), (
         <>

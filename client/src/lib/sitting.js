@@ -16,16 +16,19 @@ const PATIENCE = 12000; // how long a sitting waits for a recording that is stil
 const BED = 0.42;
 const UNDER = 0.16; // behind a recording
 const OVER = 0.2; // under the sounds of a practice that has other music
+const WORLD = 0.85; // a dharana that is a world of its own peaks higher than the others
 const PIECE = 0.7; // the same for one of our pieces
 const TAIL = 14; // how long the end of a practice rings
+const BRING_WORLD = 45000; // a world of its own is much larger, and it is nothing without its sound
 const BRING = 8000; // how long a sitting waits for its sounds before it begins with plain ones
 const FRONT = 1.15; // bells and breath, over the background
 const DRONE = 0.11;
 const SIDE = { left: -0.75, right: 0.75 }; // where the breath is heard, with earphones
 const BREATH = ['in', 'hold', 'out', 'empty'];
 
+// `worlds`: for a step that is a world of its own (lib/journey.js), its sound.
 // `breath` is what guides a counted breath: 'full' (its air, bells and the end of a hold), 'soft' (its air alone) or 'bells'.
-export function createSitting(steps, { cues, breath = 'full', tick, tone = true, vol = 1, files = {}, onEnd }) {
+export function createSitting(steps, { cues, breath = 'full', tick, tone = true, vol = 1, files = {}, worlds = [], onEnd }) {
   const starts = [];
   let total = 0;
   for (const s of steps) {
@@ -49,7 +52,8 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone = true,
   for (const u of units) {
     const { id, design } = u.steps[0].sound;
     const kind = u.steps.some((s) => s.k === 'in') ? 'breath' : u.steps.some((s) => s.k === 'fast') ? 'fast' : null;
-    u.designed = !u.voice && (!kind || breath === 'full');
+    u.world = worlds[u.steps[0].step] || null;
+    u.designed = !u.voice && !u.steps[0].journey && (!kind || breath === 'full');
     if (u.bed === 'made' && !u.designed) u.bed = calmBed({ [kind]: true });
     u.itself = !kind && isPieceOf(u.bed, id); // the music is the practice, so it moves with its rounds
     u.how = { id, design, plain: u.bed !== 'made' && !u.itself, piece: u.itself ? u.bed : null, opening: u.first === 0 };
@@ -285,6 +289,14 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone = true,
     if (into) own[0] = { ...own[0], sec: own[0].sec - into };
     u.live = { gain, V, play: score(V, own, zero + starts[i] + into, u.how) };
   }
+  // A world of its own plays its own score on this same clock, from the second it is joined at.
+  function openWorld(u, into = 0, ready) {
+    const gain = ctx.createGain();
+    gain.gain.value = WORLD;
+    gain.connect(master);
+    const V = u.world.play(ctx, gain, zero + u.from, into, ready);
+    u.live = { gain, V, play: V };
+  }
   // On a skip it closes at once. After its own end only the last of its ringing is left to fade.
   function shutUnit(u, skipped) {
     if (!u.live) return;
@@ -306,6 +318,11 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone = true,
   function give(i) {
     const s = steps[i];
     const u = units[s.step];
+    if (s.journey) {
+      if (s.k === 'settle') return soundsOf(i);
+      if (u.live === undefined && u.world) openWorld(u);
+      return undefined;
+    }
     if (u.live === undefined) {
       if (u.designed && haveVoices(needed(u))) openUnit(u, i);
       else u.live = null;
@@ -543,6 +560,13 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone = true,
       const step = steps[indexAt(from)].step;
       stock(step);
       await Promise.race([bringVoices(needed(units[step])).catch(() => {}), new Promise((go) => setTimeout(go, BRING))]);
+      const w = units[step].world;
+      const join = Math.max(0, from - units[step].from);
+      const ready = w && await Promise.race([w.warm(ctx, join), new Promise((_, no) => setTimeout(no, BRING_WORLD, new Error('late')))]).catch((err) => {
+        ctx.close().catch(() => {});
+        ctx = null;
+        throw Object.assign(err, { sound: true });
+      });
       if (closed) return false;
       // A breath is never joined in its middle.
       if (from) {
@@ -554,7 +578,8 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone = true,
       next = Math.max(0, starts.findIndex((x) => x >= from));
       const i = indexAt(from);
       const u = units[steps[i].step];
-      if (from > starts[i] + 0.01 && u.designed && haveVoices(needed(u))) openUnit(u, i, from - starts[i]);
+      if (w && from >= u.from) openWorld(u, join, ready);
+      else if (from > starts[i] + 0.01 && u.designed && haveVoices(needed(u))) openUnit(u, i, from - starts[i]);
       paused = false;
       ctx.onstatechange = wake;
       document.addEventListener('visibilitychange', wake);

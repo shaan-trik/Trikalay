@@ -50,6 +50,7 @@ Everything in Browse is written on the site itself, in Browse: audio with slides
 - Uploads are kept in `MEDIA_DIR`, by default `~/trikalay-media`, outside the deployed folder so that a new deploy never removes them. Links to them are signed and expire.
 - A person's own recordings and music are kept there too, up to 500 MB each. Only that person can list, play or delete them, and they go when the account goes.
 - A small first library is added once, to an empty database.
+- Guru Poojan, Shakti Darshan and Udaya Dhyan are worlds of their own: sound, figures and voice are played from one score. Those files are for S-Turn Samayans, so they are not in this repository. They are kept in `MEDIA_DIR/journeys`, and `server/journeys.json` holds the SHA-256 of each. While one is missing, `PUT /api/journeys/<sha256>` takes in exactly that file and nothing else; when all are there, the three practices are added to Browse once.
 - Private text, such as the rules of Samay, never goes in this repository. It is brought in through Charya > Browse > Add rules > Fill from a file, with Admin mode on.
 
 ## Phases
