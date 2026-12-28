@@ -43,14 +43,14 @@ Deleting an account removes it from Firebase and from our database (`deleteUser`
 
 ## Content and admins
 
-Everything in Browse is written on the site itself, under You > Admin: audio with slides, readings, practices and sets of rules. Each item is open to everyone or only to S-Turn Samayans. Others see a Samayan item's name with a lock, and nothing of what is inside. They ask to upgrade with their name, S-Turn email and batch, and an admin approves them under Admin > Requests.
+Everything in Browse is written on the site itself, in Browse: audio with slides, readings, practices and sets of rules. An admin turns on Admin mode under You, and each shelf can then be added to, changed, put in order, hidden or deleted. A practice has the same settings a person has for their own, can be tried before it is posted, and can wait as a draft that only admins see. What people already added to their day stays as it was. Something deleted is kept for 30 days on the server. Each item is open to everyone or only to S-Turn Samayans. Others see a Samayan item's name with a lock, and nothing of what is inside. They ask to upgrade with their name, S-Turn email and batch, and an admin approves them under Admin > Requests.
 
 - `ADMIN_EMAILS` names the first admins, separated by commas. The email has to be confirmed. They can add other admins on the site.
 - `MAIL_USER` and `MAIL_PASSWORD` (a Gmail address and its app password) let the site email the admins when someone asks to upgrade. `MAIL_TO` sends it somewhere other than `ADMIN_EMAILS`. Without them the requests only wait in Admin.
 - Uploads are kept in `MEDIA_DIR`, by default `~/trikalay-media`, outside the deployed folder so that a new deploy never removes them. Links to them are signed and expire.
 - A person's own recordings and music are kept there too, up to 500 MB each. Only that person can list, play or delete them, and they go when the account goes.
 - A small first library is added once, to an empty database.
-- Private text, such as the rules of Samay, never goes in this repository. It is brought in through Admin > New rules > Fill from a file.
+- Private text, such as the rules of Samay, never goes in this repository. It is brought in through Charya > Browse > Add rules > Fill from a file, with Admin mode on.
 
 ## Phases
 

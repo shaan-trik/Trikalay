@@ -1,8 +1,9 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
-import { Link } from 'react-router';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { Link, useLocation } from 'react-router';
 import { addDays } from '../../../shared/day.js';
 import { dayScore } from '../../../shared/track.js';
 import { TABS } from '../content.js';
+import { setAdminMode, useAdminMode } from '../lib/admin.js';
 import { changeDay, changePlan, openAccounts, useSession, useToday } from '../lib/session.js';
 import { Standings, dayName } from '../track/Track.jsx';
 import { stands } from '../sankalp/bits.jsx';
@@ -83,6 +84,26 @@ function Journal() {
   );
 }
 
+function Admin({ waiting }) {
+  const on = useAdminMode();
+  const { hash } = useLocation();
+  const ref = useRef(null);
+  useEffect(() => {
+    if (hash === '#admin') ref.current.scrollIntoView({ block: 'center' });
+  }, [hash]);
+  return (
+    <section ref={ref}>
+      <h2>Admin</h2>
+      <label className="switch"><span><b>Admin mode</b><small>{on ? 'On. In Browse you can add, change, order and hide.' : 'Off. You see Browse as an approved Samayan does.'}</small></span><input type="checkbox" role="switch" checked={on} onChange={(e) => setAdminMode(e.target.checked)} /></label>
+      <div className="act">
+        {waiting > 0 && <Link className="btn main" to="/admin/requests">{waiting === 1 ? '1 request waits' : `${waiting} requests wait`} for you</Link>}
+        {on && <Link className={`btn${waiting > 0 ? '' : ' main'}`} to="/yog/browse">Open Browse</Link>}
+        <Link className="btn" to="/admin">Requests, people and all content</Link>
+      </div>
+    </section>
+  );
+}
+
 function Inside({ user, synced, accounts }) {
   const { plan, me, ready } = useSession();
   return (
@@ -97,7 +118,7 @@ function Inside({ user, synced, accounts }) {
           </section>
           <Journal />
           <section className="private"><SamayanLine /></section>
-          {me.admin && <section><h2>Admin</h2><p className="mut">Upload and post, approve Samayans, and choose who else is an admin.</p><div className="act">{me.waiting > 0 && <Link className="btn main" to="/admin/requests">{me.waiting === 1 ? '1 request waits' : `${me.waiting} requests wait`} for you</Link>}<Link className={`btn${me.waiting > 0 ? '' : ' main'}`} to="/admin">Open admin</Link></div></section>}
+          {me.admin && <Admin waiting={me.waiting} />}
         </>
       )}
       <Account user={user} synced={synced} accounts={accounts} />

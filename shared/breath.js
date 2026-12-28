@@ -77,7 +77,9 @@ export const practicesIn = (q) => withBlocks(q).blocks.flatMap((b) => b.steps);
 
 // What a person hears: a recording that guides the practice, and something behind it.
 export const ownWay = (st) => !!st.breath || !!st.fast || !!st.rounds; // timed by its own count, not by a clock
-export const guideOf = (st) => (st.guide === 'bells' ? null : st.voice ? 'voice' : st.item && !ownWay(st) ? 'item' : null);
+// `led`: a ready-made one whose recording guides it although it has a count of its own.
+export const itemLeads = (st) => !!st.item && (!!st.led || !ownWay(st));
+export const guideOf = (st) => (st.guide === 'bells' ? null : st.voice ? 'voice' : itemLeads(st) ? 'item' : null);
 // Every practice has sounds of its own, three designs of each. Which practice it is, for the ear:
 const HEARD = ['tide', 'jyoti', 'sky', 'sumiran', 'within'];
 export function soundId(st) {
@@ -197,8 +199,8 @@ export function stepsOf(sequence, settle = 10) {
       const bed = bedOf(st);
       const base = {
         step: step++, name: st.name, kind: st.kind, bed, ...(!handBed(st) && { auto: true }), sound: { id: soundId(st), design: designOf(st) },
-        voice: by === 'voice' ? `my:${st.voice.id}` : by === 'item' ? `lib:${st.item}` : null,
-        music: bed === 'own' && st.music ? `my:${st.music.id}` : null,
+        voice: by === 'voice' ? `my:${st.voice.id}` : by === 'item' ? `lib:${st.item}:${st.file || 'audio'}` : null,
+        music: bed === 'own' && st.music ? (st.music.item ? `lib:${st.music.item}:${st.music.id}` : `my:${st.music.id}`) : null,
         ...(st.flower && { flower: st.flower, colour: st.colour }),
         ...(figOf(st) && { fig: figOf(st), naam: st.naam }),
       };

@@ -3,11 +3,25 @@
 import { CALM, FAST, kindId, practicesIn } from './breath.js';
 
 // Dharanas that have a figure of their own. The others use the figure of their kind.
-export const FIGS = ['sumiran', 'tide', 'jyoti', 'sky'];
+export const FIGS = ['sumiran', 'tide', 'jyoti', 'sky', 'within'];
 export const NAAMS = ['राम', 'शिव', 'राधा', 'कृष्ण', 'हरि', 'दुर्गा'];
 export const NAAM_LONG = 14;
 // One single name. It is never a mantra, so nothing after the first word is kept.
 export const oneNaam = (text) => String(text || '').trim().split(/\s+/)[0].slice(0, NAAM_LONG);
+
+// One practice from the library as a part of a person's own sequence. It is a whole copy, with the very recording it had:
+// what an admin changes later does not reach it.
+export const partOf = (x) => ({
+  name: x.title, kind: x.kind, from: x.id,
+  ...(x.fast ? { fast: { ...x.fast } } : x.breath ? { breath: { matra: 1, sets: 1, rest: 30, ...x.breath } } : x.rounds ? { rounds: { ...x.rounds } } : { sec: x.sec || 600, ...(x.sets > 1 && { sets: x.sets, rest: x.rest || 0 }) }),
+  ...(x.hasAudio && { item: x.id, ...(x.file && { file: x.file }), ...(x.led && { led: true, sec: x.sec }) }),
+  ...(x.music && { music: { ...x.music, item: x.id } }),
+  ...(x.fig && { fig: x.fig }),
+  ...(x.fig === 'sumiran' && { naam: x.naam || NAAMS[0] }),
+  ...(x.flower && { flower: x.flower, colour: x.colour }),
+  ...(x.sound && { sound: x.sound }),
+  ...(x.bed && { bed: x.bed }),
+});
 
 // Is this part of a sequence the same practice as this one from the library?
 const same = (st, x) => st.from === x.id || (kindId(st.kind) === kindId(x.kind) && st.name === x.title) || (!!x.fast && st.fast?.way === x.fast.way && x.fast.way !== 'own');

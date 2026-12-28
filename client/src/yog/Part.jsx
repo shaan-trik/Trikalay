@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { COUNTS, EMPTY, FAST, GRADES, LEAST, bedOf, bestBed, bestDesign, blockOf, breathsIn, byCount, designOf, figOf, guideOf, isByCount, long, ownWay, partsOf, practiceSec, setWords, setsIn, setsOf, soundId, splitsOf, wayOf } from '../../../shared/breath.js';
+import { CALM, COUNTS, EMPTY, FAST, GRADES, LEAST, bedOf, bestBed, bestDesign, blockOf, breathsIn, byCount, designOf, figOf, guideOf, isByCount, itemLeads, long, ownWay, partsOf, practiceSec, setWords, setsIn, setsOf, soundId, splitsOf, wayOf } from '../../../shared/breath.js';
 import { isGroup } from '../../../shared/groups.js';
 import { NAAMS, NAAM_LONG, calmWays, fastWays, oneNaam, takenOf } from '../../../shared/ready.js';
 import Icon from '../Icon.jsx';
@@ -50,7 +50,9 @@ function Naam({ st, set }) {
   );
 }
 
-function What({ st, set, find }) {
+// `lib`: an admin is making it for Browse, so every way and every figure can be chosen.
+const SEEN = [['light', 'A body of light'], ['within', 'The universe within'], ['tide', 'The breath, coming and going'], ['jyoti', 'A light in the heart'], ['sky', 'The body as open sky'], ['sumiran', 'One naam, always there']];
+export function What({ st, set, find, lib }) {
   const { plan } = useSession();
   const { data } = useLibrary();
   const { all: have } = takenOf(plan, (data?.items || []).filter((x) => x.kind === 'pranayam'));
@@ -60,6 +62,15 @@ function What({ st, set, find }) {
       <input value={st.name} maxLength={60} onChange={(e) => set({ name: e.target.value })} />
     </label>
   );
+  if (lib && blockOf(st.kind).id === 'dhyan') {
+    return (
+      <>
+        {name}
+        <Pick label="What one sees" value={figOf(st) || 'light'} options={SEEN.map(([id, n]) => ({ id, name: n }))} onPick={(id) => set({ fig: id === 'light' ? undefined : id, naam: id === 'sumiran' ? st.naam || NAAMS[0] : undefined })} />
+        {st.fig === 'sumiran' && <Naam st={st} set={set} />}
+      </>
+    );
+  }
   if (st.fig === 'sumiran') return <><Naam st={st} set={set} />{name}</>;
   if (blockOf(st.kind).id === 'dhyan' && (!st.fig || st.fig === 'within')) {
     return <>{name}<Pick label="What you see" value={figOf(st) || 'light'} onPick={(id) => set({ kind: 'dhyan', fig: id === 'within' ? id : undefined })} options={[{ id: 'light', name: 'A body of light' }, { id: 'within', name: 'The universe within' }]} /></>;
@@ -79,6 +90,7 @@ function What({ st, set, find }) {
     delete b.own;
     delete b.empty;
     delete b.by;
+    if (n === 'even') return set({ name: 'Even breath', breath: { ...b, ratio: [4, 0, 4], matra: 1, alternate: false, rounds: 24, sets: 1 } });
     if (n === 'Matrika-baddha') set({ name: n, breath: { ...b, ratio, matra: 1, alternate: false, rounds: 2, sets: 1 } });
     else set({ name: n, breath: { ...b, ratio, matra: 1, alternate: true, ...(st.name === 'Matrika-baddha' && { rounds: 12, sets: 1 }) } });
   };
@@ -86,8 +98,8 @@ function What({ st, set, find }) {
     <>
       <Pick label="Breathing" value={fast ? 'fast' : 'calm'} onPick={way} options={[{ id: 'calm', name: 'Calm' }, { id: 'fast', name: 'Fast' }]} />
       <Pick
-        value={fast ? wayOf(st) : st.breath.own ? 'own' : st.name}
-        options={[{ id: 'own', name: 'My own' }, ...(fast ? fastWays(have, wayOf(st)).map((f) => ({ id: f.way, name: f.name })) : calmWays(have, st.name).map((n) => ({ id: n, name: n })))]}
+        value={fast ? wayOf(st) : st.breath.own ? 'own' : lib ? calmOf(st.breath) : st.name}
+        options={[{ id: 'own', name: 'My own' }, ...(fast ? (lib ? FAST : fastWays(have, wayOf(st))).map((f) => ({ id: f.way, name: f.name })) : (lib ? CALM : calmWays(have, st.name)).map((n) => ({ id: n, name: n }))), ...(lib && !fast ? [{ id: 'even', name: 'Even breath' }] : [])].map((o) => (lib && o.id === 'own' ? { ...o, name: 'Its own way' } : o))}
         onPick={(n) => {
           if (!fast) return calm(n);
           if (n === wayOf(st)) return undefined;
@@ -96,15 +108,16 @@ function What({ st, set, find }) {
           return set({ name: called, fast: { ...st.fast, way, in: wayIn, out } });
         }}
       />
-      <Link className="find" to={find}>Find more in Browse</Link>
+      {find && <Link className="find" to={find}>Find more in Browse</Link>}
       {name}
     </>
   );
 }
 
+const calmOf = (b) => (b.ratio[1] === 0 ? 'even' : b.alternate ? 'Nadi Shodhan' : 'Matrika-baddha');
 const splits = (n, most, each) => partsOf(n, most).map((d) => ({ id: d, name: d === 1 ? 'In one go' : `${d} sets of ${each(d)}` }));
 
-function HowLong({ st, set }) {
+export function HowLong({ st, set }) {
   if (guideOf(st)) {
     const own = st.voice && guideOf(st) === 'voice' ? st.voice.sec : null;
     return (
@@ -246,7 +259,7 @@ function Fine({ locked, st, set, block, setBlock, settle }) {
   );
 }
 
-function Hear({ st, set }) {
+export function Hear({ st, set, lib }) {
   const { sounds } = useSounds();
   const coming = useBringing();
   const [pick, setPick] = useState(null); // voice | music
@@ -261,7 +274,7 @@ function Hear({ st, set }) {
   const best = bestBed(st);
   const mine = own ? [{ id: 'made', name: 'Its own' }] : [...new Set([best, ...(by || st.breath || st.fast ? [] : [0, 1, 2].map((n) => `${soundId(st)}.${n}`))])].map(bedNamed);
   const named = bedNamed(bed);
-  const ways = [...mine, ...(named && !mine.includes(named) ? [named] : []), { id: 'own', name: 'My music' }, { id: 'silence', name: own ? 'None' : 'Silence' }, { id: 'more', name: all ? 'Fewer' : 'All the music' }];
+  const ways = [...mine, ...(named && !mine.includes(named) ? [named] : []), { id: 'own', name: lib ? 'Our own file' : 'My music' }, { id: 'silence', name: own ? 'None' : 'Silence' }, { id: 'more', name: all ? 'Fewer' : 'All the music' }];
   const choose = (p) => {
     set(p);
     taste({ ...st, ...p }, setHeard);
@@ -303,15 +316,15 @@ function Hear({ st, set }) {
   };
   const Row = ({ s, what }) => (
     <div className="mine">
-      <span><b>{s.name}</b><small>{sounds && !sounds.files.some((f) => f.id === s.id) ? 'No longer in your audio' : long(s.sec)}</small></span>
+      <span><b>{s.name}</b><small>{!lib && !s.item && sounds && !sounds.files.some((f) => f.id === s.id) ? 'No longer in your audio' : long(s.sec)}</small></span>
       <button type="button" className="btn" onClick={() => { hush(); setPick(what); }}>Change</button>
     </div>
   );
   return (
     <>
       <Pick
-        label="What guides you" value={by || 'bells'} onPick={guide}
-        options={[{ id: 'bells', name: st.breath || st.fast ? 'Sound of the breath' : 'Bells' }, ...(st.item && !ownWay(st) ? [{ id: 'item', name: 'Its own audio' }] : []), { id: 'voice', name: 'My recording' }]}
+        label={lib ? 'What guides them' : 'What guides you'} value={by || 'bells'} onPick={guide}
+        options={[{ id: 'bells', name: st.breath || st.fast ? 'Sound of the breath' : 'Bells' }, ...(itemLeads(st) ? [{ id: 'item', name: 'Its own audio' }] : []), { id: 'voice', name: lib ? 'A recording' : 'My recording' }]}
       />
       {by === 'voice' && <Row s={st.voice} what="voice" />}
       {Coming({ what: 'voice' })}
@@ -327,11 +340,12 @@ function Hear({ st, set }) {
       {all && GROUPS.map((of) => <Pick key={of} label={of} value={bed} onPick={behind} options={BEDS.filter((b) => b.of === of)} />)}
       {bed === 'own' && st.music && <Row s={st.music} what="music" />}
       {Coming({ what: 'music' })}
-      {pick && <SoundPicker title={pick === 'voice' ? 'Your recording' : 'Your music'} onPick={chosen} onBring={(file, sec) => { bring({ file, sec, into: `${st.id} ${pick}`, onDone: put(pick) }); setPick(null); }} onClose={() => setPick(null)} />}
+      {pick && lib && lib(pick, chosen, () => setPick(null))}
+      {pick && !lib && <SoundPicker title={pick === 'voice' ? 'Your recording' : 'Your music'} onPick={chosen} onBring={(file, sec) => { bring({ file, sec, into: `${st.id} ${pick}`, onDone: put(pick) }); setPick(null); }} onClose={() => setPick(null)} />}
     </>
   );
 }
-const heard = (st) => {
+export const heard = (st) => {
   const by = guideOf(st);
   const bed = bedOf(st);
   const first = by === 'voice' ? st.voice.name : by === 'item' ? 'Its own audio' : st.breath || st.fast ? DESIGNS[soundId(st)][designOf(st)][0] : null;
@@ -339,7 +353,7 @@ const heard = (st) => {
   return [first, music].filter(Boolean).join(', over ') || 'Bells';
 };
 
-export function Panel({ title, sub, onClose, children }) {
+export function Panel({ title, sub, onClose, done = 'Done', children }) {
   const ref = useRef(null);
   useEffect(() => {
     ref.current.focus({ preventScroll: true });
@@ -351,7 +365,7 @@ export function Panel({ title, sub, onClose, children }) {
     <aside className="panel" ref={ref} tabIndex={-1} aria-label={title}>
       <header>
         <div><h2>{title}</h2><p>{sub}</p></div>
-        <button type="button" className="btn main" onClick={onClose}>Done</button>
+        <button type="button" className="btn main" onClick={onClose}>{done}</button>
       </header>
       {children}
     </aside>

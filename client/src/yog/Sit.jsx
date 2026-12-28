@@ -20,6 +20,7 @@ import { Pick } from '../ui/numbers.jsx';
 import Choose from './Choose.jsx';
 import Figure from './Figure.jsx';
 import { dayNow, stepOf } from './sequences.js';
+import { trialOf } from './trial.js';
 
 const MINUTE = { name: 'One minute of breath', steps: [{ name: 'Even breath', kind: 'pranayam', breath: { ratio: [4, 0, 4], rounds: 6, matra: 1, alternate: false, sets: 1 } }] };
 const WORDS = { settle: 'Settle', in: 'Breathe in', hold: 'Hold', out: 'Breathe out', empty: 'Hold empty', rest: 'Rest' };
@@ -117,7 +118,7 @@ function Strokes({ quick, now, fill }) {
 }
 const SHOWN = 7000; // how long the controls stay after the last touch
 
-function Sitting({ seq, entry, care, settle, back, trial }) {
+function Sitting({ seq, entry, care, settle, back, trial, links }) {
   const go = useNavigate();
   const { key, min, day } = useToday();
   const { plan, days } = useSession();
@@ -205,10 +206,17 @@ function Sitting({ seq, entry, care, settle, back, trial }) {
   useEffect(() => {
     pauseAudio();
     const need = [...new Set(stepsOf(seq, settle).flatMap((s) => [s.voice, s.music]).filter(Boolean))];
-    const mine = need.some((k) => k.startsWith('my:')) ? linksOfSounds() : {};
+    // A trial from the editor brings its own files, which are in no practice yet.
+    const mine = need.some((k) => k.startsWith('my:') && !links?.[k.slice(3)]) ? linksOfSounds() : {};
     Promise.all(need.map(async (k) => {
-      const id = k.slice(k.indexOf(':') + 1);
-      files.current[k] = k.startsWith('my:') ? (await mine)[id] : (await get(`/library/${id}`)).body.audio;
+      const [from, id, file] = k.split(':');
+      if (from === 'my') files.current[k] = links?.[id] || (await mine)[id];
+      else {
+        files.current[k] = await get(`/library/${id}/sound/${file}`).then((x) => x.link, (err) => {
+          if (![403, 404].includes(err.status)) throw err;
+          return null;
+        });
+      }
     })).then(
       () => {
         setLoaded(true);
@@ -541,7 +549,10 @@ export default function Sit() {
   const waiting = s.auth === 'starting' || (s.auth === 'in' && !s.ready && !s.problem);
   let found = null;
   if (kind === 'minute') found = { seq: MINUTE, settle: 6, back: '/' };
-  else if (kind === 'item' && item) found = { seq: { name: item.title, steps: [stepOf(item)] }, settle: 10, care: item.body.care, back: `/yog/browse/${id}` };
+  else if (what === 'draft') {
+    const d = trialOf();
+    if (d) found = { ...d, settle: 10, trial: true };
+  } else if (kind === 'item' && item) found = { seq: { name: item.title, steps: [stepOf(item)] }, settle: 10, care: item.body.care, back: `/yog/browse/${id}` };
   else if (!waiting && ['seq', 'try', 'day'].includes(kind)) {
     const entry = kind === 'day' ? sitOf(plan, day, id) : null;
     const seq = plan.sequences.find((x) => x.id === (entry ? entry.seq : id));
@@ -553,6 +564,7 @@ export default function Sit() {
   if (error?.status === 403) return <Navigate to={`/yog/browse/${id}`} replace />; // its page says how to open it
   if (error) return <div className="sit"><Broken error={error} retry={retry} /></div>;
   if (fixed) return <Sitting {...fixed} />;
+  if (what === 'draft' && !found) return <Navigate to="/yog/browse" replace />;
   if (waiting || kind === 'item' || found) return <Waiting />;
   return <div className="sit"><div className="empty"><h2>This sitting is not here any more</h2><Link className="btn main" to="/yog/customise">Open your day</Link></div></div>;
 }

@@ -113,8 +113,8 @@ export default function GyanBrowse() {
       )}
       {topics.map((t) => (
         <Shelf key={t} title={t}>
-          {groupSeries(shown.filter((x) => (x.topic || 'More to explore') === t), past).map((c) => <Card key={c.id} card={c} />)}
-          {groupSeries(shut.filter((x) => pick(x) && (x.topic || 'More to explore') === t)).map((c) => <LockedCard key={c.id} item={c} title={c.parts ? c.series : c.title} />)}
+          {[...groupSeries(shown.filter((x) => (x.topic || 'More to explore') === t), past), ...groupSeries(shut.filter((x) => pick(x) && (x.topic || 'More to explore') === t))]
+            .toSorted((a, b) => a.at - b.at).map((c) => (shut.includes(c.open) || shut.includes(c.parts?.[0]) ? <LockedCard key={c.id} item={c} title={c.parts ? c.series : c.title} /> : <Card key={c.id} card={c} />))}
         </Shelf>
       ))}
       <SamayanFoot count={shut.length} />
