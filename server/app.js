@@ -5,7 +5,7 @@ import helmet from 'helmet';
 import compression from 'compression';
 import { tokenVerifier } from './auth.js';
 import { firebaseFromEnv } from './config.js';
-import { dbState } from './db.js';
+import { dbSettled, dbState } from './db.js';
 import { meRoutes, mongoStore } from './me.js';
 import { serveMedia } from './media.js';
 import { adminRoutes, keepRoutes, libraryRoutes } from './routes.js';
@@ -65,6 +65,10 @@ export function createApp({
   });
   api.get('/health', (req, res) => res.json({ ok: true, db: dbState() }));
   api.get('/config', (req, res) => res.json({ firebase }));
+  api.use(async (req, res, next) => {
+    await dbSettled();
+    next();
+  });
   if (firebase) api.use('/me', meRoutes({ verifyToken, store }));
   if (firebase) {
     api.use('/keep', keepRoutes({ verifyToken }));

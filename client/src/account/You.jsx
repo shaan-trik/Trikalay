@@ -3,11 +3,10 @@ import { Link } from 'react-router';
 import { addDays } from '../../../shared/day.js';
 import { dayScore } from '../../../shared/track.js';
 import { TABS } from '../content.js';
-import { useLibrary } from '../lib/library.js';
 import { changeDay, changePlan, openAccounts, useSession, useToday } from '../lib/session.js';
 import { Standings, dayName } from '../track/Track.jsx';
 import { stands } from '../sankalp/bits.jsx';
-import { GroupLine } from '../ui/Private.jsx';
+import { SamayanLine } from '../ui/Samayan.jsx';
 import { Note } from '../ui/bits.jsx';
 import Account, { AccountList } from './Account.jsx';
 import SignIn from './SignIn.jsx';
@@ -86,7 +85,6 @@ function Journal() {
 
 function Inside({ user, synced, accounts }) {
   const { plan, me, ready } = useSession();
-  const { data } = useLibrary();
   return (
     <>
       {ready && (
@@ -98,14 +96,8 @@ function Inside({ user, synced, accounts }) {
             <Note rows={3} label="In your own words. You will need it on the days you don’t feel like it." hint="I want my children to grow up with a calm father." value={plan.why} onSave={(why) => changePlan((p) => ({ ...p, why }))} />
           </section>
           <Journal />
-          {data && (
-            <section className="private">
-              <h2>Private sadhana</h2>
-              <p>Given only to those who have received it. Ask, and it opens once an admin has confirmed you.</p>
-              <ul>{data.groups.map((g) => <GroupLine key={g.id} group={g} />)}</ul>
-            </section>
-          )}
-          {me.admin && <section><h2>Admin</h2><p className="mut">Upload and post, confirm sadhaks, and choose who else is an admin.</p><Link className="btn main" to="/admin">Open admin</Link></section>}
+          <section className="private"><SamayanLine /></section>
+          {me.admin && <section><h2>Admin</h2><p className="mut">Upload and post, approve Samayans, and choose who else is an admin.</p><div className="act">{me.waiting > 0 && <Link className="btn main" to="/admin/requests">{me.waiting === 1 ? '1 request waits' : `${me.waiting} requests wait`} for you</Link>}<Link className={`btn${me.waiting > 0 ? '' : ' main'}`} to="/admin">Open admin</Link></div></section>}
         </>
       )}
       <Account user={user} synced={synced} accounts={accounts} />

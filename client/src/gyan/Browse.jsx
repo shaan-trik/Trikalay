@@ -5,7 +5,7 @@ import { useLibrary } from '../lib/library.js';
 import { heard, playItem, time } from '../lib/player.js';
 import { get } from '../lib/session.js';
 import Cover from '../ui/Cover.jsx';
-import { PrivateShelf } from '../ui/Private.jsx';
+import { ForPractice, LockedCard, SamayanFoot, forThem } from '../ui/Samayan.jsx';
 import { Broken, Empty, Waiting, toast } from '../ui/bits.jsx';
 
 const link = (x) => `/gyan/browse/${x.id}`;
@@ -34,7 +34,7 @@ export function Card({ card }) {
     <Link to={link(open)} className={`card${book ? ' book' : ''}`}>
       <span className="pic"><Cover item={card} tall={book} />{book && <em>{card.title}</em>}</span>
       <b>{parts ? card.series : card.title}</b>
-      <small>{parts ? `Series, ${parts.length} parts` : lengthOf(card)}</small>
+      <small>{parts ? `Series, ${parts.length} parts` : lengthOf(card)}{forThem(card)}</small>
     </Link>
   );
 }
@@ -63,18 +63,22 @@ export default function GyanBrowse() {
   if (error) return <Broken error={error} retry={retry} />;
   if (!data) return <Waiting />;
   const all = data.items.filter((x) => x.area === 'gyan');
-  if (!all.length) return <><Empty title="The first audio is on its way">Talks, series and readings will appear here as they are added.</Empty><PrivateShelf area="gyan" library={data} what="audios and readings" /></>;
+  const shut = data.locked.filter((x) => x.area === 'gyan');
+  if (!all.length && !shut.length) return <Empty title="The first audio is on its way">Talks, series and readings will appear here as they are added.</Empty>;
 
   // Audio comes first here, newest topic leading; a reading leads only while there is no audio.
   const lead = all.find((x) => x.type === 'audio') || all[0];
-  const both = all.some((x) => x.type === 'audio') && all.some((x) => x.type === 'reading');
-  const shown = all.filter((x) => only === 'all' || x.type === only);
-  const topics = [...new Set(shown.map((x) => x.topic || 'More to explore'))];
+  const every = [...all, ...shut];
+  const both = every.some((x) => x.type === 'audio') && every.some((x) => x.type === 'reading');
+  const pick = (x) => only === 'all' || x.type === only;
+  const shown = all.filter(pick);
+  const topics = [...new Set(every.filter(pick).map((x) => x.topic || 'More to explore'))];
   const going = all.filter((x) => past[x.id]?.at > 20).sort((a, b) => past[b.id].when - past[a.id].when);
 
   return (
     <div className="browse">
-      <section className="lead">
+      <ForPractice />
+      {lead && <section className="lead">
         <Cover item={lead} />
         <div>
           {lead.sa && <p className="sa" lang="sa">{lead.sa}</p>}
@@ -87,7 +91,7 @@ export default function GyanBrowse() {
             {lead.type === 'audio' && <Link className="btn" to={link(lead)}>About this</Link>}
           </div>
         </div>
-      </section>
+      </section>}
 
       {going.length > 0 && (
         <Shelf title="Continue">
@@ -110,9 +114,10 @@ export default function GyanBrowse() {
       {topics.map((t) => (
         <Shelf key={t} title={t}>
           {groupSeries(shown.filter((x) => (x.topic || 'More to explore') === t), past).map((c) => <Card key={c.id} card={c} />)}
+          {groupSeries(shut.filter((x) => pick(x) && (x.topic || 'More to explore') === t)).map((c) => <LockedCard key={c.id} item={c} title={c.parts ? c.series : c.title} />)}
         </Shelf>
       ))}
-      <PrivateShelf area="gyan" library={data} what="audios and readings" />
+      <SamayanFoot count={shut.length} />
     </div>
   );
 }

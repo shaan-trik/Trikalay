@@ -197,6 +197,14 @@ body:has(.sit) .toasts { inset: calc(var(--st) + 14px) 0 auto; }
 .card b { display: block; font-weight: 700; line-height: 1.35; }
 .card small { font-size: 14px; color: var(--muted); }
 a.card, .card > a { display: block; }
+.card.shut { text-align: left; }
+.card.shut .cover { opacity: .5; }
+.card.shut i { position: absolute; inset: 0; display: grid; place-items: center; }
+.card.shut i .icon { box-sizing: content-box; width: 22px; height: 22px; padding: 13px; border-radius: 50%; color: #fff; background: #07080ab3; }
+.card.shut:hover i .icon { background: #07080a; }
+.forpractice { padding: 24px var(--gutter) 0; max-width: calc(68ch + 2 * var(--gutter)); font-size: 15px; line-height: 1.5; color: var(--soft); text-wrap: pretty; }
+.forpractice b { color: var(--text); }
+.scene .forpractice { padding: 0; margin-top: 12px; max-width: 54ch; font-size: inherit; line-height: inherit; }
 .take { min-height: 44px; display: inline-flex; align-items: center; gap: 7px; color: var(--accent); font-weight: 600; font-size: 15px; }
 .take .icon { width: 17px; height: 17px; }
 .take:disabled { color: var(--muted); opacity: 1; cursor: default; }
@@ -219,10 +227,11 @@ a.card, .card > a { display: block; }
 .private { margin: 12px var(--gutter) 0; padding-top: 28px; border-top: 1px solid var(--line); max-width: 720px; }
 .desk .private { margin: 0; }
 .private > p { color: var(--soft); margin-top: 4px; }
-.private li { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 16px 0; border-bottom: 1px solid var(--line); }
-.private li > div { flex: 1 1 180px; }
-.private li span { display: block; font-size: 15px; color: var(--muted); }
-.private .icon { color: var(--accent); }
+.samayan { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+.samayan > div { flex: 1 1 200px; }
+.samayan span { display: block; font-size: 15px; color: var(--muted); }
+.samayan .icon { color: var(--accent); }
+.private.alone .samayan { margin-top: 28px; padding-top: 24px; border-top: 1px solid var(--line); }
 .private.alone { border: 0; padding-top: 14vh; }
 
 /* One item */

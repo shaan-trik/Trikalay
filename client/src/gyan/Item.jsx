@@ -5,7 +5,7 @@ import { useItem, useLibrary } from '../lib/library.js';
 import { heard, jump, playItem, seek, setRate, time, toggle, usePlayer } from '../lib/player.js';
 import { changePlan, useSession, whenIn } from '../lib/session.js';
 import Cover from '../ui/Cover.jsx';
-import { Locked } from '../ui/Private.jsx';
+import { Locked } from '../ui/Samayan.jsx';
 import Text from '../ui/Text.jsx';
 import { Back, Broken, Waiting, toast } from '../ui/bits.jsx';
 
@@ -182,8 +182,7 @@ function ReadWithAudio({ item }) {
 
 export default function GyanItem({ id }) {
   const { data: item, error, retry } = useItem(id);
-  const { data: library } = useLibrary();
-  if (error?.status === 403) return <Locked error={error} library={library} />;
+  if (error?.status === 403) return <Locked error={error} />;
   if (error) return <Broken error={error} retry={retry} />;
   if (!item) return <Waiting />;
   return (

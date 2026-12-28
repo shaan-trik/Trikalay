@@ -5,13 +5,12 @@ import { FAST, KINDS, breathsIn, kindId } from '../shared/breath.js';
 import { FIGS } from '../shared/ready.js';
 import { isFile, isPicture, linkTo } from './media.js';
 
-// Who a private item can be opened for. An item with no group is open to everyone.
-export const GROUPS = [
-  { id: 'sturn', name: 'S-Turn' },
-  { id: 'samaya', name: 'Samaya Diksha' },
-  { id: 'touch', name: 'Touch of Trika' },
-];
-const GROUP_IDS = GROUPS.map((g) => g.id);
+// An item is open to everyone, or only to S-Turn Samayans.
+export const SAMAYAN = 'sturn';
+export const GROUPS = [{ id: SAMAYAN, name: 'S-Turn Samayan' }];
+// Two groups from before. What was marked for them alone stays hidden until an admin chooses who can open it.
+const GROUP_IDS = [SAMAYAN, 'samaya', 'touch'];
+export const isGroup = (g) => GROUP_IDS.includes(g);
 export const TYPES = { gyan: ['audio', 'reading'], yog: ['practice'], charya: ['conduct'] };
 
 export const Item = mongoose.model(
@@ -140,8 +139,8 @@ const BODY = {
 export function cleanItem(b) {
   if (!b || typeof b !== 'object') throw bad('Nothing to save');
   if (!Object.hasOwn(TYPES, b.area) || !TYPES[b.area].includes(b.type)) throw bad('Choose where this belongs');
-  const groups = list(b.groups, GROUPS.length, 'Groups');
-  if (groups.some((g) => !GROUP_IDS.includes(g))) throw bad('That group does not exist');
+  const groups = list(b.groups, GROUP_IDS.length, 'Groups');
+  if (!groups.every(isGroup)) throw bad('That group does not exist');
   return {
     area: b.area,
     type: b.type,
@@ -178,6 +177,10 @@ export const cardOf = (x) => ({
   id: x._id, area: x.area, type: x.type, title: x.title, sa: x.sa, summary: x.summary, by: x.by, topic: x.topic,
   series: x.series, order: x.order, groups: x.groups, cover: linkTo(x.cover), minutes: minutes(x), kind: kindId(x.body.kind),
   line: x.body.live || '', hasAudio: !!x.body.audio, rules: x.body.rules?.length, breath: x.body.breath, fast: x.body.fast, fig: x.body.fig, sec: x.body.sec,
+});
+// What anyone may see of a Samayan item: that it is here, and its name. Nothing of what is inside.
+export const shutCardOf = (x) => ({
+  id: x._id, area: x.area, type: x.type, title: x.title, topic: x.topic, series: x.series, ...(x.body.kind && { kind: kindId(x.body.kind) }),
 });
 export const pageOf = (x) => ({
   ...cardOf(x),

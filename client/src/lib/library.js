@@ -17,6 +17,7 @@ function load(path, key) {
         throw err;
       },
     );
+    entry.promise.catch(() => {}); // whoever waits for it is told; nobody waiting is fine too
     cache.set(k, entry);
   }
   return cache.get(k);

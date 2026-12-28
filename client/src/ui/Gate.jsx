@@ -22,7 +22,7 @@ export default function Gate() {
         <p role="status">{s.problem ? 'We can’t reach your saved account right now. Please try again in a little while.' : 'Opening your sadhana…'}</p>
       ) : (
         <>
-          <p>It stays with you on every device, and only you can see it.</p>
+          <p>{begun.about || 'It stays with you on every device, and only you can see it.'}</p>
           {status === 'loading' && <p role="status">Opening…</p>}
           {status === 'closed' && <p>Signing in is not open yet.</p>}
           {status === 'unreachable' && <p role="alert">Trikalay can’t be reached right now. <button className="text" onClick={start}>Try again</button></p>}

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import { freeIn, long, practicesIn, seconds, stepsOf, strokeAt } from '../../../shared/breath.js';
 import { PRAHARS, clock, lasting, roomAfter } from '../../../shared/day.js';
 import { figureName, momentAt, openingOf, storyOf } from '../../../shared/figure.js';
@@ -550,6 +550,7 @@ export default function Sit() {
   useEffect(() => {
     if (found && !fixed) setFixed(found);
   });
+  if (error?.status === 403) return <Navigate to={`/yog/browse/${id}`} replace />; // its page says how to open it
   if (error) return <div className="sit"><Broken error={error} retry={retry} /></div>;
   if (fixed) return <Sitting {...fixed} />;
   if (waiting || kind === 'item' || found) return <Waiting />;

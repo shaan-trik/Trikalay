@@ -9,6 +9,7 @@ import { startSession, useSession } from './lib/session.js';
 import { usePlayer } from './lib/player.js';
 import Bringing from './ui/Bringing.jsx';
 import PlayerBar from './ui/PlayerBar.jsx';
+import Upgrade from './ui/Samayan.jsx';
 import { Toasts, Waiting } from './ui/bits.jsx';
 import { GyanAbhyas, GyanCustomise } from './gyan/Gyan.jsx';
 import GyanBrowse from './gyan/Browse.jsx';
@@ -122,7 +123,7 @@ export default function App() {
     const t = setTimeout(fetchPages, 2500);
     return () => clearTimeout(t);
   }, []);
-  const { gate } = useSession();
+  const { gate, upgrade } = useSession();
   return (
     <>
       <Routes>
@@ -136,6 +137,7 @@ export default function App() {
       </Routes>
       <Toasts><Bringing /></Toasts>
       {gate && <Suspense fallback={null}><Gate key={gate.why} /></Suspense>}
+      {upgrade && <Upgrade />}
     </>
   );
 }

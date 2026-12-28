@@ -43,9 +43,10 @@ Deleting an account removes it from Firebase and from our database (`deleteUser`
 
 ## Content and admins
 
-Everything in Browse is written on the site itself, under You > Admin: audio with slides, readings, practices and sets of rules. Each item is open to all or only to confirmed groups. Private items are counted for others, never named.
+Everything in Browse is written on the site itself, under You > Admin: audio with slides, readings, practices and sets of rules. Each item is open to everyone or only to S-Turn Samayans. Others see a Samayan item's name with a lock, and nothing of what is inside. They ask to upgrade with their name, S-Turn email and batch, and an admin approves them under Admin > Requests.
 
 - `ADMIN_EMAILS` names the first admins, separated by commas. The email has to be confirmed. They can add other admins on the site.
+- `MAIL_USER` and `MAIL_PASSWORD` (a Gmail address and its app password) let the site email the admins when someone asks to upgrade. `MAIL_TO` sends it somewhere other than `ADMIN_EMAILS`. Without them the requests only wait in Admin.
 - Uploads are kept in `MEDIA_DIR`, by default `~/trikalay-media`, outside the deployed folder so that a new deploy never removes them. Links to them are signed and expire.
 - A person's own recordings and music are kept there too, up to 500 MB each. Only that person can list, play or delete them, and they go when the account goes.
 - A small first library is added once, to an empty database.
