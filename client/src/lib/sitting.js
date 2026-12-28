@@ -286,7 +286,7 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone = true,
     gain.connect(master);
     const V = voices(ctx, gain, theseVoices(needed(u)));
     const own = u.steps.slice(i - u.first);
-    if (into) own[0] = { ...own[0], sec: own[0].sec - into };
+    if (into) own[0] = { ...own[0], sec: own[0].sec - into, ...(own[0].k === 'fast' && { reps: Math.max(1, Math.round((own[0].sec - into) / (own[0].in + own[0].out))) }) };
     u.live = { gain, V, play: score(V, own, zero + starts[i] + into, u.how) };
   }
   // A world of its own plays its own score on this same clock, from the second it is joined at.
@@ -296,6 +296,15 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone = true,
     gain.connect(master);
     const V = u.world.play(ctx, gain, zero + u.from, into, ready);
     u.live = { gain, V, play: V };
+  }
+  // From second `from` of the sitting on. What is already running there is joined in its middle.
+  function enter(from, ready) {
+    next = starts.findIndex((x) => x >= from);
+    if (next < 0) next = steps.length;
+    const i = indexAt(from);
+    const u = units[steps[i].step];
+    if (u.world && from >= u.from) openWorld(u, from - u.from, ready);
+    else if (from > starts[i] + 0.01 && u.designed && haveVoices(needed(u))) openUnit(u, i, from - starts[i]);
   }
   // On a skip it closes at once. After its own end only the last of its ringing is left to fade.
   function shutUnit(u, skipped) {
@@ -460,6 +469,22 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone = true,
     if (ctx && !paused && !ended && !stalled && ctx.state !== 'running' && ctx.state !== 'closed') move().catch(() => {});
     work();
   }
+  // Everything that sounds closes softly, so that it can go on from another moment.
+  function clear() {
+    carryOn();
+    const old = out;
+    const gone = ctx.createGain();
+    old.disconnect();
+    old.connect(gone).connect(master);
+    gone.gain.setTargetAtTime(0, ctx.currentTime, FADE / 4);
+    nodes.forEach((o) => o.stop(ctx.currentTime + FADE * 1.5));
+    nodes.clear();
+    setTimeout(() => gone.disconnect(), 400);
+    later = [];
+    units.forEach((u) => shutUnit(u, true));
+    out = open();
+    voiceStep = -1;
+  }
   function work() {
     if (!ctx || paused || ended) return;
     const until = ahead();
@@ -575,11 +600,7 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone = true,
         if (['in', 'fast'].includes(steps[i].k)) from = starts[i];
       }
       zero = ctx.currentTime + 0.15 - from;
-      next = Math.max(0, starts.findIndex((x) => x >= from));
-      const i = indexAt(from);
-      const u = units[steps[i].step];
-      if (w && from >= u.from) openWorld(u, join, ready);
-      else if (from > starts[i] + 0.01 && u.designed && haveVoices(needed(u))) openUnit(u, i, from - starts[i]);
+      enter(from, ready);
       paused = false;
       ctx.onstatechange = wake;
       document.addEventListener('visibilitychange', wake);
@@ -588,10 +609,11 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone = true,
       return true;
     },
     at: elapsed,
-    now() {
+    // `held`: a moment to look at while the playhead is being moved. What sounds stays where it is.
+    now(held) {
       // What is seen waits for what is heard, as wireless earphones play a little late.
       late += (Math.min(0.5, ctx?.outputLatency || 0) - late) * 0.03;
-      const t = Math.min(total, Math.max(0, even() - zero - late));
+      const t = held ?? Math.min(total, Math.max(0, even() - zero - late));
       const i = indexAt(t);
       return { i, step: steps[i], into: t - starts[i], left: starts[i] + steps[i].sec - t, t, waiting: !!stalled };
     },
@@ -619,22 +641,31 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone = true,
       const i = indexAt(elapsed());
       const to = steps.findIndex((s, n) => (steps[i].k === 'settle' ? n > i : s.step > steps[i].step));
       if (to < 0) return;
-      carryOn();
-      const old = out;
-      const gone = ctx.createGain();
-      old.disconnect();
-      old.connect(gone).connect(master);
-      gone.gain.setTargetAtTime(0, ctx.currentTime, FADE / 4);
-      nodes.forEach((o) => o.stop(ctx.currentTime + FADE * 1.5));
-      nodes.clear();
-      setTimeout(() => gone.disconnect(), 400);
-      later = [];
-      units.forEach((u) => shutUnit(u, true));
+      clear();
       units[steps[to].step].live = undefined;
-      out = open();
       zero = ctx.currentTime - starts[to] + 0.1;
       next = to;
-      voiceStep = -1;
+      work();
+    },
+    // To any second of it, forward or back, also while it is paused or after its end. Only a preview does this.
+    seek(to) {
+      let from = Math.min(total - 0.5, Math.max(0, to));
+      const s = steps[indexAt(from)];
+      if (s.k === 'fast') { // a stroke is never joined in its middle
+        const [at, len] = [starts[indexAt(from)], s.in + s.out];
+        from = at + Math.min(s.reps - 1, Math.round((from - at) / len)) * len;
+      }
+      clear();
+      units.forEach((u) => (u.live = undefined));
+      behind.stop();
+      behind = { step: -2, stop: () => {} };
+      zero = ctx.currentTime - from + 0.1;
+      enter(from);
+      if (ended) {
+        ended = false;
+        document.addEventListener('visibilitychange', wake);
+        timer = setInterval(work, 250);
+      }
       work();
     },
     close() {

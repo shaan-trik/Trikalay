@@ -734,6 +734,44 @@ dialog .room { margin: 16px 0 4px; font-size: 14.5px; }
 .is-journey .ball-word .place { font-size: 15px; color: var(--soft); }
 .is-journey:has(.tools) .ball-word { bottom: calc(210px + var(--sb)); }
 .is-journey:has(.tools) .ball-word small { display: none; }
+/* A preview: the practice as it will be, with a playhead under it */
+.watch { position: fixed; inset: auto 0 0; z-index: 1; display: grid; justify-items: center; gap: 10px; padding: 40px var(--gutter) calc(20px + var(--sb)); background: linear-gradient(transparent, #07080ae0 26%); }
+.watch > * { width: 100%; max-width: 640px; }
+.watch .sit-top { width: auto; }
+.is-watch .ball-top { padding-top: 0; align-items: flex-start; }
+.is-watch .ball-top .icon-btn { pointer-events: auto; }
+.watch .seek { margin: 0; display: block; }
+.watch .seek:disabled { opacity: .45; }
+.playline { position: relative; }
+.playline > span { position: absolute; top: 50%; width: 2px; height: 11px; margin: -5.5px 0 0 -1px; border-radius: 1px; background: #ffffff4d; pointer-events: none; }
+.moments { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; mask: linear-gradient(90deg, transparent, #000 18px calc(100% - 18px), transparent); padding: 0 16px; }
+.moments button { flex: none; min-height: 44px; padding: 0 14px; border-radius: 12px; font-size: 14.5px; font-weight: 600; color: var(--soft); }
+.moments button:hover { color: #fff; }
+.moments [aria-current] { background: #ffffff1c; color: #fff; }
+.moments .heart { color: var(--accent); }
+.transport { display: flex; justify-content: center; align-items: center; gap: 22px; }
+.transport button { width: 52px; height: 52px; display: grid; place-items: center; border-radius: 50%; }
+.transport button:disabled { opacity: .4; }
+.transport .play { width: 62px; height: 62px; background: #fff; color: #0b0907; }
+.transport .play .icon { width: 26px; height: 26px; }
+.transport p { min-height: 62px; display: grid; place-items: center; color: var(--soft); font-weight: 600; font-variant-numeric: tabular-nums; }
+.watch .pick { margin: 0; justify-items: center; }
+.watch .pick .chips { justify-content: center; }
+.watch .act { margin: 0; justify-content: center; flex-wrap: nowrap; }
+.watch .act .main { flex: 1; max-width: 420px; justify-content: center; }
+.watch .act .loud { display: none; }
+.watch-end { text-align: center; padding-bottom: 10px; animation: dissolve .8s ease; }
+.watch-end h1 { font-size: clamp(30px, 8vw, 46px); }
+.is-watch.is-journey > canvas { height: calc(100% - var(--foot, 300px) + 10px); }
+.is-watch.is-journey .ball-word { bottom: var(--foot, 300px); padding-top: 40px; }
+.is-watch .ball-word small { min-height: 0; }
+.is-watch :is(.breathbeads, .place) { display: none; }
+.peek { position: absolute; right: 10px; bottom: 10px; display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 14px; border-radius: 12px; background: #07080ab8; color: #fff; font-size: 14.5px; font-weight: 600; }
+.peek:hover { background: #07080af0; }
+.peek .icon { width: 18px; height: 18px; }
+.card { position: relative; }
+.card > .peek { inset: 8px 8px auto auto; display: inline-flex; }
+.came { justify-self: start; margin-top: -4px; }
 .minutes span b { color: #fff; margin-left: 6px; font-variant-numeric: tabular-nums; }
 
 @media (orientation: landscape) and (max-height: 560px) {
@@ -741,6 +779,10 @@ dialog .room { margin: 16px 0 4px; font-size: 14.5px; }
   .ball-word p { font-size: 30px; }
   .ball-foot { left: 50%; padding-bottom: 14px; }
   .tally ~ :is(small, .breathbeads) { display: none; }
+  .watch { left: 50%; gap: 6px; padding: 14px var(--gutter) 12px; }
+  .watch :is(.moments, .pick), .is-watch .nadis { display: none; }
+  .is-watch .ball-word, .is-watch.is-journey .ball-word { inset: 60px 0 var(--foot, 180px) 50%; padding-top: 0; background: none; }
+  .is-watch.is-journey > canvas { height: 100%; width: 50%; }
 }
 
 @media (max-height: 720px) and (orientation: portrait) {
@@ -1103,6 +1145,7 @@ footer { padding: 30px var(--gutter); border-top: 1px solid var(--line); font-si
   .notes { grid-template-columns: 1fr 1fr; }
 
   .sit-card { padding-bottom: 8vh; }
+  .watch .act .loud { display: flex; flex: 1; }
 
   .scene { align-items: center; padding: 0 var(--gutter); }
   .scene::before { display: none; }
