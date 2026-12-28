@@ -1,11 +1,12 @@
 // The library: everything people can browse in Gyan, Yog and Charya. Admins write it.
 import mongoose from 'mongoose';
 import { randomUUID } from 'node:crypto';
-import { FAST, KINDS, kindId, practiceSec } from '../shared/breath.js';
+import { BLOCKS, FAST, KINDS, blockOf, guideOf, kindId, minutesOf, practiceSec, practicesIn, wayOf } from '../shared/breath.js';
 import { JOURNEYS, isJourney } from '../shared/journeys.js';
 import { FIGS, NAAM_LONG, oneNaam, partOf } from '../shared/ready.js';
 import { coverOfJourney } from './journeys.js';
-import { isFile, isPicture, linkTo, removeFile } from './media.js';
+import { isFile, isPicture, linkTo, removeFile, twinOf } from './media.js';
+import { Sound } from './mine.js';
 
 // An item is open to everyone, or only to S-Turn Samayans.
 export const SAMAYAN = 'sturn';
@@ -13,7 +14,7 @@ export const GROUPS = [{ id: SAMAYAN, name: 'S-Turn Samayan' }];
 // Two groups from before. What was marked for them alone stays hidden until an admin chooses who can open it.
 const GROUP_IDS = [SAMAYAN, 'samaya', 'touch'];
 export const isGroup = (g) => GROUP_IDS.includes(g);
-export const TYPES = { gyan: ['audio', 'reading'], yog: ['practice'], charya: ['conduct'] };
+export const TYPES = { gyan: ['audio', 'reading'], yog: ['practice', 'sequence'], charya: ['conduct'] };
 
 export const Item = mongoose.model(
   'Item',
@@ -96,6 +97,81 @@ const named = (b, what) => ({
   ...(b[`${what}Sec`] && { [`${what}Sec`]: Math.round(number(b[`${what}Sec`], 1, 86400, 'The length')) }),
 });
 
+const rest = (v) => Math.round(number(v ?? 0, 0, 1800, 'The rest'));
+// How a practice looks, sounds and is timed. The same is asked of one practice and of each part of a sequence.
+function settingsOf(b, { guided, least = 10 } = {}) {
+  const out = {};
+  if (b.fig) out.fig = one(b.fig, FIGS, 'That figure does not exist');
+  if (b.fig === 'sumiran' && b.naam) out.naam = oneNaam(text(b.naam, NAAM_LONG, 'The naam'));
+  if (b.flower) Object.assign(out, { flower: word(b.flower, 'The flower'), colour: word(b.colour, 'The colour') });
+  if (b.sound) out.sound = word(b.sound, 'The sound');
+  if (b.bed) out.bed = word(b.bed, 'The music');
+  if (b.fast) {
+    const f = b.fast;
+    out.fast = {
+      way: one(f.way, [...FAST.map((x) => x.way), 'own'], 'Choose which fast breath it is'),
+      in: number(f.in, 0, 10, 'The breath in'), out: number(f.out, 0.2, 10, 'The breath out'),
+      reps: Math.round(number(f.reps, 1, 500, 'Breaths')), rounds: Math.round(number(f.rounds, 1, 50, 'Rounds')), rest: rest(f.rest),
+    };
+  } else if (b.breath) {
+    const w = b.breath;
+    const ratio = list(w.ratio, 3, 'The ratio').map((n, i) => number(n, i === 1 ? 0 : 1, 300, 'The ratio'));
+    if (ratio.length !== 3) throw bad('The ratio needs three numbers');
+    out.breath = { ratio, rounds: number(w.rounds, 0.5, 400, 'Rounds'), alternate: !!w.alternate };
+    if (w.sets != null) out.breath.sets = Math.round(number(w.sets, 1, 200, 'Sets'));
+    if (w.rest != null) out.breath.rest = rest(w.rest);
+    if (w.own) Object.assign(out.breath, { own: true, empty: Math.round(number(w.empty ?? 2, 0, 120, 'Hold empty')) });
+    if (w.own && w.by) {
+      if (!Array.isArray(w.by) || w.by.length !== 2) throw bad('Choose the nostrils');
+      out.breath.by = w.by.map((n) => one(n, ['left', 'right', 'both'], 'Choose the nostrils'));
+    }
+  } else if (b.rounds) {
+    const r = b.rounds;
+    out.rounds = { n: Math.round(number(r.n, 1, 500, 'Rounds')), sec: Math.round(number(r.sec, 3, 7200, 'The length of a round')), rest: rest(r.rest) };
+  } else {
+    if (!guided) out.sec = Math.round(number(b.sec, least, 86400, 'The length'));
+    if (b.sets > 1) Object.assign(out, { sets: Math.round(number(b.sets, 1, 12, 'Sets')), rest: rest(b.rest) });
+  }
+  return out;
+}
+
+const ID = /^[0-9a-f-]{36}$/;
+const itemId = (v) => {
+  if (typeof v !== 'string' || !ID.test(v)) throw bad('A part comes from something that is not in Browse');
+  return v;
+};
+// A recording in a sequence. `item`: it belongs to that one in Browse. Without it, it is the admin's own, or already this sequence's.
+const recording = (r, label) => ({
+  id: file(r.id, isFile, label), name: text(r.name, 160, 'The name of the file') || label, sec: Math.round(number(r.sec || 0, 0, 86400, 'The length')),
+  ...(r.item && { item: itemId(r.item) }),
+});
+// One part of a sequence, as it stands in the plan of whoever made it. Only what is used is kept.
+function partIn(p) {
+  if (!p || typeof p !== 'object') throw bad('A part is empty');
+  const kind = kindId(p.kind);
+  if (!BLOCKS.some((k) => k.id === kind)) throw bad('Choose what kind of practice each part is');
+  const out = { id: text(p.id, 40, 'A part') || randomUUID(), name: text(p.name, 120, 'The name of a part') || blockOf(kind).name, kind, ...(p.from && { from: itemId(p.from) }) };
+  if (p.journey) {
+    if (!isJourney(p.journey) || !out.from) throw bad(`${out.name} does not exist`);
+    const { least, most } = JOURNEYS[p.journey];
+    return { ...out, journey: p.journey, sec: Math.round(number(p.sec, least * 60, most * 60, `The length of ${out.name}`)), ...(typeof p.told === 'boolean' && { told: p.told }) };
+  }
+  const by = guideOf(p);
+  Object.assign(out, settingsOf({
+    ...p, ...(p.kind === 'visual' && !p.fig && { fig: 'within' }),
+    ...(p.fast && { fast: { ...p.fast, way: wayOf(p) } }), ...(p.breath && { breath: { ...p.breath, alternate: p.breath.alternate !== false } }),
+  }, { guided: !!by, least: 1 }));
+  if (p.breath && !p.fast) out.breath.matra = number(p.breath.matra ?? 1, 0.1, 120, 'The matra');
+  if (by) out.sec = Math.round(number(p.sec || p.voice?.sec || 600, 1, 86400, 'The length'));
+  if (by === 'voice') out.voice = recording(p.voice, 'The recording');
+  if (by === 'item') Object.assign(out, { item: itemId(p.item), ...(p.file && { file: file(p.file, isFile, 'The recording') }), ...(p.led && { led: true }) });
+  if (out.bed === 'own') {
+    if (!p.music) throw bad(`Choose the music of ${out.name} again`);
+    out.music = recording(p.music, 'The music');
+  }
+  return out;
+}
+
 const BODY = {
   audio: (b) => {
     if (!b.audio) throw bad('Add the audio file');
@@ -120,40 +196,29 @@ const BODY = {
     }
     if (b.audio && b.led === true) out.led = true;
     if (b.music) Object.assign(out, { music: file(b.music, isFile, 'The music') }, named(b, 'music'));
-    if (b.fig) out.fig = one(b.fig, FIGS, 'That figure does not exist');
-    if (b.fig === 'sumiran' && b.naam) out.naam = oneNaam(text(b.naam, NAAM_LONG, 'The naam'));
-    if (b.flower) Object.assign(out, { flower: word(b.flower, 'The flower'), colour: word(b.colour, 'The colour') });
-    if (b.sound) out.sound = word(b.sound, 'The sound');
-    if (b.bed) out.bed = word(b.bed, 'The music');
+    Object.assign(out, settingsOf(b, { guided: !!out.audio }));
     if (out.bed === 'own' && !out.music) throw bad('Add the music file, or choose other music');
-    const rest = (v) => Math.round(number(v ?? 0, 0, 1800, 'The rest'));
-    if (b.fast) {
-      const f = b.fast;
-      out.fast = {
-        way: one(f.way, [...FAST.map((x) => x.way), 'own'], 'Choose which fast breath it is'),
-        in: number(f.in, 0, 10, 'The breath in'), out: number(f.out, 0.2, 10, 'The breath out'),
-        reps: Math.round(number(f.reps, 1, 500, 'Breaths')), rounds: Math.round(number(f.rounds, 1, 50, 'Rounds')), rest: rest(f.rest),
-      };
-    } else if (b.breath) {
-      const w = b.breath;
-      const ratio = list(w.ratio, 3, 'The ratio').map((n, i) => number(n, i === 1 ? 0 : 1, 300, 'The ratio'));
-      if (ratio.length !== 3) throw bad('The ratio needs three numbers');
-      out.breath = { ratio, rounds: number(w.rounds, 0.5, 400, 'Rounds'), alternate: !!w.alternate };
-      if (w.sets != null) out.breath.sets = Math.round(number(w.sets, 1, 200, 'Sets'));
-      if (w.rest != null) out.breath.rest = rest(w.rest);
-      if (w.own) Object.assign(out.breath, { own: true, empty: Math.round(number(w.empty ?? 2, 0, 120, 'Hold empty')) });
-      if (w.own && w.by) {
-        if (!Array.isArray(w.by) || w.by.length !== 2) throw bad('Choose the nostrils');
-        out.breath.by = w.by.map((n) => one(n, ['left', 'right', 'both'], 'Choose the nostrils'));
-      }
-    } else if (b.rounds) {
-      const r = b.rounds;
-      out.rounds = { n: Math.round(number(r.n, 1, 500, 'Rounds')), sec: Math.round(number(r.sec, 3, 7200, 'The length of a round')), rest: rest(r.rest) };
-    } else {
-      if (!out.audio) out.sec = Math.round(number(b.sec, 10, 86400, 'The length'));
-      if (b.sets > 1) Object.assign(out, { sets: Math.round(number(b.sets, 1, 12, 'Sets')), rest: rest(b.rest) });
-    }
     return out;
+  },
+  // Several practices, one after another, as the admin sits them. `of` is the admin's own practice it was made from.
+  sequence: (b) => {
+    const blocks = list(b.blocks, 60, 'Parts').map((x) => ({
+      id: text(x?.id, 40, 'A part') || randomUUID(),
+      ...(BLOCKS.some((k) => k.id === x?.kind) && { kind: x.kind }),
+      ...(x?.name && { name: text(x.name, 80, 'The name of a group') }),
+      ...(x?.group && { group: true }),
+      ...(x?.ready != null && { ready: rest(x.ready) }),
+      ...(x?.gap != null && { gap: rest(x.gap) }),
+      steps: list(x?.steps, 60, 'Parts').map(partIn),
+    })).filter((x) => x.steps.length);
+    if (!blocks.length) throw bad('There is no practice in it yet');
+    return {
+      blocks,
+      how: list(b.how, 30, 'Steps').map((s) => text(s, 600, 'A step')).filter(Boolean),
+      care: text(b.care, 600, 'The care note'),
+      ...(b.of && { of: text(b.of, 40, 'The sequence') }),
+      ...(b.made && { made: itemId(b.made) }),
+    };
   },
   conduct: (b) => {
     const rules = list(b.rules, 200, 'Rules').map((r) => ({
@@ -206,8 +271,78 @@ export function cleanItem(b) {
 
 export const mayOpen = (item, person) => !item.groups.length || !!person?.admin || item.groups.some((g) => person?.groups?.includes(g));
 
+/* ---- sequences ---- */
+const recordingsIn = (body) => (body.blocks || []).flatMap((b) => b.steps).flatMap((s) => [s.voice, s.music]).filter(Boolean);
+// Its own recordings, not those that belong to a practice in Browse.
+const ownIn = (body) => recordingsIn(body).filter((r) => !r.item);
+// What in Browse its parts come from.
+const sourcesOf = (body) => [...new Set([body.made, ...(body.blocks || []).flatMap((b) => b.steps).flatMap((s) => [s.from, s.item, s.voice?.item, s.music?.item])].filter(Boolean))];
+const NOBODY = 'none';
+const both = (a, b) => {
+  if (!a.length || !b.length) return a.length ? a : b;
+  const c = a.filter((g) => b.includes(g));
+  return c.length ? c : [NOBODY];
+};
+// A sequence opens only for someone who may open every part of it, as those parts stand now. So whoever answers with
+// items reads them through here first.
+export async function withSources(rows) {
+  const ids = [...new Set(rows.filter((x) => x.type === 'sequence').flatMap((x) => sourcesOf(x.body)))];
+  if (!ids.length) return rows;
+  const by = new Map((await Item.find({ _id: { $in: ids } }).select('title groups cover body.care').lean()).map((x) => [x._id, x]));
+  return rows.map((x) => {
+    if (x.type !== 'sequence') return x;
+    const of = sourcesOf(x.body).map((id) => by.get(id)).filter(Boolean);
+    return { ...x, groups: of.reduce((a, y) => both(a, y.groups), x.groups), sources: by, keptBy: of.filter((y) => y.groups.length).map((y) => y.title) };
+  });
+}
+// Before a sequence is saved: every part is still there, and the admin's own recordings get a twin that belongs to the
+// sequence, so others can hear them and the admin can still delete their own.
+export async function settleSequence(body, uid, was) {
+  if (body.made && body.made === was?._id) delete body.made;
+  const found = new Map((await Item.find({ _id: { $in: sourcesOf(body) } }).lean()).map((x) => [x._id, x]));
+  const before = was ? ownIn(was.body) : [];
+  const already = new Set([...before.map((r) => r.id), ...(was?.old || [])]);
+  const holds = (x, f) => [x.body.audio, x.body.music, ...(x.old || []), ...recordingsIn(x.body).map((r) => r.id)].includes(f);
+  const lost = (s) => bad(`The recording in ${s.name} is not here any more. Choose it again, then post it.`);
+  const twins = [];
+  for (const s of body.blocks.flatMap((b) => b.steps)) {
+    if (s.journey && !found.get(s.from)?.body.journey) throw bad(`${s.name} is not in Browse any more. Take it out, then post it.`);
+    if (s.item) {
+      const x = found.get(s.item);
+      s.file ||= x?.body.audio;
+      if (!x || !s.file || !holds(x, s.file)) throw lost(s);
+    }
+    for (const r of [s.voice, s.music].filter(Boolean)) {
+      const x = r.item && found.get(r.item);
+      if (r.item && (!x || !holds(x, r.id))) throw lost(s);
+      if (x?.type === 'practice') continue; // it stays with that practice, and opens with it
+      delete r.item;
+      const same = before.find((y) => y.id === r.id || y.src === r.id);
+      if (same) Object.assign(r, { id: same.id, ...(same.src && { src: same.src }) });
+      else if (!already.has(r.id)) {
+        if (!x && !(await Sound.exists({ _id: r.id, uid }))) throw lost(s);
+        twins.push(r);
+      }
+    }
+  }
+  const made = new Map();
+  for (const r of twins) {
+    r.src = r.id;
+    if (!made.has(r.src)) made.set(r.src, await twinOf(r.src));
+    r.id = made.get(r.src);
+  }
+  return body;
+}
+// How a part is drawn on a card, when the sequence has no picture of its own.
+const faceOf = (s, sources) => ({
+  name: s.name, kind: s.kind, ...(s.fig && { fig: s.fig }), ...(s.fast && { fast: { way: s.fast.way } }), ...(s.breath && { breath: { alternate: s.breath.alternate } }),
+  cover: linkTo(sources?.get(s.from)?.cover) || (s.journey ? coverOfJourney(s.journey) : null),
+});
+const SETTLE = 10; // the quiet before a part, where nobody has chosen their own yet
+
 // Minutes shown on a card, worked out once here so every screen says the same.
 function minutes({ type, body }, card) {
+  if (type === 'sequence') return minutesOf(body, SETTLE);
   if (type === 'reading') return Math.max(1, Math.round(body.sections.reduce((a, s) => a + s.text.split(/\s+/).length, 0) / 200));
   const sec = type === 'practice' ? practiceSec(partOf(card)) : body.sec;
   return sec ? Math.max(1, Math.round(sec / 60)) : 0;
@@ -225,22 +360,34 @@ export const cardOf = (x) => {
       ...(b.music && { music: { id: b.music, name: b.musicName || 'Its own music', sec: b.musicSec || 0 } }),
     });
   }
+  if (x.type === 'sequence') card.parts = practicesIn(b).map((s) => faceOf(s, x.sources));
   return { ...card, minutes: minutes(x, card) };
 };
 // What anyone may see of a Samayan item: that it is here, and its name. Nothing of what is inside.
 export const shutCardOf = (x) => ({
   id: x._id, area: x.area, type: x.type, title: x.title, topic: x.topic, series: x.series, ...(x.body.kind && { kind: kindId(x.body.kind) }),
 });
-export const pageOf = (x) => ({
+// Whoever makes a sequence theirs still finds its recordings here, so each says where it belongs.
+const partOut = (x) => (s) => {
+  const out = ({ src: _s, ...r }) => ({ ...r, item: r.item || x._id });
+  return { ...s, ...(s.voice && { voice: out(s.voice) }), ...(s.music && { music: out(s.music) }) };
+};
+const sequenceOut = (x) => ({
+  blocks: x.body.blocks.map((b) => ({ ...b, steps: b.steps.map(partOut(x)) })), how: x.body.how, care: x.body.care,
+  // What to take care of in each part, said once.
+  cares: [...new Set(practicesIn(x.body).map((s) => x.sources?.get(s.from)?.body?.care).filter(Boolean))],
+});
+export const pageOf = (x) => (x.type === 'sequence' ? { ...cardOf(x), body: sequenceOut(x) } : {
   ...cardOf(x),
   body: { ...x.body, ...(x.body.kind && { kind: kindId(x.body.kind) }), audio: linkTo(x.body.audio), ...(x.body.slides && { slides: x.body.slides.map((s) => ({ ...s, file: linkTo(s.file) })) }) },
 });
-export const filesOf = (x) => [x.cover, x.body?.audio, x.body?.music, ...(x.body?.slides || []).map((s) => s.file), ...(x.old || [])].filter(Boolean);
+export const filesOf = (x) => [x.cover, x.body?.audio, x.body?.music, ...(x.body?.slides || []).map((s) => s.file), ...ownIn(x.body || {}).map((r) => r.id), ...(x.old || [])].filter(Boolean);
 // The recordings of a practice stay after it is changed, for those who made it theirs with the one it had.
 export function oldFiles(was, body) {
-  if (was.type !== 'practice') return undefined;
-  const now = [body.audio, body.music];
-  return [...new Set([...(was.old || []), was.body.audio, was.body.music])].filter((f) => f && !now.includes(f));
+  if (!['practice', 'sequence'].includes(was.type)) return undefined;
+  const all = (b) => [b.audio, b.music, ...ownIn(b).map((r) => r.id)];
+  const now = all(body);
+  return [...new Set([...(was.old || []), ...all(was.body)])].filter((f) => f && !now.includes(f));
 }
 
 // The order on the shelves. An admin's own order comes first, and until there is one it is by topic, as it was planted.
@@ -251,13 +398,14 @@ export const inOrder = (items) => items.toSorted((a, b) =>
 
 export async function dropFiles(files) {
   for (const f of files) {
-    if (!(await Item.exists({ $or: [{ cover: f }, { 'body.audio': f }, { 'body.music': f }, { 'body.slides.file': f }, { old: f }] }))) await removeFile(f);
+    if (!(await Item.exists({ $or: [{ cover: f }, { 'body.audio': f }, { 'body.music': f }, { 'body.slides.file': f }, { 'body.blocks.steps.voice.id': f }, { 'body.blocks.steps.music.id': f }, { old: f }] }))) await removeFile(f);
   }
 }
-// What was deleted can be brought back for thirty days. Then it goes for good, and its files with it.
+// What was deleted can be brought back for thirty days. Then it goes for good, and its files with it, unless a sequence still has it as a part.
 export const KEEP_DAYS = 30;
 export async function clearGone(now = Date.now()) {
   for (const x of await Item.find({ gone: { $lt: new Date(now - KEEP_DAYS * 864e5) } }).lean()) {
+    if (await Item.exists({ _id: { $ne: x._id }, $or: [{ 'body.made': x._id }, ...['from', 'item', 'voice.item', 'music.item'].map((k) => ({ [`body.blocks.steps.${k}`]: x._id }))] })) continue;
     await Item.deleteOne({ _id: x._id });
     await dropFiles(filesOf(x));
   }

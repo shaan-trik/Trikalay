@@ -30,6 +30,10 @@ export const stepOf = (x) => ({ id: newId(), ...partOf(x) });
 export const seqLength = (seq, settle) => (practicesIn(seq).length ? minutesOf(seq, settle) : 1);
 export const newSequence = (name, parts) => ({ id: newId(), name, blocks: parts.map(blockWith) });
 
+// A whole sequence from Browse as the person's own. What an admin changes in Browse later does not reach it.
+export const sequenceFrom = (x) => ({ id: newId(), from: x.id, name: x.title, blocks: x.body.blocks.map((b) => ({ ...structuredClone(b), id: newId(), steps: b.steps.map((s) => ({ ...structuredClone(s), id: newId() })) })) });
+export const tookFrom = (plan, item) => plan.sequences.find((q) => q.from === item && practicesIn(q).length);
+
 // The person's own practice that holds only this one from the library.
 export const madeFrom = (plan, item) => plan.sequences.find((q) => {
   const parts = practicesIn(q);
@@ -41,7 +45,7 @@ export function aboutPart(st) {
   const by = guideOf(st);
   const out = st.fig === 'sumiran' ? [st.naam] : [];
   if (st.journey) return guided(st) ? 'with the voice' : '';
-  if (by) out.push(by === 'voice' ? 'your recording' : 'guided');
+  if (by) out.push(by === 'voice' && !st.voice.item ? 'your recording' : 'guided');
   else if (st.fast) out.push(`${st.fast.rounds} × ${st.fast.reps} breaths`);
   else if (st.breath) {
     out.push(`${breathsIn(st.breath)} ${st.breath.ratio[1] > 0 ? 'kumbhaks' : 'breaths'}`);

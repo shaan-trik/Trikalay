@@ -185,6 +185,69 @@ it('a changed recording reaches nobody who already has the practice', async () =
   assert.deepEqual(await readdir(media), []);
 });
 
+it('a whole sequence: posted, heard by others, locked with its parts, and whole after its sources go', async () => {
+  const post = (body, extra) => call('boss', 'POST', '/api/admin/items', { area: 'yog', type: 'sequence', title: 'Morning', live: true, body, ...extra });
+  const up = async () => (await call('boss', 'PUT', '/api/admin/files', null, MP3)).body.id;
+  const voice = (await call('boss', 'PUT', '/api/keep/sounds?name=me&sec=300', null, MP3)).body;
+  const [audio, music] = [await up(), await up()];
+  const guided = { area: 'yog', type: 'practice', title: 'Guided', live: true, body: { kind: 'dhyan', audio, sec: 600, music, bed: 'own', care: 'Go slowly' } };
+  const src = (await call('boss', 'POST', '/api/admin/items', guided)).body.id;
+  const breath = { ratio: [4, 16, 8], matra: 1.5, rounds: 12, alternate: true, sets: 1, rest: 30 };
+  const own = { id: 'b', kind: 'timer', name: 'Mine', sec: 300, voice: { id: voice.id, name: 'me', sec: 300 }, secret: 1 };
+  const blocks = [
+    { id: 'x', kind: 'pranayam', ready: 5, steps: [{ id: 'a', kind: 'pranayam', name: 'Nadi Shodhan', breath }] },
+    { id: 'y', name: 'Within', group: true, gap: 20, steps: [own, { id: 'c', kind: 'dhyan', name: 'Guided', from: src, item: src, bed: 'own', music: { id: music, item: src, sec: 9 } }] },
+    { id: 'z', group: true, name: 'Empty', steps: [] },
+  ];
+  assert.equal((await post({ blocks: [blocks[2]] })).status, 400);
+  assert.equal((await post({ blocks: [{ steps: [{ ...own, voice: { ...own.voice, id: audio } }] }] })).status, 400, 'a file that is not the admin\'s own recording');
+  assert.equal((await post({ blocks: [{ steps: [{ kind: 'dhyan', name: 'x', from: src, journey: 'nyas', sec: 900 }] }] })).status, 400);
+  const { id } = (await post({ blocks, of: 'mine1' })).body;
+  const page = (await call('ravi', 'GET', `/api/library/${id}`)).body;
+  assert.deepEqual(page.body.blocks.map((b) => [b.name, b.ready, b.gap, b.steps.length]), [[undefined, 5, undefined, 1], ['Within', undefined, 20, 2]]);
+  const [a, b, c] = page.body.blocks.flatMap((x) => x.steps);
+  assert.deepEqual(a.breath, breath);
+  assert.ok(b.voice.item === id && b.voice.id !== voice.id && !b.secret && !JSON.stringify(page).includes(voice.id));
+  assert.deepEqual([c.item, c.file, c.music.item, page.body.cares], [src, audio, src, ['Go slowly']]);
+  assert.deepEqual(page.parts.map((x) => x.name), ['Nadi Shodhan', 'Mine', 'Guided']);
+  assert.ok(!('of' in page) && !('of' in page.body));
+  assert.equal((await call('boss', 'GET', '/api/library?drafts=1')).body.items.find((x) => x.id === id).of, 'mine1');
+  const sound = (x, f, who = 'ravi') => call(who, 'GET', `/api/library/${x}/sound/${f}`);
+  assert.equal((await sound(id, b.voice.id)).status, 200);
+  await call('boss', 'DELETE', `/api/keep/sounds/${voice.id}`);
+  assert.equal((await fetch(base + (await sound(id, b.voice.id)).body.link)).status, 200, 'it stays when the admin deletes their own');
+
+  // Saved again as it is, nothing is copied twice. Without the recording, those who have it keep it.
+  const put = (body) => call('boss', 'PUT', `/api/admin/items/${id}`, { area: 'yog', type: 'sequence', title: 'Morning', live: true, body });
+  const files = async () => (await readdir(media)).length;
+  const many = await files();
+  assert.equal((await put({ blocks: (await call('boss', 'GET', `/api/admin/items/${id}`)).body.body.blocks })).status, 200);
+  assert.equal((await put({ blocks: page.body.blocks, made: id })).status, 200, 'made from a copy of itself');
+  assert.equal(await files(), many);
+  await put({ blocks: [blocks[0], { steps: [c] }] });
+  assert.equal((await sound(id, b.voice.id)).status, 200);
+
+  // A part that is later kept for Samayans takes the whole with it, also when it is deleted.
+  await call('boss', 'PUT', `/api/admin/items/${src}`, { ...guided, groups: ['sturn'] });
+  const shut = async () => {
+    const all = (await call('ravi', 'GET', '/api/library')).body;
+    assert.deepEqual([all.items.some((x) => x.id === id), all.locked.some((x) => x.id === id)], [false, true]);
+    assert.ok(!('parts' in all.locked.find((x) => x.id === id)));
+    assert.equal((await call('ravi', 'GET', `/api/library/${id}`)).status, 403);
+    assert.equal((await sound(id, b.voice.id)).status, 403);
+  };
+  await shut();
+  assert.deepEqual((await call('boss', 'GET', `/api/admin/items/${id}`)).body.keptBy, ['Guided']);
+  await call('boss', 'DELETE', `/api/admin/items/${src}`);
+  await clearGone(Date.now() + 31 * 864e5);
+  await shut();
+  assert.equal((await sound(src, audio, 'boss')).status, 200, 'its recording is still there');
+  await call('boss', 'DELETE', `/api/admin/items/${id}`);
+  await clearGone(Date.now() + 31 * 864e5);
+  await clearGone(Date.now() + 31 * 864e5);
+  assert.deepEqual(await readdir(media), []);
+});
+
 it('an admin orders a shelf, and drafts are shown only to admins', async () => {
   const yog = async (who = null, q = '') => (await call(who, 'GET', `/api/library${q}`)).body.items.filter((x) => x.area === 'yog');
   const was = (await yog()).map((x) => x.id);

@@ -2,7 +2,7 @@
 // version of the site never touches them, and they open only through a signed address.
 import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { createWriteStream, existsSync } from 'node:fs';
-import { mkdir, rename, rm } from 'node:fs/promises';
+import { copyFile, link, mkdir, rename, rm } from 'node:fs/promises';
 import { userInfo } from 'node:os';
 import path from 'node:path';
 import { Transform } from 'node:stream';
@@ -62,6 +62,18 @@ export async function saveUpload(stream) {
     await rm(temp, { force: true });
     throw err;
   }
+}
+// The same file under a second name, so that either can be deleted without the other. It takes no more room where the disk allows it.
+export async function twinOf(id) {
+  if (!isFile(id)) throw refuse(400, 'That is not a file from this site');
+  const twin = `${randomUUID()}${path.extname(id)}`;
+  const [from, to] = [id, twin].map((x) => path.join(mediaDir(), x));
+  try {
+    await link(from, to).catch(() => copyFile(from, to));
+  } catch {
+    throw refuse(400, 'A recording in it is not here any more. Choose it again, then post it.');
+  }
+  return twin;
 }
 export const removeFile = (id) => (isFile(id) ? rm(path.join(mediaDir(), id), { force: true }) : undefined);
 

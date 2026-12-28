@@ -7,6 +7,7 @@ import { followOf, onlyOf } from '../../../shared/only.js';
 import { mayDrop } from '../../../shared/plans.js';
 import { Dialog } from '../account/ui.jsx';
 import Icon from '../Icon.jsx';
+import { setAdminMode, usePosted } from '../lib/admin.js';
 import { newId } from '../lib/marks.js';
 import { useSession } from '../lib/session.js';
 import { useDrag } from '../ui/Sortable.jsx';
@@ -85,6 +86,7 @@ export default function Practice({ id }) {
     if (!units && was?.id !== into?.id) toast(into ? `${rows[from].st.name} is in ${blockName(into)}` : `${rows[from].st.name} stands by itself`, () => saveSequence(before));
   };
   const { drag, grab, slide, held } = useDrag({ list, onDrop });
+  const posted = usePosted(seq);
   if (s.auth === 'starting' || (s.auth === 'in' && !s.ready && !s.problem)) return <Waiting />;
   if (!seq) return <Navigate to="/yog/customise" replace />;
 
@@ -172,6 +174,11 @@ export default function Practice({ id }) {
     }
     deleteSequences([id], `${seq.name} deleted`);
     return go('/yog/customise');
+  };
+  // An admin gives this one to everyone. The rest is asked in Browse, in admin mode.
+  const toBrowse = (item = 'new') => {
+    setAdminMode(true);
+    go(`/yog/browse?${new URLSearchParams({ edit: item, type: 'sequence', seq: id })}`);
   };
   const only = followOf(plan) === 'sadhana';
   const places = only ? onlyOf(plan).filter((x) => x.seq === id).map((x) => PRAHARS[x.prahar].name) : basePlan(plan.yog, plan.starts).filter((x) => x.seq === id).map((x) => `${PRAHARS[x.prahar].name}, ${clock(x.start)}`);
@@ -275,6 +282,7 @@ export default function Practice({ id }) {
             {parts.length > 0 && <div className="act">
               {places.length ? <Link className="btn main" to={`/sit/seq-${id}`}><Icon name="play" />Sit now</Link> : <button type="button" className="btn main" onClick={() => dayOpen() && setPick(true)}>{addWord}</button>}
               <Link className="btn" to={`/sit/try-${id}`}>Try it</Link>
+              {s.me.admin && <button type="button" className="btn" onClick={() => toBrowse(posted?.id)}><Icon name="up" />{posted ? 'Update it in Browse' : 'Post to Browse'}</button>}
             </div>}
           </>
         )}
@@ -313,6 +321,7 @@ export default function Practice({ id }) {
       {menu && (
         <Dialog title={seq.name} onClose={() => setMenu(false)}>
           <div className="stack">
+            {s.me.admin && posted && parts.length > 0 && <button type="button" className="btn" onClick={() => toBrowse()}>Post it as a new one</button>}
             {parts.length > 0 && <Link className="btn" to={`/sit/seq-${id}`}>Sit now</Link>}
             {parts.length > 0 && <button type="button" className="btn" onClick={() => { setMenu(false); if (dayOpen()) setPick(true); }}>{places.length ? 'Add it to another time' : addWord}</button>}
             <button type="button" className="btn" onClick={() => { const c = copySequence(seq); setMenu(false); go(`/yog/customise/${c.id}`); toast('This is your copy'); }}>Make a copy</button>

@@ -124,7 +124,8 @@ function Strokes({ quick, now, fill }) {
 const SHOWN = 7000; // how long the controls stay after the last touch
 
 // `watch`: only a preview. It plays as it will be, with a playhead, and nothing of it is kept. It holds where to sit.
-function Sitting({ seq: given, entry, care, settle, back, trial, links, watch }) {
+// `ready`: one dharana by itself, which begins with the minutes someone chose for it last. In a sequence each part keeps its own.
+function Sitting({ seq: given, entry, care, settle, back, trial, links, watch, ready, posted }) {
   const go = useNavigate();
   const { key, min, day } = useToday();
   const { plan, days } = useSession();
@@ -139,7 +140,10 @@ function Sitting({ seq: given, entry, care, settle, back, trial, links, watch })
   const [coming, setComing] = useState(false); // begun, and its sounds are on their way
   const run = useRef(null);
   // For a dharana that is a world of its own the minutes and the voice are chosen here, each time.
-  const [mine, setMine] = useState(() => (entry || trial || watch ? {} : Object.fromEntries(practicesIn(given).filter((x) => x.journey).map((x) => [x.id, lastOf(x.journey)]))));
+  const [mine, setMine] = useState(() => {
+    const of = (x) => (ready ? lastOf(x.journey) : posted && lastOf(x.journey).told === false ? { told: false } : {});
+    return Object.fromEntries(practicesIn(given).filter((x) => x.journey).map((x) => [x.id, of(x)]));
+  });
   const [worlds, setWorlds] = useState({}); // by the id of the item, once they are here
   const [near, setNear] = useState(null); // how much of its first sound is here
   const seq = useMemo(() => {
@@ -410,7 +414,7 @@ function Sitting({ seq: given, entry, care, settle, back, trial, links, watch })
     run.current = createSitting(steps, { ...sound, cues: true, files: files.current, worlds: inner, onEnd: finish });
     began.current = (place && day.live?.[entry?.id]?.s) || min;
     setComing(true);
-    if (!entry && !trial && !watch) for (const x of practicesIn(seq)) if (x.journey) keepLast(x.journey, x);
+    if (ready) keepLast(alone.journey, alone);
     try {
       if (!await run.current.begin(place)) return;
       setPhase('on');
@@ -660,6 +664,11 @@ function Sitting({ seq: given, entry, care, settle, back, trial, links, watch })
   );
 }
 
+// What Browse gives, as something to sit: one practice, or a whole sequence with what to take care of in each part of it.
+const whole = (x) => (x.type === 'sequence'
+  ? { seq: { name: x.title, blocks: x.body.blocks }, care: [x.body.care, ...x.body.cares].filter(Boolean).join(' '), posted: true }
+  : { seq: { name: x.title, steps: [stepOf(x)] }, care: x.body.care, ready: !!x.journey });
+
 // /sit/minute, /sit/item-…, /sit/look-… (its preview), /sit/seq-…, /sit/try-…, /sit/day-…
 export default function Sit() {
   const { what } = useParams();
@@ -681,12 +690,12 @@ export default function Sit() {
   else if (what === 'draft') {
     const d = trialOf();
     if (d) found = { ...d, settle: 10, trial: true };
-  } else if (kind === 'item' && item) found = { seq: { name: item.title, steps: [stepOf(item)] }, settle: 10, care: item.body.care, back: `/yog/browse/${id}` };
-  else if (kind === 'look' && item) found = { seq: { name: item.title, steps: [stepOf(item)] }, settle: 0, watch: `/sit/item-${id}`, back: from || `/yog/browse/${id}` };
+  } else if (kind === 'item' && item) found = { ...whole(item), settle: 10, back: `/yog/browse/${id}` };
+  else if (kind === 'look' && item) found = { seq: whole(item).seq, settle: 0, watch: `/sit/item-${id}`, back: from || `/yog/browse/${id}` };
   else if (!waiting && ['seq', 'try', 'day'].includes(kind)) {
     const entry = kind === 'day' ? sitOf(plan, day, id) : null;
     const seq = plan.sequences.find((x) => x.id === (entry ? entry.seq : id));
-    if (seq && practicesIn(seq).length) found = { seq, entry, trial: kind === 'try', settle: plan.settle, back: entry ? '/yog/abhyas' : `/yog/customise/${id}` };
+    if (seq && practicesIn(seq).length) found = { seq, entry, trial: kind === 'try', ready: kind === 'seq' && practicesIn(seq).length === 1 && !!practicesIn(seq)[0].journey, settle: plan.settle, back: entry ? '/yog/abhyas' : `/yog/customise/${id}` };
   }
   useEffect(() => {
     if (found && !fixed) setFixed({ ...found, what });
