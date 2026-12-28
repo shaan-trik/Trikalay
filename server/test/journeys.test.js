@@ -118,9 +118,9 @@ test('a breath with a world of its own keeps its numbers', () => {
   assert.equal(inside({ from, world: 'naag', told: false, fast: { ...NAAG.body.fast, rounds: 9 } }).fast.rounds, 9);
   assert.throws(() => inside({ world: 'naag', fast: NAAG.body.fast }));
 });
-test('Naam Sumiran is open to all, with the voice only for whom an admin opens it', () => {
+test('Naam Sumiran is open to all, with the voice for Samayans, or for admins alone', () => {
   const was = [...STARTER, ...LATER].find((x) => x.title === 'Naam Sumiran');
-  const item = { _id: 'x', ...cleanItem({ ...was, summary: NAAM.summary, body: { kind: 'dhyan', care: '', how: NAAM.how, ...NAAM.body, voiced: SAMAYAN } }) };
+  const item = { _id: 'x', ...cleanItem({ ...was, summary: NAAM.summary, body: { kind: 'dhyan', care: '', how: NAAM.how, ...NAAM.body } }) };
   assert.deepEqual([item.groups, cardOf(item).minutes, cardOf(item).naam, item.body.fig], [[], 20, 'शिव', undefined]);
   const voiced = (person) => [cardFor(item, person).voiced, pageOf(item, person).voiced];
   assert.deepEqual([null, { groups: [] }, { groups: [SAMAYAN] }, { groups: [], admin: true }].map(voiced), [[false, false], [false, false], [true, true], [true, true]]);
