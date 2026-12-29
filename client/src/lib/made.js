@@ -19,8 +19,9 @@ export function tones(RATE, parts, up, len) {
 export function tanpura(n, RATE) {
   const out = new Float32Array(n);
   const beat = n / 8;
-  // Pa, Sa, Sa, low Sa, twice in one loop. The falling overtones give the string its shimmer.
-  [98, 130.81, 131.1, 65.41, 98, 131.1, 130.81, 65.41].forEach((f, k) => {
+  // Pa, Sa, Sa, low Sa, twice in one loop. The falling overtones give the string its shimmer. Both Sa strings are tuned
+  // exactly alike: a hair apart, they beat, and on a phone that beat rattles.
+  [98, 130.81, 130.81, 65.41, 98, 130.81, 130.81, 65.41].forEach((f, k) => {
     const from = Math.round(k * beat);
     const len = Math.min(n, RATE * 9);
     for (let h = 1; h <= 18; h++) {
@@ -44,7 +45,7 @@ export function hum(n, RATE) {
   const out = new Float32Array(n);
   const sec = n / RATE;
   // Every pitch fits a whole number of times into the loop, so the join cannot be heard.
-  for (const [f, v] of [[65.4, 0.34], [65.7, 0.3], [98.1, 0.16], [130.8, 0.14], [131.1, 0.1], [196.2, 0.05]]) {
+  for (const [f, v] of [[65.4, 0.45], [98.1, 0.16], [130.8, 0.17], [196.2, 0.05]]) { // one of each: twins a hair apart beat
     const w = (2 * Math.PI * Math.round(f * sec)) / n;
     for (let i = 0; i < n; i++) out[i] += v * Math.sin(w * i);
   }
