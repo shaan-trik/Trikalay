@@ -11,7 +11,7 @@ try {
 
 export const detail = () => LEVELS[level];
 
-// Give it the length of every frame. It calls `change` when the detail changes.
+// Give it the length of every frame of the screen. It calls `change` when the detail changes.
 export function steady(change) {
   let sum = 0;
   let count = 0;
@@ -41,9 +41,9 @@ export function steady(change) {
     sum = 0;
     count = 0;
     if (before && now > before * 0.9) {
-      // Less detail did not help: the screen itself is slow, as in battery saving. Keep the full figure.
+      // Less detail did not help: the screen itself is slow, as in battery saving. Then one step less is enough.
       settled = true;
-      go(was);
+      go(Math.min(level, was + 1));
       return;
     }
     before = 0;
@@ -53,5 +53,32 @@ export function steady(change) {
     before = now;
     was = level;
     go(Math.min(LEVELS.length - 1, level + (now > SLOW * 4 ? 3 : now > SLOW * 2 ? 2 : 1))); // far behind, so more steps at once
+  };
+}
+
+// Drawing never takes the phone for itself. A picture is drawn thirty times a second on a phone, and on one that needs long
+// for each, it waits as long as it has drawn, so a tap is always answered at once.
+const PHONE = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
+const PACE = PHONE ? 30 : 60; // thirty even pictures look calmer than sixty uneven ones, and cost half the battery
+export const sharpest = PHONE ? 1.5 : 2; // the grains are soft, so more points than this are only work
+export function paced(draw) {
+  let due = 0;
+  let cost = 0;
+  let took = 0; // by the picture that was drawn in the frame before this one
+  let last = 0;
+  return (now) => {
+    if (took) { // the browser may need far longer to show a picture than it took to ask for it
+      const all = now - last > 1000 ? took : Math.max(took, now - last - 17);
+      cost += (Math.min(all, 160) - cost) * 0.2;
+      took = 0;
+      if (cost > 9) due = Math.max(due, now + cost);
+    }
+    last = now;
+    if (now < due - 4) return false;
+    const from = performance.now();
+    draw(now);
+    took = Math.max(0.01, performance.now() - from);
+    due = Math.max(due + 1000 / PACE, now); // even steps, and what was missed is not made up for
+    return true;
   };
 }

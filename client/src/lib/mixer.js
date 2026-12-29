@@ -3,6 +3,8 @@ registerProcessor('take', class extends AudioWorkletProcessor {
   constructor({ processorOptions: { piece } }) {
     super();
     this.piece = piece;
+    this.on = true;
+    this.port.onmessage = () => { this.on = false; };
     this.fresh();
   }
   fresh() {
@@ -19,6 +21,6 @@ registerProcessor('take', class extends AudioWorkletProcessor {
       this.port.postMessage(this.two, this.two.map((x) => x.buffer));
       this.fresh();
     }
-    return true;
+    return this.on;
   }
 });

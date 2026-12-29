@@ -385,8 +385,8 @@ const FIFTHS = w("P, S P S' P' S''");
 // Over other music the practice keeps its air, its bells, its drums and its climbing voice, and gives up its own chords.
 const onlySigns = (V) => ({ rnd: V.rnd, side: (...a) => V.side(...a), glide: (...a) => V.glide(...a), note: (...a) => V.note(...a), to: (n, ...a) => /^(air|singer|bow$|serpent|pow$)/.test(n) && V.to(n, ...a), all() {}, hush() {}, shot: (n, ...a) => n !== 'bass' && V.shot(n, ...a) });
 // The whole sound of one practice. `id` and `design` say which one. `plain`: something else plays behind it, or nothing does.
-// `piece`: the music a sitting is made of. `opening`: the whole sitting begins here.
-export function score(own, steps, zero, { id, design = 0, plain = false, piece = null, opening = false }) {
+// `piece`: the music a sitting is made of.
+export function score(own, steps, zero, { id, design = 0, plain = false, piece = null }) {
   const V = plain ? onlySigns(own) : own;
   const starts = [];
   let sum = 0;
@@ -403,9 +403,7 @@ export function score(own, steps, zero, { id, design = 0, plain = false, piece =
     const at = zero + starts[i];
     const end = at + s.sec;
     if (s.k === 'settle') {
-      if (!i && opening) V.shot('bowl', at, 0.5);
-      V.to('ground', at, at + Math.min(4, s.sec), 0.42);
-      if (s.sec > 4) for (const n of [3, 2, 1]) { V.shot('heart', end - n, 0.5 - n * 0.09); V.shot('beat', end - n, 0.44 - n * 0.06); }
+      V.to('ground', Math.max(at, end - 4), end, 0.42); // all else that is heard here is the same for every practice (lib/sitting.js)
     }
     if (['in', 'hold', 'out', 'empty'].includes(s.k)) calm(V, s, at, { total: s.of, L, held });
     if (s.k === 'fast') {

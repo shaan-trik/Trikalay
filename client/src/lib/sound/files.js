@@ -1,6 +1,6 @@
 // The recorded voices and instruments the sounds of the practices are played on. A practice needs twenty or thirty of
 // them, and opened up they are large, so only those of the practice at hand and of the next one are kept.
-import { decode } from '../beds.js';
+import { decode, fetchOnly } from '../beds.js';
 
 const LINKS = Object.fromEntries(Object.entries(import.meta.glob('../../assets/voices/*.mp3', { eager: true, query: '?url', import: 'default' })).map(([path, link]) => [path.split('/').pop().slice(0, -4), link]));
 const kept = new Map(); // name: { got, buffer }
@@ -15,6 +15,8 @@ function one(name) {
   return kept.get(name).got;
 }
 export const bringVoices = (names) => Promise.all(names.map(one));
+// Only brought to the phone, not opened yet.
+export const fetchVoices = (names) => fetchOnly(names.filter((n) => !kept.has(n)).map((n) => LINKS[n]));
 export const haveVoices = (names) => names.every((n) => kept.get(n)?.buffer);
 export const theseVoices = (names) => Object.fromEntries(names.map((n) => [n, kept.get(n)?.buffer]));
 export function keepOnly(names) {

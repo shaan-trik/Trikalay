@@ -21,6 +21,8 @@ const DOTS = Array.from({ length: N }, (_, i) => {
   const r = Math.sqrt(1 - y * y);
   return { x: Math.cos(i * 2.39996) * r, y, z: Math.sin(i * 2.39996) * r, q: Math.random(), u: Math.random() };
 });
+const STEPS = 20; // of light, too fine to be told apart
+const rows = Array.from({ length: 4 * STEPS }, () => []);
 const mix = (a, b, t) => a + (b - a) * t;
 const blend = (a, b, t) => a.map((v, i) => mix(v, b[i], Math.min(1, t)));
 const rgba = (c, a) => `rgba(${c.map(Math.round)},${a})`;
@@ -126,9 +128,15 @@ export function ball(g) {
       const deep = 0.55 + 0.45 * (p.z * cos - p.x * sin);
       const out = r * (1 + wave * Math.sin(time * 1.3 + p.q * 40));
       const s = 0.7 + 1.5 * p.q * deep;
-      g.fillStyle = rgba(shades[Math.floor(p.q * 4)], 0.16 + 0.75 * deep * p.u);
-      g.fillRect(X + (p.x * cos + p.z * sin) * out - s / 2, y + p.y * out - s / 2, s, s);
+      const row = rows[Math.floor(p.q * 4) * STEPS + Math.min(STEPS - 1, Math.floor(deep * p.u * STEPS))];
+      row.push(X + (p.x * cos + p.z * sin) * out - s / 2, y + p.y * out - s / 2, s);
     }
+    rows.forEach((row, i) => {
+      if (!row.length) return;
+      g.fillStyle = rgba(shades[Math.floor(i / STEPS)], 0.16 + (0.75 * ((i % STEPS) + 0.5)) / STEPS);
+      for (let j = 0; j < row.length; j += 3) g.fillRect(row[j], row[j + 1], row[j + 2], row[j + 2]);
+      row.length = 0;
+    });
     // The breath itself: it comes in from one side and leaves by the other. With both nostrils, on both sides.
     if (k === 'in' || k === 'out') {
       const shown = Math.min(1, f * 6) * (1 - ease(Math.min(1, Math.max(0, (f - 0.85) / 0.15))));
