@@ -681,6 +681,10 @@ dialog .room { margin: 16px 0 4px; font-size: 14.5px; }
 .then b { color: #fff; }
 .tools { width: 100%; display: grid; justify-items: center; gap: 14px; animation: dissolve .35s ease; }
 .tools > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+@media (max-width: 480px), (orientation: landscape) and (max-height: 560px) {
+  .tools > div { gap: 8px; }
+  .tools .btn { padding-inline: 11px; gap: 6px; font-size: 14.5px; }
+}
 .sit-hint { color: var(--soft); font-size: 15px; pointer-events: none; animation: hint 9s both; }
 .ball { animation: dissolve 1.2s ease; }
 .ball-top { display: flex; justify-content: space-between; gap: 20px; padding-top: 14px; font-size: 15px; color: var(--soft); font-variant-numeric: tabular-nums; }
@@ -732,7 +736,7 @@ dialog .room { margin: 16px 0 4px; font-size: 14.5px; }
 .is-journey .ball-word p { font-size: clamp(24px, 6.4vw, 34px); }
 .is-journey .ball-word small { max-width: 34em; min-height: 3em; font-size: 16px; }
 .is-journey .ball-word .place { font-size: 15px; color: var(--soft); }
-.is-journey:has(.tools) .ball-word { bottom: calc(210px + var(--sb)); }
+.is-journey:has(.tools) .ball-word { bottom: calc(var(--foot) + 12px); }
 .is-journey:has(.tools) .ball-word small { display: none; }
 /* A preview: the practice as it will be, with a playhead under it */
 .watch { position: fixed; inset: auto 0 0; z-index: 1; display: grid; justify-items: center; gap: 10px; padding: 40px var(--gutter) calc(20px + var(--sb)); background: linear-gradient(transparent, #07080ae0 26%); }
@@ -778,7 +782,7 @@ dialog .room { margin: 16px 0 4px; font-size: 14.5px; }
 .minutes span b { color: #fff; margin-left: 6px; font-variant-numeric: tabular-nums; }
 
 @media (orientation: landscape) and (max-height: 560px) {
-  .ball-word { inset: 72px 0 52px 50%; align-content: center; gap: 8px; }
+  .ball-word { inset: 86px 0 calc(var(--foot, 42px) + 10px) 50%; align-content: center; gap: 8px; }
   .ball-word p { font-size: 30px; }
   .ball-foot { left: 50%; padding-bottom: 14px; }
   .tally ~ :is(small, .breathbeads) { display: none; }
@@ -793,16 +797,14 @@ dialog .room { margin: 16px 0 4px; font-size: 14.5px; }
   .ball-word { gap: 9px; }
   :is(.nadis, .strokes) ~ :is(.breathbeads, small) { display: none; }
 }
-/* The controls need the room of what stands above them */
-@media (max-height: 980px) {
-  .sit:has(.nadis, .strokes):has(.tools) :is(.breathbeads, .place, .tally ~ small) { display: none; }
-}
-@media (max-height: 800px) {
-  .sit:has(.tools) .nadis { display: none; }
-}
-@media (max-height: 720px) {
-  .sit:has(.strokes):has(.tools) .tally { display: none; }
-}
+/* When the words need room (useFit in Sit.jsx), what is said twice goes first, and where one is stays longest */
+[data-fit] { translate: 0 var(--lift, 0px); transition: translate .35s ease; }
+[data-fit]:not([data-fit='0']) small:empty,
+[data-fit]:is([data-fit='2'], [data-fit='3'], [data-fit='4'], [data-fit='5']) .breathbeads,
+[data-fit]:is([data-fit='3'], [data-fit='4'], [data-fit='5']) small,
+[data-fit]:is([data-fit='4'], [data-fit='5']) :is(.nadis, .tally ~ .place),
+[data-fit='5'] .strokes ~ .tally { display: none; }
+.sit [data-fit='5'] > div:first-child p { font-size: 24px; }
 
 /* Charya */
 .core > p:first-child { color: var(--accent); font-weight: 700; }
