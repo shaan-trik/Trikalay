@@ -13,6 +13,7 @@ import { JOURNEYS } from '../../shared/journeys.js';
 
 let server, base, media, dist;
 const real = { ...FILES };
+Object.keys(RECORDED).forEach((k) => delete RECORDED[k]); // the real recordings are not here
 const sha = (b) => createHash('sha256').update(b).digest('hex');
 const HELD = { 'index.js': Buffer.from('export const a = 1;'), 'a/one.mp3': Buffer.from('ID3 one'), 'v/word.mp3': Buffer.from('ID3 word'), 'voice.json': Buffer.from('{}') };
 const BODY = { 'bodies/index.js': Buffer.from('export const b = 2;'), 'bodies/s/ka.mp3': Buffer.from('ID3 ka'), 'bodies/v/word.mp3': Buffer.from('ID3 other') };
@@ -71,8 +72,6 @@ test('a finished recording comes in pieces, plays from any byte, and keeps the v
   const PIECE = 3 * 1024 * 1024;
   const sound = Buffer.alloc(PIECE + 1000, 'ab1');
   const told = Buffer.from('ID3 with the voice');
-  const real = { ...RECORDED };
-  Object.keys(RECORDED).forEach((k) => delete RECORDED[k]);
   const parts = [sound.subarray(0, PIECE), sound.subarray(PIECE)];
   Object.assign(RECORDED, { 'poojan-13-0': [sound.length, ...parts.map(sha)], 'poojan-13-1': [told.length, sha(told)] });
   const at = (name, b, headers = {}) => fetch(`${base}${b}${name}`, { headers });
@@ -101,7 +100,6 @@ test('a finished recording comes in pieces, plays from any byte, and keeps the v
   assert.equal((await at('poojan-13-1', recordingBase(true))).status, 200);
   assert.equal((await at('constructor', recordingBase(true))).status, 404);
   Object.keys(RECORDED).forEach((k) => delete RECORDED[k]);
-  Object.assign(RECORDED, real);
 });
 test('new ones on their way leave those that are here open, and have a folder and a voice lock of their own', async () => {
   for (const [k, b] of Object.entries(BODY)) FILES[k] = sha(b);
