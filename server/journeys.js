@@ -91,11 +91,7 @@ export function recordingBase(told) {
   return `/media/recording/${exp}/${signed(`recording:${scope}`, exp)}/${scope}/`;
 }
 export const journeyMarks = (told, id) => Object.fromEntries(inPack(packOf(id)).filter((f) => told || !TOLD.test(f)).map((f) => [f.slice(packOf(id).length), FILES[f].slice(0, 16)]));
-// `#small` tells that a small copy of it lies beside it, for the places where it is shown small.
-export function coverOfJourney(id) {
-  const has = (f) => FILES[`${packOf(id)}covers/${id}${f}.webp`];
-  return has('') ? `${journeyBase(false, id)}covers/${id}.webp${has('-small') ? '#small' : ''}` : null;
-}
+export const coverOfJourney = (id) => (FILES[`${packOf(id)}covers/${id}.webp`] ? `${journeyBase(false, id)}covers/${id}.webp` : null);
 
 export async function serveJourney(req, res) {
   const { exp, sig, scope } = req.params;

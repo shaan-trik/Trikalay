@@ -99,8 +99,8 @@ export function What({ st, set, find, lib }) {
     delete b.empty;
     delete b.by;
     if (n === 'even') return set({ name: 'Even breath', breath: { ...b, ratio: [4, 0, 4], matra: 1, alternate: false, rounds: 24, sets: 1 } });
-    if (n === 'Matra-baddha') set({ name: n, breath: { ...b, ratio, matra: 1, alternate: false, rounds: 2, sets: 1 } });
-    else set({ name: n, breath: { ...b, ratio, matra: 1, alternate: true, ...(st.name === 'Matra-baddha' && { rounds: 12, sets: 1 }) } });
+    if (n === 'Matrika-baddha') set({ name: n, breath: { ...b, ratio, matra: 1, alternate: false, rounds: 2, sets: 1 } });
+    else set({ name: n, breath: { ...b, ratio, matra: 1, alternate: true, ...(st.name === 'Matrika-baddha' && { rounds: 12, sets: 1 }) } });
   };
   return (
     <>
@@ -123,7 +123,7 @@ export function What({ st, set, find, lib }) {
   );
 }
 
-const calmOf = (b) => (b.ratio[1] === 0 ? 'even' : b.alternate ? 'Nadi Shodhan' : 'Matra-baddha');
+const calmOf = (b) => (b.ratio[1] === 0 ? 'even' : b.alternate ? 'Nadi Shodhan' : 'Matrika-baddha');
 const splits = (n, most, each) => partsOf(n, most).map((d) => ({ id: d, name: d === 1 ? 'In one go' : `${d} sets of ${each(d)}` }));
 
 // The way back to the length it came with, for whoever has changed it.
