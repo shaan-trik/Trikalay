@@ -515,6 +515,7 @@ function Sitting({ seq: given, entry, care, settle, back, trial, links, watch, r
   const next = s && parts[s.step + 1];
   const said = s && ending(now.m, phase === 'closing' ? '' : told[1] || s.name);
   const wait = s && phase !== 'closing' && ['settle', 'rest'].includes(s.k);
+  const lap = s && phase !== 'closing' && !inner[s.step] && (s.k === 'round' || (s.k === 'sit' && s.of > 1)); // a round of yoga counts down to its own end
   const inBall = s && !said && !inner[s.step] && now.m.kind === 'pranayam'; // the seconds stand in the ball, and under every other figure
   const ends = now && clock((((min + Math.round((total - now.t) / 60)) % 1440) + 1440) % 1440);
   // Will it fit, if it begins now? And while it is paused, how much time is there?
@@ -612,7 +613,7 @@ function Sitting({ seq: given, entry, care, settle, back, trial, links, watch, r
               <p>{still ? 'Paused' : said ? said[0] : told[0]}</p>
               <small>{!still && (now.waiting ? 'The recording is still loading' : said ? said[1] : told[1])}</small>
             </div>}
-            {wait && !inBall && <p className="ball-wait" aria-hidden="true">{count(now.left)}</p>}
+            {((wait && !inBall) || (lap && !said)) && <p className="ball-wait" key={lap ? `lap${now.breath}` : 'wait'} role={lap ? 'timer' : undefined} aria-hidden={!lap || undefined} aria-label={lap ? 'Left in this round' : undefined}>{count(now.left)}</p>}
             {phase !== 'closing' && !said && (
               <>
                 {now.moment?.n && <p className="tally">Breath <b>{now.moment.n}</b> of {now.moment.of}</p>}
@@ -646,7 +647,7 @@ function Sitting({ seq: given, entry, care, settle, back, trial, links, watch, r
       {shut && phase === 'on' && <button className="eyes" onClick={() => setShut(false)}>Tap to open your eyes</button>}
       {watch && (
         <div className="watch">
-          {phase === 'before' && <div className="sit-top"><div className="ball-top"><p><b>{seq.name}</b>Preview</p><Link className="icon-btn" to={back} aria-label="Close the preview"><Icon name="close" /></Link></div></div>}
+          {['before', 'after'].includes(phase) && <div className="sit-top"><div className="ball-top"><p><b>{seq.name}</b>Preview</p><Link className="icon-btn" to={back} aria-label="Close the preview"><Icon name="close" /></Link></div></div>}
           {phase === 'after' && <Ended name={seq.name} />}
           {problem && <p className="problem" role="alert">{problem}</p>}
           <Playhead
@@ -662,7 +663,7 @@ function Sitting({ seq: given, entry, care, settle, back, trial, links, watch, r
             onGo={phase === 'before' ? null : goTo}
           />
           {voices.length > 0 && <Pick label="" value={voices.some(guided) ? 'told' : 'sound'} options={VOICE} onPick={speak} />}
-          <div className="act"><Link className="btn main" to={watch}><Icon name="play" />Sit now, {long(Math.round(total / 60) * 60 || total)}</Link>{loud}</div>
+          <div className="act"><Link className="btn main" to={watch}><Icon name="play" />Sit now, {long(Math.round(total / 60) * 60 || total)}</Link>{phase === 'after' ? <Link className="btn" to={back}>Go back</Link> : loud}</div>
         </div>
       )}
       {phase === 'after' && !watch && (
