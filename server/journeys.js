@@ -84,7 +84,12 @@ export function journeyBase(told, id) {
   const scope = told ? 'told' : 'sound';
   return `/media/journey/${exp}/${signed(`journey:${scope}`, exp)}/${scope}/${packOf(id)}`;
 }
-export const recordingBase = (told) => journeyBase(told, 'poojan').replace('/journey/', '/recording/');
+// Signed on its own: the address of a cover is seen by everyone, and must not open a recording.
+export function recordingBase(told) {
+  const exp = untilWhen();
+  const scope = told ? 'told' : 'sound';
+  return `/media/recording/${exp}/${signed(`recording:${scope}`, exp)}/${scope}/`;
+}
 export const journeyMarks = (told, id) => Object.fromEntries(inPack(packOf(id)).filter((f) => told || !TOLD.test(f)).map((f) => [f.slice(packOf(id).length), FILES[f].slice(0, 16)]));
 export const coverOfJourney = (id) => (FILES[`${packOf(id)}covers/${id}.webp`] ? `${journeyBase(false, id)}covers/${id}.webp` : null);
 
@@ -104,7 +109,7 @@ const PIECE = 3 * 1024 * 1024; // every piece but the last is this long
 export async function serveRecording(req, res) {
   const { exp, sig, scope, name } = req.params;
   if (!Object.hasOwn(RECORDED, name)) return res.sendStatus(404);
-  if (!sameSign(sig, `journey:${scope}`, exp) || Number(exp) < Date.now() / 1000 || (name.endsWith('-1') && scope !== 'told')) return res.sendStatus(403);
+  if (!sameSign(sig, `recording:${scope}`, exp) || Number(exp) < Date.now() / 1000 || (name.endsWith('-1') && scope !== 'told')) return res.sendStatus(403);
   await pending();
   if (!heard.has(name)) return res.sendStatus(404);
   const [size, ...pieces] = RECORDED[name];
