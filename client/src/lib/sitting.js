@@ -5,7 +5,6 @@ import { ahead as mixedAhead } from './ahead.js';
 import { airy, bell, knock, readyBells } from './bells.js';
 import { CLOSE, STROKE, bringCues, cueOf } from './cues.js';
 import { guard } from './guard.js';
-import { soundRate } from './rate.js';
 import { bringVoices, fetchVoices, haveVoices, keepOnly, theseVoices } from './sound/files.js';
 import { isPiece, isPieceOf, levelOf, needsOf, needsOfPiece, pieceLevel, playPiece, score } from './sound/score.js';
 import { voices } from './sound/voices.js';
@@ -650,7 +649,9 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone = true,
     // Gives false if it was closed before it could begin.
     async begin(from = 0) {
       // Room to breathe for the sound card: this is not a game, so a steady sound matters more than an instant one.
-      ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 0.2, sampleRate: soundRate() });
+      // The phone picks its own rate and as much room as it wants, and works out sound in larger pieces at a time. The way
+      // that was here before (a fixed rate and a fixed 0.2 s) buzzed on a real phone, and this way did not (the /listen page).
+      ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'playback', renderSizeHint: 512 });
       master = ctx.createGain();
       master.gain.value = vol;
       gate = ctx.createGain();
