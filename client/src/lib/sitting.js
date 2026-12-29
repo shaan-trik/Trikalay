@@ -746,7 +746,9 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone = true,
     // `held`: a moment to look at while the playhead is being moved. What sounds stays where it is.
     now(held) {
       // What is seen waits for what is heard, as wireless earphones play a little late.
-      late += (Math.min(0.5, ctx?.outputLatency || 0) - late) * 0.03;
+      // A recording needs none of it: its player already tells the very second that is heard, and the clock follows that.
+      const behindIt = units[voiceStep]?.recording ? 0 : Math.min(0.5, ctx?.outputLatency || 0);
+      late += (behindIt - late) * 0.03;
       const t = held ?? Math.min(total, Math.max(0, even() - zero - late));
       const i = indexAt(t);
       return { i, step: steps[i], into: t - starts[i], left: starts[i] + steps[i].sec - t, t, waiting: !!stalled };
