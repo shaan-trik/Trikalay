@@ -4,6 +4,7 @@ import { isBed, readyBed, startBed } from './beds.js';
 import { ahead as mixedAhead } from './ahead.js';
 import { airy, bell, knock, readyBells } from './bells.js';
 import { CLOSE, STROKE, bringCues, cueOf } from './cues.js';
+import { guard } from './guard.js';
 import { soundRate } from './rate.js';
 import { bringVoices, fetchVoices, haveVoices, keepOnly, theseVoices } from './sound/files.js';
 import { isPiece, isPieceOf, levelOf, needsOf, needsOfPiece, pieceLevel, playPiece, score } from './sound/score.js';
@@ -653,12 +654,10 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone = true,
       master = ctx.createGain();
       master.gain.value = vol;
       gate = ctx.createGain();
-      // Music, bells and breath together may pass full volume, which would crackle. This holds them just under it.
-      const roof = ctx.createDynamicsCompressor();
-      for (const [k, v] of [['threshold', -3], ['knee', 0], ['ratio', 20], ['attack', 0.002], ['release', 0.15]]) roof[k].value = v;
-      const even = ctx.createGain();
-      even.gain.value = 0.82; // the browser lifts what passes through a compressor
-      master.connect(gate).connect(roof).connect(even).connect(ctx.destination);
+      // Deep swells are held back so a phone's speaker cannot rattle, and all of it stays just under full volume (lib/guard.js).
+      const kept = guard(ctx);
+      master.connect(gate).connect(kept.input);
+      kept.output.connect(ctx.destination);
       out = open();
       if (tone) {
         drone = ctx.createGain();
@@ -667,7 +666,8 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone = true,
         soft.type = 'lowpass';
         soft.frequency.value = 420;
         drone.connect(soft).connect(master);
-        for (const [f, v] of [[87.31, 0.5], [87.62, 0.5], [130.81, 0.34], [174.61, 0.2], [174.95, 0.2]]) {
+        // One string for each note: two a hair apart beat against each other every few seconds, and on a phone that beat rattles.
+        for (const [f, v] of [[87.31, 0.71], [130.81, 0.34], [174.61, 0.28]]) {
           const o = ctx.createOscillator();
           const g = ctx.createGain();
           o.type = 'triangle';

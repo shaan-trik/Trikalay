@@ -16,16 +16,17 @@ const LANES = 3;
 const SLOW = 1.6; // seconds mixed in one second
 const WEAK = 1.2; // from here on the hall is made smaller and the places simpler, as sound without a gap matters more
 const KEY = 'trikalay.weak'; // known from the last time, so the next sitting begins right
+const FOR = 3 * 24 * 3600 * 1000; // only for a few days: a phone that was busy once gets its full sound back
 let weak = false;
 try {
-  weak = localStorage.getItem(KEY) === '1';
+  weak = Date.now() - Number(localStorage.getItem(KEY)) < FOR; // an old mark, a plain 1, has run out
 } catch {
   /* it is found out again */
 }
 function isWeak() {
   weak = true;
   try {
-    localStorage.setItem(KEY, '1');
+    localStorage.setItem(KEY, String(Date.now()));
   } catch {
     /* it is found out again */
   }
