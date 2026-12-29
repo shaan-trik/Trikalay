@@ -22,7 +22,7 @@ import { bring } from './beds.js';
 const FILES = { arrive, begin, clear, hammer, heart, home, land, pour, spark, step1, step2, step3, step4, stop, throw: throwOut, turn };
 const here = new Map();
 // Bring them all before the sitting begins. One that is late or missing leaves its place to a plain bell.
-export const bringCues = () => Promise.all(Object.entries(FILES).map(([name, link]) => bring(link).then((buffer) => here.set(name, buffer), () => {})));
+export const bringCues = (names = Object.keys(FILES)) => Promise.all(names.map((name) => [name, FILES[name]]).map(([name, link]) => bring(link).then((buffer) => here.set(name, buffer), () => {})));
 export const cueOf = (name) => here.get(name);
 
 // The stroke of each fast breath, and what closes its round.

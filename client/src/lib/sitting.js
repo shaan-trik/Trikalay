@@ -22,6 +22,7 @@ const PIECE = 0.7; // the same for one of our pieces
 const TAIL = 14; // how long the end of a practice rings
 const BRING_WORLD = 45000; // a world of its own is much larger, and it is nothing without its sound
 const BRING = 8000; // how long a sitting waits for its sounds before it begins with plain ones
+const SOON = 2000; // and when it begins with a quiet time, in which the rest of them can still arrive
 const FRONT = 1.15; // bells and breath, over the background
 const DRONE = 0.11;
 const SIDE = { left: -0.75, right: 0.75 }; // where the breath is heard, with earphones
@@ -56,6 +57,7 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone = true,
     const kind = u.steps.some((s) => s.k === 'in') ? 'breath' : u.steps.some((s) => s.k === 'fast') ? 'fast' : null;
     u.world = worlds[u.steps[0].step] || null;
     u.recording = u.world?.recording; // it plays as a voice does, and the clock follows it
+    u.player = u.recording && u.world.player;
     if (u.recording) Object.assign(u, { voice: u.recording, bed: 'silence', world: null });
     u.designed = !u.voice && !u.steps[0].journey && (!kind || breath === 'full');
     if (u.bed === 'made' && !u.designed) u.bed = calmBed({ [kind]: true });
@@ -347,8 +349,12 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone = true,
     }
     if (u.live === undefined) {
       if (u.designed && haveVoices(needed(u))) openUnit(u, i);
+      else if (u.designed && s.k === 'settle') return soundsOf(i); // its voices still come in, and the practice itself opens with them
       else u.live = null;
       u.plain = !u.live;
+    } else if (u.plain && u.designed && !u.itself && ['in', 'fast'].includes(s.k) && haveVoices(needed(u))) {
+      openUnit(u, i); // they came late, so it goes on with them from this breath
+      u.plain = false;
     }
     if (u.plain) return soundsOf(i);
     if (tick && BREATH.includes(s.k)) for (let n = 1; n < s.sec; n++) ring(zero + starts[i] + n, 880, 0.022, 0.12);
@@ -569,11 +575,17 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone = true,
     total,
     // Made while the person still reads the card, so nothing has to be worked out in the middle of a breath.
     prepare() {
+      // A dharana has every sound of its own. Only a quiet time before it needs a few of ours.
+      if (steps.every((x) => x.journey)) {
+        if (steps.some((x) => x.k === 'settle')) bringCues(['arrive', 'heart']);
+        return;
+      }
       airy();
-      bringCues();
       for (const [f, len] of [[174.6, 6], [174.6, 8], [220, 5], [392, 1.6], [523.25, 1.6], [523.25, 2.4], [784, 0.3], [349.23, 2], [261.63, 1.6]]) bell(f, len);
       for (const u of units) if (!u.music && isBed(u.bed)) readyBed(u.bed);
       stock(0);
+      // Its own voices come first. The short sounds only stand in for one that is late.
+      Promise.race([bringVoices(needed(units[0])).catch(() => {}), new Promise((go) => setTimeout(go, BRING))]).then(() => bringCues());
     },
     // `from`: seconds into the sitting, when someone comes back to one they had left.
     // Gives false if it was closed before it could begin.
@@ -608,8 +620,7 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone = true,
         }
       }
       // A phone lets a sound file play later only if it was touched inside the tap.
-      const touch = (src) => {
-        const el = new Audio(src);
+      const touch = (src, el = new Audio(src)) => {
         el.volume = vol;
         el.muted = true;
         el.play().then(() => {
@@ -620,7 +631,7 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone = true,
       };
       const said = units.find((u) => u.voice);
       if (said) {
-        voice = touch(said.voice);
+        voice = touch(said.voice, said.player?.() || undefined);
         voice.preload = 'auto';
         voice.addEventListener('waiting', wait);
         for (const e of ['playing', 'ended']) voice.addEventListener(e, carryOn);
@@ -639,7 +650,7 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone = true,
       await ctx.resume();
       const step = steps[indexAt(from)].step;
       stock(step);
-      await Promise.race([bringVoices(needed(units[step])).catch(() => {}), new Promise((go) => setTimeout(go, BRING))]);
+      await Promise.race([bringVoices(needed(units[step])).catch(() => {}), new Promise((go) => setTimeout(go, steps[indexAt(from)].k === 'settle' && steps[indexAt(from)].sec >= 8 ? SOON : BRING))]);
       const w = units[step].world;
       const join = Math.max(0, from - units[step].from);
       const warm = w && w.warm(ctx, join);

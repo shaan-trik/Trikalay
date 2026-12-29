@@ -9,7 +9,7 @@ import { leftOf, onlyParts, partIds, satTo } from '../../../shared/some.js';
 import { JOURNEYS, guided, insideOf, leastOf, limitsOf, nearest } from '../../../shared/journeys.js';
 import { hasNaam } from '../../../shared/ready.js';
 import Icon from '../Icon.jsx';
-import { keepLast, lastOf, openJourney } from '../lib/journey.js';
+import { dropEarly, keepLast, lastOf, openJourney } from '../lib/journey.js';
 import { maySleep, stayAwake } from '../lib/awake.js';
 import { linksOfSounds } from '../lib/sounds.js';
 import { useItem } from '../lib/library.js';
@@ -243,7 +243,9 @@ function Sitting({ seq: given, entry, care, settle, back, trial, links, watch, r
   const away = asked.some((x) => !worlds[x]); // something is still on its way
   const bringWorlds = () => {
     setProblem('');
-    Promise.all(asked.map(async (x) => [x, await openJourney(x)])).then((all2) => setWorlds(Object.fromEntries(all2)), (err) => {
+    const head = steps.find((x) => x.journey && x.k !== 'settle');
+    const want = head && { ...head.journey, sec: head.sec, from: left ? Math.max(0, left.at - steps.slice(0, steps.indexOf(head)).reduce((a, x) => a + x.sec, 0)) : 0 };
+    Promise.all(asked.map(async (x) => [x, await openJourney(x, x === want?.item ? want : null)])).then((all2) => setWorlds(Object.fromEntries(all2)), (err) => {
       setProblem(err.status === 403 ? 'This practice is kept for S-Turn Samayans.' : 'This practice did not arrive. Check your internet and try again.');
     });
   };
@@ -254,7 +256,7 @@ function Sitting({ seq: given, entry, care, settle, back, trial, links, watch, r
     let on = true;
     const t = setTimeout(async () => {
       try {
-        for (const w of all2) await w.first(w === all2[0] && left ? Math.max(0, left.at - steps[0].sec) : 0, (u) => on && w === all2[0] && setNear(u));
+        for (const w of all2) await w.first(w === all2[0] && left ? Math.max(0, left.at - steps[0].sec) : 0, (u) => on && w === all2[0] && setNear(u), w === all2[0]);
       } catch {
         if (on) setNear(null); // it is asked for once more in Begin
       }
@@ -287,7 +289,10 @@ function Sitting({ seq: given, entry, care, settle, back, trial, links, watch, r
       },
       () => setProblem('The audio of this practice could not be opened. Check your internet, or begin with bells alone.'),
     );
-    return () => run.current?.close();
+    return () => {
+      run.current?.close();
+      dropEarly();
+    };
   }, []);
 
   // The screen stays on while a sitting runs. It is asked for in the tap that starts it.
