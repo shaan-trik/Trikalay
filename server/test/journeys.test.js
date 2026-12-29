@@ -96,7 +96,7 @@ test('a finished recording comes in pieces, plays from any byte, and keeps the v
   }
   assert.equal((await at('poojan-13-0', recordingBase(false), { range: 'bytes=99999999-' })).status, 416);
   assert.equal((await at('poojan-13-1', recordingBase(false))).status, 403);
-  assert.equal((await at('poojan-13-0', journeyBase(false).replace('/journey/', '/recording/'))).status, 403, 'the address of a cover does not open it');
+  assert.equal((await at('poojan-13-0', journeyBase(false).replace('/journey/', '/recording/').replace(/@[0-9a-f]{12}\//, ''))).status, 403, 'the address of a cover does not open it');
   assert.equal((await at('poojan-13-1', recordingBase(false).replace('/sound/', '/told/'))).status, 403);
   assert.equal((await at('poojan-13-1', recordingBase(true))).status, 200);
   assert.equal((await at('constructor', recordingBase(true))).status, 404);
@@ -111,6 +111,8 @@ test('new ones on their way leave those that are here open, and have a folder an
   assert.equal((await missing('nyas')).length, 0);
   const read = async (b, f) => (await fetch(base + b + f)).status;
   assert.equal(await read(journeyBase(false, 'nyas'), 'index.js'), 200);
+  assert.match(journeyBase(false, 'nyas'), /\/@[0-9a-f]{12}\/bodies\/$/, 'the address holds the marks of its pack, so a new pack is never taken from an old memory');
+  assert.notEqual(journeyBase(false, 'nyas').split('@')[1], journeyBase(false, 'naag').split('@')[1]);
   assert.equal(await read(journeyBase(false, 'nyas'), 's/ka.mp3'), 200, 'the aksharas are chanted without the voice too');
   assert.equal(await read(journeyBase(false, 'nyas'), 'v/word.mp3'), 403);
   assert.equal(await read(journeyBase(true, 'nyas'), 'v/word.mp3'), 200);
