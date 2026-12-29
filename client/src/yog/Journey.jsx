@@ -20,6 +20,7 @@ export default function Journey({ look, world, from, resting }) {
     const scene = now.current.world.scene(el);
     scene.low = 0.17;
     let frame = 0;
+    let dark = 0;
     let last = 0;
     let draw = scene;
     let of = now.current.world;
@@ -34,6 +35,8 @@ export default function Journey({ look, world, from, resting }) {
       last = ms;
       const x = now.current;
       if (x.world !== of) draw = scene.with((of = x.world)); // other minutes: the same picture, laid out anew
+      const dim = look.current.dim || 0; // it goes dark with the last of its sound
+      if (dim !== dark) el.style.opacity = 1 - (dark = dim);
       draw.draw(x.resting ? x.world.poster : Math.max(0, (look.current.t || 0) - x.from), ms / 1000);
       frame = document.hidden ? 0 : requestAnimationFrame(loop);
       if (!frame) last = 0;

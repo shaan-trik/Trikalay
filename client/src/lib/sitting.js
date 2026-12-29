@@ -391,17 +391,28 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone = true,
     }
     if (!voice) return;
     if (!on || !u.voice) {
+      if (voiceStep >= 0 && ringOut(t, u)) return;
       if (voiceStep >= 0) voice.pause();
       voiceStep = -1;
       return;
     }
     if (voiceStep !== step) {
       voiceStep = step;
+      voice.volume = vol;
       if (!voice.src.endsWith(u.voice)) voice.src = u.voice;
       voice.currentTime = t - u.from;
     }
     if (voice.paused && !voice.ended && !paused) voice.play().catch(() => {});
     follow(u);
+  }
+  // A recording may be longer than its practice: after the last word only its sound is left, and it fades slowly.
+  // It rings to its end when nothing follows, and otherwise into the quiet before the next practice.
+  function ringOut(t, next) {
+    const was = units[voiceStep];
+    if (!was.recording || voice.paused || voice.ended || voice.error || (next && t >= next.from)) return false;
+    const room = next ? next.from - was.to : 0;
+    if (next) voice.volume = vol * Math.min(1, Math.max(0, (next.from - t - 0.4) / Math.min(6, room * 0.7)));
+    return true;
   }
   // What plays behind one practice: it fades in, and it fades out when the practice ends.
   function play(u) {
@@ -495,7 +506,7 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone = true,
   }
   // A recording that is still coming in holds the whole sitting, so voice, bells and breath stay together.
   function wait() {
-    if (paused || ended || stalled || voiceStep < 0) return;
+    if (paused || ended || stalled || voiceStep < 0 || elapsed() >= units[voiceStep].to) return;
     stalled = setTimeout(units[voiceStep].recording ? again : carryOn, PATIENCE);
     still();
   }
@@ -541,6 +552,7 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone = true,
     later = [];
     units.forEach((u) => shutUnit(u, true));
     out = open();
+    if (voiceStep >= 0) voice.pause();
     voiceStep = -1;
   }
   function work() {
@@ -680,6 +692,8 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone = true,
       return true;
     },
     at: elapsed,
+    // After the end: the seconds its recording still rings.
+    rest: () => (ended && voiceStep >= 0 && !voice.ended && !voice.error && voice.duration - voice.currentTime) || 0,
     // `held`: a moment to look at while the playhead is being moved. What sounds stays where it is.
     now(held) {
       // What is seen waits for what is heard, as wireless earphones play a little late.
