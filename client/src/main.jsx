@@ -4,7 +4,7 @@ import { BrowserRouter } from 'react-router';
 import '@fontsource-variable/manrope';
 import '@fontsource-variable/newsreader';
 import '@fontsource-variable/newsreader/wght-italic.css';
-import '@fontsource/tiro-devanagari-sanskrit/devanagari-400.css';
+import './fonts/devanagari.css';
 import './styles.css';
 import App from './App.jsx';
 

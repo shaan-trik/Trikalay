@@ -14,15 +14,6 @@ import { useAdminMode } from './lib/admin.js';
 import { useGet } from './lib/library.js';
 import { holdsBefore, renewParts } from './yog/sequences.js';
 import { Toasts, Waiting } from './ui/bits.jsx';
-import { GyanAbhyas, GyanCustomise } from './gyan/Gyan.jsx';
-import GyanBrowse from './gyan/Browse.jsx';
-import GyanItem from './gyan/Item.jsx';
-import YogAbhyas from './yog/Abhyas.jsx';
-import { YogBrowse, YogItem } from './yog/Browse.jsx';
-import { CharyaAbhyas, CharyaCustomise } from './charya/Charya.jsx';
-import { CharyaBrowse, CharyaItem } from './charya/Browse.jsx';
-import Sankalp from './sankalp/Sankalp.jsx';
-import Track from './track/Track.jsx';
 
 // These pages come after the first one is on the screen, one by one, so opening them later never waits for the internet.
 const pages = [];
@@ -37,6 +28,21 @@ async function fetchPages() {
   }
 }
 
+// Each tab's pages come in their own small files, so the first screen opens sooner on slow internet.
+const part = (get, name) => page(() => get().then((m) => ({ default: m[name] })));
+const GyanAbhyas = part(() => import('./gyan/Gyan.jsx'), 'GyanAbhyas');
+const GyanCustomise = part(() => import('./gyan/Gyan.jsx'), 'GyanCustomise');
+const GyanBrowse = page(() => import('./gyan/Browse.jsx'));
+const GyanItem = page(() => import('./gyan/Item.jsx'));
+const YogAbhyas = page(() => import('./yog/Abhyas.jsx'));
+const YogBrowse = part(() => import('./yog/Browse.jsx'), 'YogBrowse');
+const YogItem = part(() => import('./yog/Browse.jsx'), 'YogItem');
+const CharyaAbhyas = part(() => import('./charya/Charya.jsx'), 'CharyaAbhyas');
+const CharyaCustomise = part(() => import('./charya/Charya.jsx'), 'CharyaCustomise');
+const CharyaBrowse = part(() => import('./charya/Browse.jsx'), 'CharyaBrowse');
+const CharyaItem = part(() => import('./charya/Browse.jsx'), 'CharyaItem');
+const Sankalp = page(() => import('./sankalp/Sankalp.jsx'));
+const Track = page(() => import('./track/Track.jsx'));
 const YogCustomise = page(() => import('./yog/Customise.jsx'));
 const Practice = page(() => import('./yog/Practice.jsx'));
 const Sit = page(() => import('./yog/Sit.jsx'));
