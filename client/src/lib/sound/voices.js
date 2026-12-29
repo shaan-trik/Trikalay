@@ -4,7 +4,8 @@ const JUST = { S: 1, r: 16 / 15, R: 9 / 8, g: 6 / 5, G: 5 / 4, m: 4 / 3, M: 45 /
 const SA = 130.81;
 export const hz = (k) => SA * JUST[k[0]] * 2 ** ((k.split("'").length - 1) - (k.split(',').length - 1));
 const BASES = [98.11, 130.81, 163.5, 207.6, 261.62, 329.6, 415.3, 523.2, 659.3, 830.6];
-const LONG = { fifths: 17, fifthshi: 19, near: 13, warm: 15, flame: 11, naam1: 45, naam2: 59, naam3: 71 }; // seconds in a loop, else 12
+const LONG = { fifths: 17, fifthshi: 19, near: 13, warm: 15, flame: 11, naam1: 45, naam2: 59, naam3: 71, b_low: 7, b_hi: 7, moonline: 6, sunline: 6, chant: 6, ...Object.fromEntries(['b_mid', 'moonpad', 'sunpad', 'silver', 'gold', 'nada1', 'nada2', 'crown', 'aapad', 'mmpad', 'haapad'].map((n) => [n, 8])) };
+const CELL = { moonstr: 2.8, sunstr: 2.6, kansa: 2.8, vowels: 3 }; // seconds of each sound in a row of them // seconds in a loop, else 12
 const w = (s) => s.split(' ');
 // Four chords that share their Sa and always want to go on, so one breath leads to the next. The last one is home.
 const UP = [w("S G P S' G'"), w("D, S G D S'"), w("m, S m D S'"), w("P, R P S' R'")];
@@ -25,7 +26,10 @@ export function voices(ctx, out, buffers) {
   const loops = new Map();
   let seed = 5;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  // The clock of a mix made ahead begins at 0, and a part that begins there prepares its voices a moment before it.
   const ramp = (param, t0, t1, from, to) => {
+    t0 = Math.max(0, t0);
+    t1 = Math.max(t0, t1);
     param.setValueAtTime(from, t0);
     const n = Math.max(1, Math.min(10, Math.ceil((t1 - t0) * 8)));
     for (let i = 1; i <= n; i++) param.linearRampToValueAtTime(mix(from, to, soft(i / n)), mix(t0, t1, i / n));
@@ -38,7 +42,7 @@ export function voices(ctx, out, buffers) {
       Object.assign(src, { buffer: buffers[name] || null, loop: true, loopStart: 0.5, loopEnd: 0.5 + (LONG[name] || 12) });
       g.gain.value = 0;
       src.connect(g).connect(pan).connect(out);
-      src.start(ctx.currentTime, 0.5 + Math.floor(rnd() * 9));
+      src.start(ctx.currentTime, 0.5 + Math.floor(rnd() * Math.min(9, (LONG[name] || 12) - 1)));
       loops.set(name, { src, g, pan, v: 0, side: 0, rate: 1, free: 0 });
     }
     return loops.get(name);
@@ -77,7 +81,7 @@ export function voices(ctx, out, buffers) {
     },
     all(names, t0, t1, v) { names.forEach((n) => V.to(n, t0, t1, v)); },
     side(name, t0, t1, v) { const l = loop(name); ramp(l.pan.pan, t0, t1, l.side, v); l.side = v; },
-    glide(name, t0, t1, v) { const l = loop(name); l.src.playbackRate.setValueAtTime(l.rate, t0); l.src.playbackRate.exponentialRampToValueAtTime(v, t1); l.rate = v; },
+    glide(name, t0, t1, v) { const l = loop(name); t0 = Math.max(0, t0); t1 = Math.max(t0, t1); l.src.playbackRate.setValueAtTime(l.rate, t0); l.src.playbackRate.exponentialRampToValueAtTime(v, t1); l.rate = v; },
     level: (name) => loops.get(name)?.v || 0,
     hush(t0, t1, keep = []) { for (const n of loops.keys()) if (!keep.includes(n)) V.to(n, t0, t1, 0); },
     // One note of the harp or the santoor. The nearest of its strings is stretched a little.
@@ -88,6 +92,8 @@ export function voices(ctx, out, buffers) {
       const len = { harp: 6, santoor: 4 }[on] || 5;
       play(buffers[on], t, v, side, f / BASES[i], i * len, Math.min(len, (most * f) / BASES[i]));
     },
+    // The sound at place `i` of a row, just as it was made.
+    pick(row, i, t, v, side = 0) { play(buffers[row], t, v, side, 1, i * CELL[row], CELL[row]); },
     shot(name, t, v, { side = 0, rate = 1, sec = 0 } = {}) { play(buffers[name], t, v, side, rate, 0, sec * rate); }, // `sec`: a hand is laid on it then
     stop(t) { loops.forEach((l) => l.src.stop(t)); },
   };

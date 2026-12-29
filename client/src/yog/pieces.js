@@ -1,13 +1,13 @@
 // The names of all the sounds: three designs of each practice, and everything that can play behind one.
 export const DESIGNS = {
   nadi: [
-    ['Strings of moon and sun', 'Left is a harp, right is a santoor. They climb as you breathe in and come down as you breathe out.'],
+    ['Moon, sun and the still point', 'Left is a midnight raga, right a morning raga. In the hold both fall silent, and you hear what sounds within.'],
     ['Two voices', 'A singer rises on the left, a bowed string on the right. One long line, no steps.'],
     ['Piano and veena', 'Left is a piano, right is a veena. A frame drum keeps every second.'],
   ],
   matrika: [
     ['The breathing hall', 'Men and women breathe one vowel with you.'],
-    ['Om in the chest', 'Aa as you breathe in, Mm in the hold, one voice over it.'],
+    ['The body of letters', 'Aa as you breathe in, the sixteen vowels in the hold, Haa as you let go.'],
     ['Veena in the temple', 'A slow veena over a drum, a cello answers.'],
   ],
   even: [

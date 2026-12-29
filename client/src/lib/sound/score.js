@@ -1,3 +1,4 @@
+import { breathing, home } from './breaths.js';
 import { CALM, FAST, LEVEL, PIECES } from './designs.js';
 import { DARK, UP, breatheIn, clamp, climb, four, mix, octave, puff, sing, w } from './voices.js';
 
@@ -380,10 +381,11 @@ export function playPiece(V, bed, zero, sec) {
   return q;
 }
 
+const OWN = { 'nadi.0': 'nadi', 'matrika.1': 'matrika' }; // these two are worlds of their own (breaths.js)
 const LOOK = { nadi: 'turn', matrika: 'matrika', custom: 'own', even: 'both' };
 const FIFTHS = w("P, S P S' P' S''");
 // Over other music the practice keeps its air, its bells, its drums and its climbing voice, and gives up its own chords.
-const onlySigns = (V) => ({ rnd: V.rnd, side: (...a) => V.side(...a), glide: (...a) => V.glide(...a), note: (...a) => V.note(...a), to: (n, ...a) => /^(air|singer|bow$|serpent|pow$)/.test(n) && V.to(n, ...a), all() {}, hush() {}, shot: (n, ...a) => n !== 'bass' && V.shot(n, ...a) });
+const onlySigns = (V) => ({ rnd: V.rnd, side: (...a) => V.side(...a), glide: (...a) => V.glide(...a), note: (...a) => V.note(...a), pick: (...a) => V.pick(...a), to: (n, ...a) => /^(air|b_|moonline$|sunline$|chant$|singer|bow$|serpent|pow$)/.test(n) && V.to(n, ...a), all() {}, hush() {}, shot: (n, ...a) => n !== 'bass' && V.shot(n, ...a) });
 // The whole sound of one practice. `id` and `design` say which one. `plain`: something else plays behind it, or nothing does.
 // `piece`: the music a sitting is made of. `opening`: the whole sitting begins here.
 export function score(own, steps, zero, { id, design = 0, plain = false, piece = null, opening = false }) {
@@ -396,6 +398,7 @@ export function score(own, steps, zero, { id, design = 0, plain = false, piece =
   const q = queue();
   const quiet = plain ? { ...V, note() {} } : V;
   const held = steps.some((s) => s.k === 'hold');
+  const realm = OWN[`${id}.${design}`];
   const look = CALM[LOOK[id]]?.[design];
   const L = look && { ...look, side: steps.some((s) => s.side && s.side !== 'both'), ...(plain && { walk: Array(4).fill(FIFTHS), flute: 0, reed: null, plain: true }) };
   function give(i) {
@@ -407,19 +410,20 @@ export function score(own, steps, zero, { id, design = 0, plain = false, piece =
       V.to('ground', at, at + Math.min(4, s.sec), 0.42);
       if (s.sec > 4) for (const n of [3, 2, 1]) { V.shot('heart', end - n, 0.5 - n * 0.09); V.shot('beat', end - n, 0.44 - n * 0.06); }
     }
-    if (['in', 'hold', 'out', 'empty'].includes(s.k)) calm(V, s, at, { total: s.of, L, held });
+    if (realm && breathing(V, realm, s, at, { then: steps[i + 1], plain })) { /* it has sounded */ } else if (['in', 'hold', 'out', 'empty'].includes(s.k)) calm(V, s, at, { total: s.of, L, held });
     if (s.k === 'fast') {
       const len = s.in + s.out;
       V.to('ground', at, at + 1, 0.5);
       for (let n = 0; n < s.reps; n++) q.add(at + n * len, () => (design ? FAST[id][design - 1] : FASTS[id])(quiet, s, at + n * len, n, s.reps > 1 ? n / (s.reps - 1) : 1));
       q.add(end, () => bloom(V, end, steps[i + 1]?.k === 'rest' ? steps[i + 1].sec : 9));
     }
-    if (s.k === 'rest' && s.sec > 5) for (const n of [3, 2, 1]) V.shot('heart', end - n, 0.5 - n * 0.09);
+    if (s.k === 'rest' && s.sec > 5 && !realm) for (const n of [3, 2, 1]) V.shot('heart', end - n, 0.5 - n * 0.09);
     if ((s.k === 'sit' || s.k === 'round') && piece) q.events(world(split(piece))(V, at, s.sec, { n: s.n || 1, of: s.of || 1 }), at, s.sec, () => !over);
     // It is over: three notes home, one chord, and that is followed down into silence.
     if (i === steps.length - 1) {
       q.add(end, () => {
         over = true;
+        if (realm) return home(V, end, realm);
         if (s.k !== 'fast') {
           V.hush(end, end + 2.5, ['open1', 'ground']);
           V.to('open1', end, end + 1.4, 0.55);
@@ -445,7 +449,7 @@ export function score(own, steps, zero, { id, design = 0, plain = false, piece =
 function asked(play) {
   const out = new Set();
   const take = (name) => out.add(name);
-  play({ rnd: Math.random, to: take, glide: take, note: take, shot: take, all: (names) => names.forEach(take), side() {}, hush() {} }).until(1e7);
+  play({ rnd: Math.random, to: take, glide: take, note: take, pick: take, shot: take, all: (names) => names.forEach(take), side() {}, hush() {} }).until(1e7);
   return [...out];
 }
 const LONG_ENOUGH = 240; // by then all that sounds in a long sitting has been heard once
