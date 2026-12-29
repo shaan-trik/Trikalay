@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { freeIn, stepsOf, strokeAt } from '../../../shared/breath.js';
 import { momentAt, storyOf } from '../../../shared/figure.js';
-import { detail, steady } from '../ui/steady.js';
+import { detail, paced, sharpest, steady } from '../ui/steady.js';
 import { figures } from './figures/index.js';
 import { stepOf } from './sequences.js';
 
@@ -21,7 +21,7 @@ export default function Preview({ item }) {
     const mine = (s, k) => steps.find((x) => x.n === s.n && x.k === k)?.side;
     const ring = steps.filter((x) => x.n === 1 && ['in', 'hold', 'out'].includes(x.k));
     const fit = () => {
-      const d = Math.min(2, devicePixelRatio || 1) * detail().sharp;
+      const d = Math.min(sharpest, devicePixelRatio || 1) * detail().sharp;
       const [W, H] = [el.clientWidth, el.clientHeight];
       el.width = Math.round(W * d);
       el.height = Math.round(H * d);
@@ -31,11 +31,12 @@ export default function Preview({ item }) {
     const keep = steady(fit);
     let time = 0;
     let last = 0;
+    let drawn = 0;
     let frame = 0;
-    const loop = (now) => {
-      if (last) keep(now - last);
-      const dt = Math.min(0.1, (now - last) / 1000 || 0.016);
-      last = now;
+    let seen = true;
+    const paint = paced((now) => {
+      const dt = drawn ? Math.min(0.1, (now - drawn) / 1000) : 0.016;
+      drawn = now;
       time += dt;
       const still = steps[0].k === 'sit';
       const t = still ? story.total * (FROM + 0.6 * ((time % ROUND) / ROUND)) : time % story.total;
@@ -49,20 +50,31 @@ export default function Preview({ item }) {
       g.globalAlpha = Math.min(1, time);
       draw(box, { ...m, t: now / 1000, dt, look });
       g.globalAlpha = 1;
-      frame = document.hidden ? 0 : requestAnimationFrame(loop);
+    });
+    const loop = (now) => {
+      if (last) keep(now - last);
+      last = now;
+      paint(now);
+      frame = seen && !document.hidden ? requestAnimationFrame(loop) : 0;
       if (!frame) last = 0;
     };
     const wake = () => {
-      if (!frame && !document.hidden) frame = requestAnimationFrame(loop);
+      if (!frame && seen && !document.hidden) frame = requestAnimationFrame(loop);
     };
     const ro = new ResizeObserver(fit);
     ro.observe(el);
+    const io = new IntersectionObserver(([x]) => {
+      seen = x.isIntersecting;
+      wake();
+    });
+    io.observe(el);
     document.addEventListener('visibilitychange', wake);
     fit();
     wake();
     return () => {
       cancelAnimationFrame(frame);
       ro.disconnect();
+      io.disconnect();
       document.removeEventListener('visibilitychange', wake);
     };
   }, [item.id]);

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { detail, steady } from '../ui/steady.js';
+import { detail, paced, sharpest, steady } from '../ui/steady.js';
 import { figures } from './figures/index.js';
 
 // The living picture of a sitting: the ball of breath, and a figure of its own for every other kind of practice.
@@ -16,12 +16,13 @@ export default function Figure({ look, low: foot }) {
     let Y = 0;
     let frame = 0;
     let last = 0;
+    let drawn = 0;
     let up = look.current.up && !foot ? 1 : 0;
     let shown = 1;
     let { cut } = look.current;
     const fit = () => {
       if (!el.isConnected) return;
-      const d = Math.min(2, devicePixelRatio || 1) * detail().sharp;
+      const d = Math.min(sharpest, devicePixelRatio || 1) * detail().sharp;
       const w = el.clientWidth;
       const h = el.clientHeight;
       el.width = Math.round(w * d);
@@ -39,10 +40,9 @@ export default function Figure({ look, low: foot }) {
       s.setProperty('--ball-r', `${R}px`);
     };
     const keep = steady(fit);
-    const loop = (now) => {
-      if (last) keep(now - last);
-      const dt = Math.min(0.1, (now - last) / 1000 || 0.016);
-      last = now;
+    const paint = paced((now) => {
+      const dt = drawn ? Math.min(0.1, (now - drawn) / 1000) : 0.016;
+      drawn = now;
       const { m, ...breath } = look.current;
       up += ((breath.up && !foot ? 1 : 0) - up) * (1 - Math.exp(-dt * 2.6));
       if (cut !== breath.cut) shown = 0; // after a skip the new picture comes in softly
@@ -53,6 +53,11 @@ export default function Figure({ look, low: foot }) {
       g.globalAlpha = m.alpha * shown;
       draw(box, { ...m, t: now / 1000, dt, look: breath });
       g.globalAlpha = 1;
+    });
+    const loop = (now) => {
+      if (last) keep(now - last);
+      last = now;
+      paint(now);
       frame = document.hidden ? 0 : requestAnimationFrame(loop);
       if (!frame) last = 0;
     };

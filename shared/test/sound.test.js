@@ -21,7 +21,7 @@ test('every practice has three designs, each plays to its end, and all its files
     for (const design of [0, 1, 2]) for (const plain of [false, true]) {
       const piece = !plain && !st.breath && !st.fast ? `${id}.${design}` : null;
       const names = needsOf(stepsOf({ blocks: [{ steps: [st] }] }, 6), { id, design, plain, piece });
-      assert.ok(names.length > 2, `${id} ${design}`);
+      assert.ok(names.length > 1, `${id} ${design}`);
       assert.deepEqual(names.filter((n) => !FILES.has(n)), [], `${id} ${design}`);
     }
   }

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { detail, steady } from './steady.js';
+import { detail, paced, sharpest, steady } from './steady.js';
 
 // The living figure of Trikalay: one set of lines that becomes an eye (Gyan), a circle (Yog) or a triangle (Charya).
 // `look` is a ref the page writes to: { shape: 0..2, open: 0..1, glow: 0..1 }. Nothing re-renders while it moves.
@@ -62,9 +62,10 @@ export default function Lines({ look, className = '' }) {
     let frame = 0;
     let seen = true;
     let last = 0;
+    let drawn = 0;
     const at = { x: 0, y: 0, tx: 0, ty: 0, shape: look.current.shape, open: look.current.open ?? 1 };
     const size = () => {
-      const d = Math.min(2, devicePixelRatio || 1) * detail().sharp;
+      const d = Math.min(sharpest, devicePixelRatio || 1) * detail().sharp;
       w = el.clientWidth;
       h = el.clientHeight;
       el.width = Math.round(w * d);
@@ -72,10 +73,9 @@ export default function Lines({ look, className = '' }) {
       g.setTransform(d, 0, 0, d, 0, 0);
     };
     const keep = steady(() => size());
-    const draw = (now) => {
-      if (last) keep(now - last);
-      const dt = Math.min(0.1, (now - last) / 1000 || 0.016);
-      last = now;
+    const draw = paced((now) => {
+      const dt = drawn ? Math.min(0.1, (now - drawn) / 1000) : 0.016;
+      drawn = now;
       const time = now / 1000;
       const ease = (rate) => 1 - Math.exp(-dt * rate); // the same speed on every screen
       const { shape, open = 1, glow = 1 } = look.current;
@@ -123,8 +123,10 @@ export default function Lines({ look, className = '' }) {
         g.strokeStyle = `rgba(${col},${(mix(0.62, 0.13, k) + near * 0.5).toFixed(3)})`;
         g.stroke();
       }
-    };
+    });
     const loop = (now) => {
+      if (last) keep(now - last);
+      last = now;
       draw(now);
       frame = seen && !document.hidden ? requestAnimationFrame(loop) : 0;
       if (!frame) last = 0;

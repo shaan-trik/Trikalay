@@ -8,6 +8,18 @@ export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 export const ease = (t) => { const x = clamp(t); return x * x * (3 - 2 * x); };
 export const blend = (a, b, t) => a.map((v, i) => Math.round(mix(v, b[i], clamp(t))));
 export const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+// Thousands of grains a second share a few thousand colours, so each colour is written out once.
+const INKS = new Map();
+const ink = (c, a) => {
+  const k = Math.round(a * 63);
+  const key = ((c[0] << 16) | (c[1] << 8) | c[2]) * 64 + k;
+  let s = INKS.get(key);
+  if (!s) {
+    if (INKS.size > 6000) INKS.clear();
+    INKS.set(key, (s = rgba(c, k / 63)));
+  }
+  return s;
+};
 export const N = 1100;
 let seed = 11;
 const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -26,7 +38,7 @@ export function tools(g) {
       for (const [at, k] of SOFT) d.addColorStop(at, rgba(c, a * k)); // fades like mist, so that no edge can be seen
       g.fillStyle = d; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
     },
-    dot(x, y, s0, c, a) { if (a > 0.01) { const s = s0 * grain; g.fillStyle = rgba(c, clamp(a)); g.fillRect(x - s / 2, y - s / 2, s, s); } },
+    dot(x, y, s0, c, a) { if (a > 0.01) { const s = s0 * grain; g.fillStyle = ink(c, clamp(a)); g.fillRect(x - s / 2, y - s / 2, s, s); } },
   };
 }
 

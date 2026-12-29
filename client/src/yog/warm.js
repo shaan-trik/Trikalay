@@ -9,7 +9,7 @@ export async function warmUp(seq, settle) {
     const first = practicesIn(seq)[0];
     if (!first) return;
     if (insideOf(first)) await openJourney(first.from);
-    else (await import('../lib/sitting.js')).createSitting(stepsOf(seq, settle), {}).prepare();
+    else (await import('../lib/sitting.js')).createSitting(stepsOf(seq, settle), {}).fetch();
   } catch {
     /* it is asked for again in the sitting */
   }
