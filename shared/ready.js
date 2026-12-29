@@ -59,8 +59,11 @@ const CAME_AS = { naag: { in: 3, out: 3, reps: 10, rounds: 3, rest: 30 } };
 const breathBefore = (st) => !!st.fast && !st.world && isWorld(wayOf(st)) && guideOf(st) !== 'voice';
 // Naam Sumiran, unless a recording guides it or its length is one the new one does not have.
 const naamBefore = (st) => st.fig === 'sumiran' && !st.journey && !guideOf(st) && st.sec >= JOURNEYS.sumiran.least * 60 && st.sec <= JOURNEYS.sumiran.most * 60;
-export const isBefore = (st) => breathBefore(st) || naamBefore(st);
-export function renewed(st, items) {
+// Matra-baddha, the breath bound by count, was once written with the word for the letters.
+const wronglyNamed = (st) => !!st.breath && st.name === 'Matrika-baddha';
+export const isBefore = (st) => breathBefore(st) || naamBefore(st) || wronglyNamed(st);
+export function renewed(old, items) {
+  const st = wronglyNamed(old) ? { ...old, name: 'Matra-baddha' } : old;
   const naam = naamBefore(st) && items.find((y) => y.journey === 'sumiran');
   if (naam) return renewedNaam(st, naam);
   const x = breathBefore(st) && items.find((y) => y.world === wayOf(st));
@@ -88,7 +91,7 @@ export const take = (plan, id) => ({ ...plan, taken: [...new Set([...(plan.taken
 export const letGo = (plan, id) => ({ ...plan, taken: (plan.taken || []).filter((x) => x !== id) });
 
 // The order in which Browse brings the practices to the front, by name. An admin who renames one takes it out of this order.
-export const PATH = ['Naam Sumiran', 'Guru Poojan', 'Shakti Darshan', 'Udaya Dhyan', 'Bhootshuddhi', 'Matrika Nyas', 'Naag Swas', 'Matrika-baddha', 'Nadi Shodhan'];
+export const PATH = ['Naam Sumiran', 'Guru Poojan', 'Shakti Darshan', 'Udaya Dhyan', 'Bhootshuddhi', 'Matrika Nyas', 'Naag Swas', 'Matra-baddha', 'Nadi Shodhan'];
 // The one at the front: the first that this person does not have yet. Then whatever else they do not have, and once they have all, the first again.
 export function leadOf(plan, items) {
   const place = (x) => (PATH.indexOf(x.title.trim()) + 1 || PATH.length + 1);
