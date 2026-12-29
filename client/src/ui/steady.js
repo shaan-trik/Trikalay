@@ -1,7 +1,7 @@
 // Keeps moving figures smooth. A device that cannot keep up draws the same figure with less detail, never with less motion.
-const LEVELS = [{ sharp: 1, share: 1 }, { sharp: 0.75, share: 0.7 }, { sharp: 0.55, share: 0.45 }, { sharp: 0.45, share: 0.25 }, { sharp: 0.32, share: 0.18 }];
-const SLOW = 24; // milliseconds a frame may take before it is felt
-const KEY = 'trikalay.detail';
+// Sharpness is the last thing given up, and only a little: a soft picture looks broken, a few grains less nobody sees.
+const LEVELS = [{ sharp: 1, share: 1 }, { sharp: 1, share: 0.7 }, { sharp: 1, share: 0.45 }, { sharp: 0.9, share: 0.3 }, { sharp: 0.8, share: 0.2 }];
+const KEY = 'trikalay.detail.2'; // a new name, so a phone that was once marked slow starts sharp again
 let level = 0; // known from the last time too, so the next figure starts right
 try {
   level = Math.min(LEVELS.length - 1, Math.max(0, Number(localStorage.getItem(KEY)) - 1 || 0)); // one better is tried anew
@@ -60,7 +60,10 @@ export function steady(change) {
 // for each, it waits as long as it has drawn, so a tap is always answered at once.
 const PHONE = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
 const PACE = PHONE ? 30 : 60; // thirty even pictures look calmer than sixty uneven ones, and cost half the battery
-export const sharpest = PHONE ? 1.5 : 2; // the grains are soft, so more points than this are only work
+export const sharpest = 2; // as sharp as the eye can tell on a phone too; more points than this are only work
+// Milliseconds a frame may take before it is felt. A phone draws thirty a second, so a screen that shows only thirty,
+// as in battery saving, is not slow.
+const SLOW = (1000 / PACE) * 1.4;
 export function paced(draw) {
   let due = 0;
   let cost = 0;
