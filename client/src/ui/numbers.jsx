@@ -8,6 +8,10 @@ const tidy = (n) => Math.round(n * 100) / 100;
 export function Num({ label, value, min, max, step = 1, onChange, children, whole = true }) {
   const [text, setText] = useState(null);
   const fit = (n) => Math.min(max, Math.max(min, whole ? Math.round(n) : tidy(n)));
+  // In steps of five one goes 1, 5, 10, and back the same way, not 1, 6, 11.
+  const five = step === 5 && whole;
+  const less = five ? (Math.ceil(value / step) - 1) * step : value - step;
+  const more = five ? (Math.floor(value / step) + 1) * step : value + step;
   const type = (t) => {
     setText(t);
     const n = Number(t.replace(',', '.'));
@@ -17,12 +21,12 @@ export function Num({ label, value, min, max, step = 1, onChange, children, whol
     <div className="count" role="group" aria-label={label}>
       <span>{label}</span>
       <div>
-        <button type="button" onClick={() => { setText(null); onChange(fit(value - step)); }} disabled={value <= min} aria-label={`${label}, less`}>−</button>
+        <button type="button" onClick={() => { setText(null); onChange(fit(less)); }} disabled={value <= min} aria-label={`${label}, less`}>−</button>
         <input
           inputMode={whole ? 'numeric' : 'decimal'} aria-label={label} value={text ?? String(tidy(value))}
           onFocus={(e) => e.target.select()} onChange={(e) => type(e.target.value)} onBlur={() => setText(null)}
         />
-        <button type="button" onClick={() => { setText(null); onChange(fit(value + step)); }} disabled={value >= max} aria-label={`${label}, more`}>+</button>
+        <button type="button" onClick={() => { setText(null); onChange(fit(more)); }} disabled={value >= max} aria-label={`${label}, more`}>+</button>
         {children}
       </div>
     </div>
