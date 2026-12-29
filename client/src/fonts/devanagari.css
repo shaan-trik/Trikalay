@@ -1,0 +1,10 @@
+/* Tiro Devanagari Sanskrit (the Devanagari file from @fontsource), with every letter and every joined letter kept.
+   Only the hints for old low-resolution screens are taken out, so the file is 108 KB instead of 184 KB and draws the same.
+   Made with: pyftsubset tiro-devanagari-sanskrit-devanagari-400-normal.woff2 --unicodes='*' --layout-features='*' --no-hinting --desubroutinize --flavor=woff2 */
+@font-face {
+  font-family: 'Tiro Devanagari Sanskrit';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(./tiro-devanagari-sanskrit-light.woff2) format('woff2');
+}

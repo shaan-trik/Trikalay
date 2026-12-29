@@ -54,20 +54,31 @@ async function settleInto(c, to) {
   o.connect(g).connect(to);
   o.start(c.currentTime + 0.05, 0.5);
 }
-async function asFile(make) {
+async function made(make) {
   const c = new OfflineAudioContext(2, SEC * soundRate(), soundRate());
   const kept = guard(c);
   kept.output.connect(c.destination);
   await make(c, kept.input);
-  return wav(await c.startRendering());
+  return c.startRendering();
+}
+const asFile = async (make) => wav(await made(make));
+// Made ahead, then given to the sound card as the site does now that the buzz is gone.
+async function asSite(make) {
+  const buffer = await made(make);
+  const ctx = new AudioContext({ latencyHint: 'playback', renderSizeHint: 512 });
+  const o = new AudioBufferSourceNode(ctx, { buffer });
+  o.connect(ctx.destination);
+  o.start(ctx.currentTime + 0.05);
+  return ctx;
 }
 
 const WAYS = [
-  { id: 's1', label: '1. Settle sound, played as today', run: async () => { const { ctx, to } = live(); await settleInto(ctx, to); return ctx; } },
+  { id: 's1', label: '1. Settle sound, played the old way', run: async () => { const { ctx, to } = live(); await settleInto(ctx, to); return ctx; } },
   { id: 's2', label: '2. Settle sound, played as a plain file', run: () => asFile(settleInto) },
-  { id: 's3', label: '3. Settle sound, as today with more room for the phone', run: async () => { const { ctx, to } = live(2); await settleInto(ctx, to); return ctx; } },
-  { id: 'n1', label: '4. Nadi Shodhan, played as today', run: async () => { const { ctx, to } = live(); await nadiInto(ctx, to); return ctx; } },
+  { id: 's3', label: '3. Settle sound, played as the site plays it now', run: async () => { const { ctx, to } = live(2); await settleInto(ctx, to); return ctx; } },
+  { id: 'n1', label: '4. Nadi Shodhan, mixed while it plays, the old way', run: async () => { const { ctx, to } = live(); await nadiInto(ctx, to); return ctx; } },
   { id: 'n2', label: '5. Nadi Shodhan, made the same way, played as a plain file', run: () => asFile(nadiInto) },
+  { id: 'n3', label: '6. Nadi Shodhan, made the same way, played as the site plays it now', run: () => asSite(nadiInto) },
 ];
 
 export default function Listen() {
