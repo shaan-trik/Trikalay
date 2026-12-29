@@ -401,6 +401,8 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone = true,
   // runs on the page's own clock and is drawn gently towards the sound.
   let seen = 0;
   let wall = 0;
+  let owed = 0; // of the steps the clock took to follow a recording, what the picture has still to take
+  let owedAt = 0;
   function even() {
     const w = performance.now() / 1000;
     const passed = ctx.state === 'running' ? w - wall : 0;
@@ -537,10 +539,19 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone = true,
     else openUnit(u, Math.max(indexAt(t), u.first), Math.max(0, t - Math.max(starts[indexAt(t)], starts[u.first])));
   }
   // The recording of a dharana is all there is to hear, so its place is the place of the sitting.
+  // The sound card's clock moves a buffer at a time, so it is read evened out here too. A small step is not shown at
+  // once: the picture takes it over the next second or so, or a moving picture would jump with every one.
   function follow(u) {
     if (!u?.recording || voice.paused || voice.seeking || voice.ended || stalled) return;
-    const off = ctx.currentTime - zero - u.from - voice.currentTime;
-    if (Math.abs(off) > 0.06) zero += Math.abs(off) > 1 ? off : off * 0.3;
+    const off = even() - zero - u.from - voice.currentTime;
+    if (Math.abs(off) <= 0.06) return;
+    if (Math.abs(off) > 1) {
+      zero += off;
+      owed = 0;
+    } else {
+      zero += off * 0.3;
+      owed += off * 0.3;
+    }
   }
   // A recording that is still coming in holds the whole sitting, so voice, bells and breath stay together.
   function wait() {
@@ -738,6 +749,7 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone = true,
         if (['in', 'fast'].includes(steps[i].k)) from = starts[i];
       }
       zero = ctx.currentTime + 0.15 - from;
+      owed = 0;
       enter(from, ready);
       paused = false;
       ctx.onstatechange = wake;
@@ -755,7 +767,10 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone = true,
       // A recording needs none of it: its player already tells the very second that is heard, and the clock follows that.
       const behindIt = units[voiceStep]?.recording ? 0 : Math.min(0.5, ctx?.outputLatency || 0);
       late += (behindIt - late) * 0.03;
-      const t = held ?? Math.min(total, Math.max(0, even() - zero - late));
+      const w = performance.now() / 1000;
+      owed -= owed * Math.min(1, (w - owedAt) * 1.2);
+      owedAt = w;
+      const t = held ?? Math.min(total, Math.max(0, even() - (zero - owed) - late));
       const i = indexAt(t);
       return { i, step: steps[i], into: t - starts[i], left: starts[i] + steps[i].sec - t, t, waiting: !!stalled };
     },
@@ -789,6 +804,7 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone = true,
       const same = steps[i].k === 'settle' && u.live?.play.move && u;
       clear(same);
       zero = at;
+      owed = 0;
       if (same) {
         next = to + 1;
         u.live.play.move(at + u.live.from, FADE);
@@ -811,6 +827,7 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone = true,
       behind.stop();
       behind = { step: -2, stop: () => {} };
       zero = ctx.currentTime - from + 0.1;
+      owed = 0;
       enter(from);
       if (ended) {
         ended = false;
