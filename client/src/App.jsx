@@ -45,6 +45,7 @@ const Gate = page(() => import('./ui/Gate.jsx'));
 const AdminBrowse = lazy(() => import('./admin/Browse.jsx')); // only for admins, so nobody else loads it
 const Admin = lazy(() => import('./admin/Admin.jsx'));
 const Listen = lazy(() => import('./listen/Listen.jsx')); // a sound check, reached only by its address
+const Smooth = lazy(() => import('./listen/Smooth.jsx')); // the same for the moving figures
 
 const MAIN = [...TABS, { id: 'you', name: 'You' }];
 
@@ -148,6 +149,7 @@ export default function App() {
         <Route path="/you" element={<Layout tab="you" title="You"><You /></Layout>} />
         <Route path="/admin/*" element={<Layout tab="you" title="Admin"><Admin /></Layout>} />
         <Route path="/listen" element={<Suspense fallback={<Waiting />}><Listen /></Suspense>} />
+        <Route path="/smooth" element={<Suspense fallback={<Waiting />}><Smooth /></Suspense>} />
         <Route path="/sit/:what" element={<Suspense fallback={<Waiting />}><Sit /></Suspense>} />
         {TABS.map((t) => <Route key={`s-${t.id}`} path={`/sankalp/${t.id}`} element={<Layout tab={t.id} title="Your sankalp"><Sankalp key={t.id} path={t.id} /></Layout>} />)}
         {TABS.map((t) => <Route key={t.id} path={`/${t.id}/:mode?/:id?`} element={<PathPage t={t} />} />)}

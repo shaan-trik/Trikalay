@@ -5,7 +5,7 @@ import { takenOf } from '../../../shared/ready.js';
 import Icon from '../Icon.jsx';
 import { useLibrary } from '../lib/library.js';
 import { useSession } from '../lib/session.js';
-import { coverOf } from './pictures.js';
+import { coverOf, smallOf } from './pictures.js';
 import { newFast, newPart, stepOf } from './sequences.js';
 
 // Their own practice of each kind that also has ready-made ones.
@@ -38,7 +38,7 @@ export default function Kinds({ seq, into, first, onAdd }) {
       <ul className={`kinds${first ? ' first' : ''}`}>
         {OWN[kind.id].map((o) => <li key={o.name}><button type="button" onClick={() => onAdd(o.make())}><Icon name={kind.id} /><span><b>{o.name}</b><small>{o.about}</small></span></button></li>)}
         {have.map((x) => (
-          <li key={x.id}><button type="button" onClick={() => onAdd(stepOf(x))}>{coverOf(x) ? <img src={coverOf(x)} alt="" /> : <Icon name={kind.id} />}<span><b>{x.title}</b><small>{x.summary}</small></span></button></li>
+          <li key={x.id}><button type="button" onClick={() => onAdd(stepOf(x))}>{coverOf(x) ? <img src={smallOf(coverOf(x)) || coverOf(x)} alt="" /> : <Icon name={kind.id} />}<span><b>{x.title}</b><small>{x.summary}</small></span></button></li>
         ))}
       </ul>
       <Link className="find" to={findIn(seq, kind.id, { into })}>{have.length ? 'Find more in Browse' : 'Find ready-made ones in Browse'}</Link>

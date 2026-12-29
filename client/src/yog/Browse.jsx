@@ -89,7 +89,7 @@ export function YogBrowse() {
           <p className="sub">What you add goes straight into it. <Link to={`/yog/customise/${taking.seq.id}`}>Go back</Link></p>
         </section>
       ) : lead && <section className="lead">
-        <Cover item={{ ...lead, cover: coverOf(lead) }} />
+        <Cover item={{ ...lead, cover: coverOf(lead) }} wide="max(100vw, 115vh)" />
         <div>
           {lead.sa && <p className="sa" lang="sa">{lead.sa}</p>}
           <h1>{lead.title}</h1>
@@ -269,7 +269,7 @@ export function YogItem({ id }) {
     <div className="item practice">
       <Back to={`/yog/browse${taking.query}`}>{taking.seq ? 'Back to Browse' : 'All of Yog'}</Back>
       <div className="split">
-        <figure>{!x.cover && coverOf(x) ? <Preview key={x.id} item={x} /> : <Cover item={x} />}</figure>
+        <figure>{!x.cover && coverOf(x) ? <Preview key={x.id} item={x} /> : <Cover item={x} wide="(max-width: 800px) 100vw, 60vw" />}</figure>
         <div>
           {x.sa && <p className="sa" lang="sa">{x.sa}</p>}
           <h1>{x.title}</h1>
