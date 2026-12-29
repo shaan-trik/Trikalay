@@ -1,7 +1,13 @@
 // Keeps moving figures smooth. A device that cannot keep up draws the same figure with less detail, never with less motion.
-const LEVELS = [{ sharp: 1, share: 1 }, { sharp: 0.75, share: 0.7 }, { sharp: 0.55, share: 0.45 }, { sharp: 0.45, share: 0.25 }];
+const LEVELS = [{ sharp: 1, share: 1 }, { sharp: 0.75, share: 0.7 }, { sharp: 0.55, share: 0.45 }, { sharp: 0.45, share: 0.25 }, { sharp: 0.32, share: 0.18 }];
 const SLOW = 24; // milliseconds a frame may take before it is felt
-let level = 0; // known for the whole visit, so the next figure starts right
+const KEY = 'trikalay.detail';
+let level = 0; // known from the last time too, so the next figure starts right
+try {
+  level = Math.min(LEVELS.length - 1, Math.max(0, Number(localStorage.getItem(KEY)) - 1 || 0)); // one better is tried anew
+} catch {
+  /* it is found out again */
+}
 
 export const detail = () => LEVELS[level];
 
@@ -16,6 +22,11 @@ export function steady(change) {
   let settled = false;
   const go = (to) => {
     level = to;
+    try {
+      localStorage.setItem(KEY, String(to));
+    } catch {
+      /* it lasts for this visit */
+    }
     wait = 5;
     change();
   };
@@ -41,6 +52,6 @@ export function steady(change) {
     slow = 1;
     before = now;
     was = level;
-    go(Math.min(LEVELS.length - 1, level + (now > SLOW * 2 ? 2 : 1))); // far behind, so two steps at once
+    go(Math.min(LEVELS.length - 1, level + (now > SLOW * 4 ? 3 : now > SLOW * 2 ? 2 : 1))); // far behind, so more steps at once
   };
 }

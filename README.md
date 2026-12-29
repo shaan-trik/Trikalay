@@ -60,3 +60,10 @@ Everything in Browse is written on the site itself, in Browse: audio with slides
 3. The whole website: Home, Gyan, Yog, Charya, You, Admin
 4. Android app, with alarms
 5. Desktop app
+
+## Sound that stays clean on a weak phone
+
+A phone cannot always mix many sounds at the very moment they are heard. So nothing heavy is mixed while it is heard, and every new practice goes the same way:
+
+- A dharana (`shared/journeys.js`) is heard as a finished recording that comes in while it plays (`client/src/lib/journey.js`). The recordings are made outside of this repository. `node tools/recordings.mjs mark <folder>` writes their marks in `server/recorded.json`, and once that is live, `node tools/recordings.mjs send <folder> <site>` sends them. Make one for each length that `nearest` in `shared/journeys.js` gives.
+- Everything else, and a length that has no recording yet, is mixed ahead of time on the phone (`client/src/lib/ahead.js`). A new design needs nothing for that.
