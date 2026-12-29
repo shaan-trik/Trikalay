@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { TABS } from '../content.js';
-import { detail, steady } from '../ui/steady.js';
+import { release } from '../ui/release.js';
+import { detail, paced, sharpest, steady } from '../ui/steady.js';
 import { chord } from './chord.js';
 import { TAU, mix, painter } from './points.js';
 
@@ -30,9 +31,10 @@ export default function Tri({ look, onOne }) {
     let frame = 0;
     let seen = true;
     let last = 0;
+    let drawn = 0;
     let place = { x: 0, y: 0, r: 1 };
     const size = () => {
-      d = Math.min(phone ? 2 : 1.75, devicePixelRatio || 1) * detail().sharp;
+      d = Math.min(phone ? sharpest : 1.75, devicePixelRatio || 1) * detail().sharp;
       w = el.clientWidth;
       h = el.clientHeight;
       el.width = Math.round(w * d);
@@ -40,10 +42,9 @@ export default function Tri({ look, onOne }) {
       place = w < 900 ? { x: w / 2, y: h * 0.295, r: Math.min(w * 0.38, h * 0.19) } : { x: w * 0.72, y: h * 0.52, r: Math.min(w * 0.205, h * 0.37) };
     };
     const keep = steady(() => size());
-    const draw = (now) => {
-      if (last) keep(now - last);
-      const dt = Math.min(0.1, (now - last) / 1000 || 0.016);
-      last = now;
+    const draw = paced((now) => {
+      const dt = drawn ? Math.min(0.1, (now - drawn) / 1000) : 0.016;
+      drawn = now;
       const t = now / 1000;
       const L = look.current;
       const ease = (rate) => 1 - Math.exp(-dt * rate);
@@ -107,8 +108,10 @@ export default function Tri({ look, onOne }) {
         L.at[g] = [place.x + X * near * place.r, place.y - Y * near * place.r];
       });
       L.r = place.r;
-    };
+    });
     const loop = (now) => {
+      if (last) keep(now - last);
+      last = now;
       draw(now);
       frame = seen && !document.hidden ? requestAnimationFrame(loop) : 0;
       if (!frame) last = 0;
@@ -162,6 +165,7 @@ export default function Tri({ look, onOne }) {
       clearTimeout(giveUp);
       el.removeEventListener('webglcontextlost', lost);
       el.removeEventListener('webglcontextrestored', back);
+      release(el);
       chord.to(0);
     };
   }, [hand]);

@@ -20,6 +20,7 @@ import riverP from '../assets/places/river.mp3';
 import stormP from '../assets/places/storm.mp3';
 import stringsP from '../assets/places/strings.mp3';
 import windP from '../assets/places/wind.mp3';
+import { making } from './making.js';
 import { soundRate } from './rate.js';
 
 const FILES = {
@@ -34,77 +35,44 @@ const lengthOf = (kind) => (MUSIC.includes(kind) ? 64 : 40);
 const liftOf = (kind) => (MUSIC.includes(kind) ? 2 : ['fire', 'storm', 'cave', 'gusts'].includes(kind) ? 3 : 4);
 const made = new Map();
 
-function tanpura(n, RATE) {
-  const out = new Float32Array(n);
-  const beat = n / 8;
-  // Pa, Sa, Sa, low Sa, twice in one loop. The falling overtones give the string its shimmer.
-  [98, 130.81, 131.1, 65.41, 98, 131.1, 130.81, 65.41].forEach((f, k) => {
-    const from = Math.round(k * beat);
-    const len = Math.min(n, RATE * 9);
-    for (let h = 1; h <= 18; h++) {
-      const w = (2 * Math.PI * f * h * (1 + 0.00004 * h * h)) / RATE;
-      const c = 2 * Math.cos(w);
-      let a = 0;
-      let b = Math.sin(w);
-      let env = (0.16 / h ** 0.75) * (h % 5 === 0 ? 0.5 : 1);
-      const fall = Math.exp(-(0.42 + h * 0.05) / RATE);
-      const swell = RATE * (0.02 + h * 0.018);
-      for (let i = 0; i < len; i++) {
-        out[(from + i) % n] += b * env * Math.min(1, i / swell) * Math.min(1, (len - i) / (RATE * 0.5));
-        env *= fall;
-        [a, b] = [b, c * b - a];
-      }
-    }
-  });
-  return out;
-}
-function hum(n, RATE) {
-  const out = new Float32Array(n);
-  const sec = n / RATE;
-  // Every pitch fits a whole number of times into the loop, so the join cannot be heard.
-  for (const [f, v] of [[65.4, 0.34], [65.7, 0.3], [98.1, 0.16], [130.8, 0.14], [131.1, 0.1], [196.2, 0.05]]) {
-    const w = (2 * Math.PI * Math.round(f * sec)) / n;
-    for (let i = 0; i < n; i++) out[i] += v * Math.sin(w * i);
-  }
-  for (let i = 0; i < n; i++) out[i] *= 0.82 + 0.18 * Math.sin((2 * Math.PI * 2 * i) / n);
-  return out;
-}
-function wind(n, RATE) {
-  const join = RATE * 2;
-  const raw = new Float32Array(n + join);
-  let slow = 0;
-  let soft = 0;
-  let x = 0x5ab1e;
-  for (let i = 0; i < raw.length; i++) {
-    x = (Math.imul(x, 1664525) + 1013904223) | 0;
-    const open = 0.02 + 0.014 * Math.sin((2 * Math.PI * i * 3) / n) + 0.008 * Math.sin((2 * Math.PI * i * 5) / n);
-    slow += open * (x / 2147483648 - slow);
-    soft += 0.09 * (slow - soft);
-    raw[i] = soft * (1.5 + 0.7 * Math.sin((2 * Math.PI * i * 2) / n + 1));
-  }
-  const out = raw.slice(0, n);
-  for (let i = 0; i < join; i++) out[i] = raw[i] * Math.sqrt(i / join) + raw[n + i] * Math.sqrt(1 - i / join);
-  return out;
-}
-const MAKE = { tanpura: [tanpura, 9.6], hum: [hum, 20], wind: [wind, 24] };
+const MAKE = { tanpura: 9.6, hum: 20, wind: 24 }; // seconds
 
 // Worked out once, however often it plays.
-export function makeBed(kind) {
-  if (!MAKE[kind]) return null;
+function makeBed(kind) {
   if (!made.has(kind)) {
-    const [make, sec] = MAKE[kind];
     const rate = soundRate();
-    const data = make(Math.round(rate * sec), rate);
-    const top = data.reduce((a, v) => Math.max(a, Math.abs(v)), 0.001);
-    const buffer = new AudioBuffer({ length: data.length, numberOfChannels: 1, sampleRate: rate });
-    buffer.copyToChannel(data.map((v) => (v / top) * 0.8), 0);
-    made.set(kind, buffer);
+    made.set(kind, making('bed', kind, Math.round(rate * MAKE[kind]), rate).then((data) => {
+      const buffer = new AudioBuffer({ length: data.length, numberOfChannels: 1, sampleRate: rate });
+      buffer.copyToChannel(data, 0);
+      return buffer;
+    }));
   }
   return made.get(kind);
 }
-// Opened up at the rate of the sound card.
+// Opened up at the rate of the sound card. Two at a time: all of them at once would leave a phone no strength for the screen.
+const TOGETHER = 2;
+const line = [];
+let busy = 0;
+let opener = null;
+function next() {
+  while (busy < TOGETHER && line.length) {
+    busy += 1;
+    line.shift()().finally(() => {
+      busy -= 1;
+      next();
+    });
+  }
+}
+const inLine = (work) => new Promise((go, no) => {
+  line.push(() => work().then(go, no));
+  next();
+});
 export const decode = (link) => fetch(link).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status))))
-  .then((data) => new OfflineAudioContext(1, 1, soundRate()).decodeAudioData(data));
+  .then((data) => inLine(() => (opener ||= new OfflineAudioContext(1, 1, soundRate())).decodeAudioData(data)));
+// Brought to the phone and left there, one after the other, behind all that the page itself still needs.
+export async function fetchOnly(links) {
+  for (const link of links) await fetch(link, { priority: 'low' }).then((r) => r.arrayBuffer()).catch(() => {});
+}
 const coming = new Map();
 export function bring(link) {
   if (!coming.has(link)) {
@@ -132,19 +100,16 @@ export function startBed(ctx, kind, to) {
   const lift = ctx.createGain();
   lift.gain.value = 0;
   node.connect(lift).connect(to);
-  if (MAKE[kind]) {
-    node.buffer = makeBed(kind);
-    node.start(rise(ctx, lift.gain, 1));
-    return node;
+  if (FILES[kind]) {
+    node.loopStart = 0.5;
+    node.loopEnd = 0.5 + lengthOf(kind);
   }
-  node.loopStart = 0.5;
-  node.loopEnd = 0.5 + lengthOf(kind);
   let on = false;
   let gone = false;
-  bring(FILES[kind]).then((buffer) => {
+  (FILES[kind] ? bring(FILES[kind]) : makeBed(kind)).then((buffer) => {
     if (gone || ctx.state === 'closed') return;
     node.buffer = buffer;
-    node.start(rise(ctx, lift.gain, liftOf(kind)), 0.5);
+    node.start(rise(ctx, lift.gain, FILES[kind] ? liftOf(kind) : 1), FILES[kind] ? 0.5 : 0);
     on = true;
   }, () => {});
   return {

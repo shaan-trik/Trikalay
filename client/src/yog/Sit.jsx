@@ -130,7 +130,7 @@ function Sitting({ seq: given, entry, care, settle, back, trial, links, watch, r
   const go = useNavigate();
   const { key, min, day } = useToday();
   const { plan, days } = useSession();
-  const [phase, setPhase] = useState('before'); // before | on | paused | closing | after
+  const [phase, setPhase] = useState('before'); // before | on | paused | soaking | closing | after
   const [now, setNow] = useState(null);
   const [tools, setTools] = useState(0); // what can be changed stays behind a tap. A new number keeps it open longer
   const [shut, setShut] = useState(false); // eyes closed: a dark screen, and the sound goes on
@@ -296,7 +296,7 @@ function Sitting({ seq: given, entry, care, settle, back, trial, links, watch, r
   }, []);
 
   // The screen stays on while a sitting runs. It is asked for in the tap that starts it.
-  const awake = phase === 'on' || phase === 'closing';
+  const awake = ['on', 'soaking', 'closing'].includes(phase);
   useEffect(() => (awake ? () => maySleep('sitting') : undefined), [awake]);
 
   // The sounds are worked out while the card is still being read.
@@ -334,6 +334,26 @@ function Sitting({ seq: given, entry, care, settle, back, trial, links, watch, r
         setNow({ step: s, m, next: sides[n.i].next, left: Math.ceil(n.left), t: n.t, waiting: n.waiting, breath: round, stroke, moment: told2 });
       }
       id = requestAnimationFrame(loop);
+    };
+    loop();
+    return () => cancelAnimationFrame(id);
+  }, [phase]);
+
+  // Nothing is said any more: the sound of the recording fades by itself, and the picture goes dark with it.
+  useEffect(() => {
+    if (phase !== 'soaking') return undefined;
+    const all = run.current.rest();
+    const until = performance.now() + (all + 20) * 1000; // whatever happens to the sound, it does not stay here
+    let id;
+    const loop = () => {
+      const left = run.current.rest();
+      const u = Math.min(1, Math.max(0, 1 - (left - 1) / Math.max(1, all - 1)));
+      ball.current.dim = u * u * (3 - 2 * u);
+      if (left > 0.05 && performance.now() < until) id = requestAnimationFrame(loop);
+      else {
+        setShut(false);
+        setPhase(watch ? 'after' : 'closing');
+      }
     };
     loop();
     return () => cancelAnimationFrame(id);
@@ -405,11 +425,12 @@ function Sitting({ seq: given, entry, care, settle, back, trial, links, watch, r
     if (entry) saveSitting(null);
     ball.current.k = 'idle';
     setTools(0);
-    setShut(false);
     const whole = run.current.at() >= story.total - 0.5;
+    const soak = whole && run.current.rest() > 1;
+    if (!soak) setShut(false);
     if (!watch) inner.forEach((w) => w?.keep?.().catch(() => {}));
     if (whole) line.current.forEach((el) => el && (el.style.transform = 'none'));
-    setPhase(whole && !watch ? 'closing' : 'after');
+    setPhase(soak ? 'soaking' : whole && !watch ? 'closing' : 'after');
     if (entry && all.length > 1 && stillLeft(run.current.at()).length) setLevel(1);
   };
   const begin = async (place) => {
@@ -459,7 +480,8 @@ function Sitting({ seq: given, entry, care, settle, back, trial, links, watch, r
     };
     if (soon) letGoOf.current = setTimeout(arrive, 160);
     else arrive();
-    if (phase === 'after') on();
+    ball.current.dim = 0;
+    if (['soaking', 'after'].includes(phase)) on();
   };
   useEffect(() => () => clearTimeout(letGoOf.current), []);
   // It begins by itself as soon as its sound is here, if the browser has seen a tap. If not, there is a button for it.
@@ -538,7 +560,7 @@ function Sitting({ seq: given, entry, care, settle, back, trial, links, watch, r
   })();
   const roomWords = room && (room.room > 0 ? `There is room for ${lasting(room.room)} before ${room.wall.name} at ${clock(room.wall.start)}` : `${room.wall.name} is at ${clock(room.wall.start)}`);
   // Which picture: the world of its own while it runs, and on the card before it.
-  const seen = phase === 'before' ? 0 : s && phase !== 'after' && now.m.phase === 'run' ? s.step : -1;
+  const seen = phase === 'before' ? 0 : phase === 'soaking' ? s.step : s && phase !== 'after' && now.m.phase === 'run' ? s.step : -1;
   const world = inner[seen];
   const alone = all.length === 1 && insideOf(practicesIn(seq)[0]) ? practicesIn(seq)[0] : null;
   const voices = practicesIn(seq).filter((x) => insideOf(x) && worlds[x.from]?.told);
@@ -560,7 +582,7 @@ function Sitting({ seq: given, entry, care, settle, back, trial, links, watch, r
   const counts = (p) => change({ fast: { ...alone.fast, ...p } });
   const notYet = coming || !chosen.length || (!loaded && !problem) || away;
   return (
-    <div className={`sit t-yog is-${phase}${world ? ' is-journey' : ''}${watch ? ' is-watch' : ''}`} onClick={(e) => !watch && (phase === 'closing' ? setPhase('after') : phase === 'on' && setTools(tools && !e.target.closest('button, label') ? 0 : Date.now()))}>
+    <div className={`sit t-yog is-${phase}${world ? ' is-journey' : ''}${watch ? ' is-watch' : ''}`} onClick={(e) => !watch && (['soaking', 'closing'].includes(phase) ? setPhase('after') : phase === 'on' && setTools(tools && !e.target.closest('button, label') ? 0 : Date.now()))}>
       {world ? <Journey key={`w${seen}`} look={ball} world={world} from={parts[seen].from + parts[seen].quiet} resting={phase === 'before'} /> : !(phase === 'before' && steps[0].journey) && <Figure look={ball} low={!!watch} />}
       {phase === 'before' && !watch && (
         <div className="sit-card">
@@ -649,19 +671,19 @@ function Sitting({ seq: given, entry, care, settle, back, trial, links, watch, r
           </div>}
         </>
       )}
-      {shut && phase === 'on' && <button className="eyes" onClick={() => setShut(false)}>Tap to open your eyes</button>}
+      {shut && ['on', 'soaking'].includes(phase) && <button className="eyes" onClick={() => setShut(false)}>Tap to open your eyes</button>}
       {watch && (
         <div className="watch">
-          {['before', 'after'].includes(phase) && <div className="sit-top"><div className="ball-top"><p><b>{seq.name}</b>Preview</p><Link className="icon-btn" to={back} aria-label="Close the preview"><Icon name="close" /></Link></div></div>}
+          {['before', 'soaking', 'after'].includes(phase) && <div className="sit-top"><div className="ball-top"><p><b>{seq.name}</b>Preview</p><Link className="icon-btn" to={back} aria-label="Close the preview"><Icon name="close" /></Link></div></div>}
           {phase === 'after' && <Ended name={seq.name} />}
           {problem && <p className="problem" role="alert">{problem}</p>}
           <Playhead
-            at={phase === 'before' ? joinAt.current * total : phase === 'after' ? total : now?.t || 0} total={total} moments={moments} playing={phase === 'on'}
+            at={phase === 'before' ? joinAt.current * total : ['soaking', 'after'].includes(phase) ? total : now?.t || 0} total={total} moments={moments} playing={phase === 'on'}
             busy={phase === 'before' && !(canPlay && !tapped) && !problem ? `Bringing the sound${near && near < 1 ? `, ${Math.round(near * 100)}%` : ''}` : ''}
             onPlay={() => {
               if (phase === 'on') return stop();
               if (phase === 'paused') return on();
-              if (phase === 'after') return goTo(0);
+              if (['soaking', 'after'].includes(phase)) return goTo(0);
               setProblem('');
               return away ? bringWorlds() : begin(joinAt.current * total);
             }}

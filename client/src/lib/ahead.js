@@ -121,6 +121,7 @@ class Mix {
     // Mixing cannot be broken off. What is left of it is silence, and that is done in a moment.
     const letGo = (t) => {
       V.stop(t);
+      take.port.postMessage('end');
       take.disconnect();
       return c.resume();
     };
@@ -143,6 +144,11 @@ class Mix {
     await feed(0);
     since = performance.now();
     await c.startRendering();
+    // Its last pieces come from another thread and may still be on their way.
+    for (let n = 0; n < 60 && !this.over && p.at < p.start + room / rate - 0.01; n++) await new Promise((go) => setTimeout(go, 50));
+    take.port.postMessage('end');
+    take.port.onmessage = null;
+    take.port.close();
     p.done = true;
     this.more();
     this.tell();
@@ -182,17 +188,18 @@ class Played {
     const { ctx, mix, zero } = this;
     mix.parts.forEach((p, i) => {
       while (p.pieces.length) {
-        const { at, data } = p.pieces.shift();
+        const piece = p.pieces.shift();
+        const { at } = piece;
         const from = Math.round((zero + at) * ctx.sampleRate) / ctx.sampleRate;
         const late = Math.max(0, ctx.currentTime + 0.05 - from);
         if (late >= PIECE / ctx.sampleRate) continue;
-        const b = ctx.createBuffer(2, PIECE, ctx.sampleRate);
-        data.forEach((x, c) => b.copyToChannel(x, c));
+        const b = piece.buffer || ctx.createBuffer(2, PIECE, ctx.sampleRate);
+        piece.data?.forEach((x, c) => b.copyToChannel(x, c));
         const src = ctx.createBufferSource();
         src.buffer = b;
         src.connect(this.gainOf(p, i));
         src.start(from + late, late);
-        const x = { src, stop: from + PIECE / ctx.sampleRate };
+        const x = { src, p, piece: { at, buffer: b } };
         this.live.add(x);
         src.onended = () => { src.disconnect(); this.live.delete(x); };
       }
@@ -215,6 +222,26 @@ class Played {
       }
     }
     return this.gains.get(p);
+  }
+  // Goes on at once from another second of the same mix, further ahead: what lies there is made already.
+  move(zero, fade) {
+    const { ctx } = this;
+    const now = ctx.currentTime;
+    this.zero = zero;
+    for (const g of this.gains.values()) {
+      g.gain.cancelScheduledValues(now);
+      g.gain.setTargetAtTime(0, now, fade / 4);
+      setTimeout(() => g.disconnect(), 400);
+    }
+    this.gains.clear();
+    for (const { src, p, piece } of [...this.live]) {
+      src.onended = null;
+      src.stop(now + fade * 1.5);
+      p.pieces.push(piece);
+    }
+    this.live.clear();
+    this.mix.parts.forEach((p) => p.pieces.sort((a, b) => a.at - b.at));
+    this.until();
   }
   // Seconds of sound that are ready from now on.
   get ready() { return this.mix.end - LEAD - 0.5 <= this.mix.upTo ? Infinity : this.zero + this.mix.upTo - this.ctx.currentTime; }
