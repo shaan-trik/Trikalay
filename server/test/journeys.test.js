@@ -167,5 +167,5 @@ test('Naam Sumiran is open to all, with the voice for Samayans, or for admins al
 });
 test('the real list has a mark for everything they need', async () => {
   const files = JSON.parse(await readFile(new URL('../journeys.json', import.meta.url), 'utf8'));
-  for (const f of ['index.js', 'voice.json', 'guru.json', 'bodies/index.js', 'bodies/voice.json', 'bodies/chants.json', 'bodies/body.json', 'naag/index.js', 'naag/voice.json', 'naag/body.json', 'naag/covers/naag.webp', 'naam/index.js', 'naam/voice.json', 'naam/body.webp', 'naam/f/naam.woff2', ...Object.keys(JOURNEYS).map((id) => `${{ shuddhi: 'bodies/', nyas: 'bodies/', sumiran: 'naam/' }[id] || ''}covers/${id}.webp`)]) assert.match(files[f] || '', /^[0-9a-f]{64}$/, f);
+  for (const f of ['index.js', 'voice.json', 'sit.json', 'guru-shape.json', 'guru-key.webp', 'devi-shape.json', 'devi-key.webp', 'still/guru.jpg', 'bodies/index.js', 'bodies/voice.json', 'bodies/chants.json', 'bodies/body.json', 'naag/index.js', 'naag/voice.json', 'naag/body.json', 'naag/covers/naag.webp', 'naam/index.js', 'naam/voice.json', 'naam/body.webp', 'naam/f/naam.woff2', ...Object.keys(JOURNEYS).map((id) => `${{ shuddhi: 'bodies/', nyas: 'bodies/', sumiran: 'naam/' }[id] || ''}covers/${id}.webp`)]) assert.match(files[f] || '', /^[0-9a-f]{64}$/, f);
 });
