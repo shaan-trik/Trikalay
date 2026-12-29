@@ -9,7 +9,7 @@ const FILES = new Set(readdirSync(new URL('../../client/src/assets/voices/', imp
 const calm = (name, more) => ({ kind: 'pranayam', name, breath: { ratio: [4, 7, 8], rounds: 5, ...more } });
 const fast = (way) => ({ kind: 'pranayam', name: 'x', fast: { way, in: way === 'kapalbhati' ? 0 : 1, out: 1, reps: 20, rounds: 2, rest: 10 } });
 const PARTS = {
-  nadi: calm('Nadi Shodhan', { alternate: true }), matrika: calm('Matrika-baddha', { alternate: false }), even: calm('Even breath', { alternate: false, ratio: [4, 0, 4] }), custom: calm('My breath', { own: true, by: ['right', 'left'] }),
+  nadi: calm('Nadi Shodhan', { alternate: true }), matrika: calm('Matra-baddha', { alternate: false }), even: calm('Even breath', { alternate: false, ratio: [4, 0, 4] }), custom: calm('My breath', { own: true, by: ['right', 'left'] }),
   ...Object.fromEntries(['bhastrika', 'kapalbhati', 'naag', 'pranoday', 'own'].map((w) => [w, fast(w)])),
   ...Object.fromEntries(['tide', 'jyoti', 'sky', 'sumiran', 'within', 'light'].map((fig) => [fig, { kind: 'dhyan', sec: 90, fig }])),
   ...Object.fromEntries(['yoga', 'ritual', 'bhajan', 'timer'].map((kind) => [kind, { kind, sec: 90 }])),
