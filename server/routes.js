@@ -4,7 +4,7 @@ import { dbState } from './db.js';
 import { Day, Plan, read, readDays, write } from './keep.js';
 import { GROUPS, Item, SAMAYAN, cardFor, cardOf, cleanItem, dropFiles, filesOf, inOrder, isGroup, mayHear, mayOpen, oldFiles, pageOf, settleSequence, shutCardOf, withSources } from './library.js';
 import { insideOf } from '../shared/journeys.js';
-import { journeyBase, journeyMarks, missing } from './journeys.js';
+import { journeyBase, journeyMarks, missing, recordingBase, recordingsOf } from './journeys.js';
 import { tellAdmins } from './mail.js';
 import { linkTo, saveUpload } from './media.js';
 import { addSound, dropSound, soundsOf } from './mine.js';
@@ -56,7 +56,7 @@ export function libraryRoutes({ verifyToken }) {
     if (!mayOpen(x, person)) return no(res, 403, 'This is private');
     if ((await missing(id)).length) return no(res, 503, 'This practice is still on its way to the site');
     const told = mayHear(x, person);
-    res.json({ base: journeyBase(told, id), marks: journeyMarks(told, id), told });
+    res.json({ base: journeyBase(told, id), marks: journeyMarks(told, id), told, recorded: { base: recordingBase(told), names: await recordingsOf(id, told) } });
   });
   r.get('/:id', async (req, res) => {
     const [x, person] = await Promise.all([one(req.params.id), who(req)]);

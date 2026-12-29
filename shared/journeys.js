@@ -55,5 +55,13 @@ export const isJourney = (id) => Object.hasOwn(JOURNEYS, id);
 // for the words, keeps its length and its sound.
 export const guided = (st) => st.told ?? (!!st.world || st.sec >= JOURNEYS[st.journey].told * 60);
 export const leastOf = (st) => JOURNEYS[st.journey][guided(st) ? 'told' : 'least'];
+// The lengths there are recordings of: every minute up to twenty, then every five, and the usual one.
+export function nearest(id, min, least) {
+  const { most, usual } = JOURNEYS[id];
+  const m = Math.min(most, Math.max(least, Math.round(min)));
+  if (m <= 20 || m === usual) return m;
+  const five = Math.min(most, Math.round(m / 5) * 5);
+  return five < least ? five + 5 : five;
+}
 // Whole minutes, never less than its words need. For a breath: its numbers, as far as the voice goes.
-export const fitJourney = (st) => (st.world ? fitWorld(st) : { ...st, sec: Math.min(JOURNEYS[st.journey].most, Math.max(leastOf(st), Math.round((st.sec || 0) / 60))) * 60 });
+export const fitJourney = (st) => (st.world ? fitWorld(st) : { ...st, sec: nearest(st.journey, (st.sec || 0) / 60, leastOf(st)) * 60 });

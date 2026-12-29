@@ -6,7 +6,7 @@ import compression from 'compression';
 import { tokenVerifier } from './auth.js';
 import { firebaseFromEnv } from './config.js';
 import { dbSettled, dbState } from './db.js';
-import { journeyRoutes, serveJourney } from './journeys.js';
+import { journeyRoutes, serveJourney, serveRecording } from './journeys.js';
 import { meRoutes, mongoStore } from './me.js';
 import { serveMedia } from './media.js';
 import { adminRoutes, keepRoutes, libraryRoutes } from './routes.js';
@@ -59,6 +59,7 @@ export function createApp({
 
   app.get('/media/:id', serveMedia);
   app.get('/media/journey/:exp/:sig/:scope/{*file}', serveJourney);
+  app.get('/media/recording/:exp/:sig/:scope/:name', serveRecording);
 
   const api = express.Router();
   api.put('/journeys/:hash', journeyRoutes(plantJourneys));

@@ -2,7 +2,7 @@
 // for some people only and this repository is open to all, so the files stay on the server, beside the uploads. Here is only
 // a mark for each, the SHA-256 of what it holds. A file is taken in, and given out, only if it is exactly the one marked here.
 import { createHash, randomUUID } from 'node:crypto';
-import { createWriteStream, readFileSync } from 'node:fs';
+import { createReadStream, createWriteStream, readFileSync } from 'node:fs';
 import { mkdir, readdir, rename, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { Transform } from 'node:stream';
@@ -10,6 +10,9 @@ import { pipeline } from 'node:stream/promises';
 import { mediaDir, signed, sameSign, untilWhen } from './media.js';
 
 export const FILES = JSON.parse(readFileSync(new URL('./journeys.json', import.meta.url), 'utf8'));
+// The finished recordings of them, `practice-minutes-voice`, each in pieces that are taken in like any other file. A phone that
+// is weak cannot mix a practice while it is heard, so it is mixed here once and only played there.
+export const RECORDED = JSON.parse(readFileSync(new URL('./recorded.json', import.meta.url), 'utf8')); // name: [size, ...marks]
 const MAX = 4 * 1024 * 1024;
 // What came later has a folder of its own. The three of the morning are not in one.
 const PACKS = { 'bodies/': ['shuddhi', 'nyas'], 'naag/': ['naag'], 'naam/': ['sumiran'] };
@@ -19,6 +22,22 @@ const TOLD = /^(bodies\/|naag\/|naam\/)?(v\/|voice\.json$)/; // the guiding voic
 const folder = () => path.join(mediaDir(), 'journeys');
 
 const whole = new Set(); // once all of a folder is here nothing more is taken in
+const heard = new Set(); // recordings of which every piece is here
+async function pending() {
+  const names = Object.keys(RECORDED).filter((n) => !heard.has(n));
+  if (!names.length) return [];
+  const here = new Set(await readdir(folder()).catch(() => []));
+  return names.flatMap((n) => {
+    const left = RECORDED[n].slice(1).filter((h) => !here.has(h));
+    if (!left.length) heard.add(n);
+    return left;
+  });
+}
+// The recordings of one practice that can be played now. Those with the voice are told only to someone who may hear it.
+export async function recordingsOf(id, told) {
+  await pending();
+  return Object.fromEntries([...heard].filter((n) => n.startsWith(`${id}-`) && (told || !n.endsWith('-1'))).map((n) => [n, RECORDED[n][1].slice(0, 16)]));
+}
 // What is still to come, for one of them or for all. New ones on their way never close those that are here.
 export async function missing(id) {
   const packs = (id ? [packOf(id)] : ['', ...Object.keys(PACKS)]).filter((p) => !whole.has(p));
@@ -35,7 +54,7 @@ export async function missing(id) {
 export const journeyRoutes = (onWhole) => async (req, res) => {
   const { hash } = req.params;
   const size = Number(req.get('content-length'));
-  if (!(await missing()).includes(hash)) return res.sendStatus(404);
+  if (!(await missing()).includes(hash) && !(await pending()).includes(hash)) return res.sendStatus(404);
   if (!(size > 0 && size <= MAX)) return res.sendStatus(413);
   await mkdir(folder(), { recursive: true, mode: 0o700 });
   const temp = path.join(folder(), `${randomUUID()}.part`);
@@ -55,8 +74,8 @@ export const journeyRoutes = (onWhole) => async (req, res) => {
     await rm(temp, { force: true });
   }
   const left = (await missing()).length;
-  if (!left) await onWhole();
-  return res.json({ left });
+  if (!left && Object.values(FILES).includes(hash)) await onWhole();
+  return res.json({ left: left + (await pending()).length });
 };
 
 // An address for the whole folder, good for a day or more. `told`: with the voice.
@@ -65,6 +84,7 @@ export function journeyBase(told, id) {
   const scope = told ? 'told' : 'sound';
   return `/media/journey/${exp}/${signed(`journey:${scope}`, exp)}/${scope}/${packOf(id)}`;
 }
+export const recordingBase = (told) => journeyBase(told, 'poojan').replace('/journey/', '/recording/');
 export const journeyMarks = (told, id) => Object.fromEntries(inPack(packOf(id)).filter((f) => told || !TOLD.test(f)).map((f) => [f.slice(packOf(id).length), FILES[f].slice(0, 16)]));
 export const coverOfJourney = (id) => (FILES[`${packOf(id)}covers/${id}.webp`] ? `${journeyBase(false, id)}covers/${id}.webp` : null);
 
@@ -77,4 +97,31 @@ export async function serveJourney(req, res) {
   return res.sendFile(FILES[file], { root: folder(), dotfiles: 'allow', headers: { 'Cache-Control': 'private, max-age=43200' } }, (err) => {
     if (err && !res.headersSent) res.sendStatus(404);
   });
+}
+
+// One recording, put together from its pieces, from any byte on: a player asks for the part it needs.
+const PIECE = 3 * 1024 * 1024; // every piece but the last is this long
+export async function serveRecording(req, res) {
+  const { exp, sig, scope, name } = req.params;
+  if (!Object.hasOwn(RECORDED, name)) return res.sendStatus(404);
+  if (!sameSign(sig, `journey:${scope}`, exp) || Number(exp) < Date.now() / 1000 || (name.endsWith('-1') && scope !== 'told')) return res.sendStatus(403);
+  await pending();
+  if (!heard.has(name)) return res.sendStatus(404);
+  const [size, ...pieces] = RECORDED[name];
+  res.set({ 'Content-Type': 'audio/mpeg', 'Accept-Ranges': 'bytes', 'Cache-Control': 'private, max-age=43200', ETag: `"${pieces[0].slice(0, 32)}"` });
+  let [from, to] = [0, size - 1];
+  const asked = req.range(size);
+  if (asked === -1) return res.set('Content-Range', `bytes */${size}`).sendStatus(416);
+  if (Array.isArray(asked) && asked.type === 'bytes' && asked.length === 1) {
+    [{ start: from, end: to }] = asked;
+    res.status(206).set('Content-Range', `bytes ${from}-${to}/${size}`);
+  }
+  res.set('Content-Length', String(to - from + 1));
+  if (req.method === 'HEAD') return res.end();
+  async function* bytes() {
+    for (let i = Math.floor(from / PIECE); i * PIECE <= to; i++) {
+      yield* createReadStream(path.join(folder(), pieces[i]), { start: Math.max(0, from - i * PIECE), end: Math.min(PIECE - 1, to - i * PIECE) });
+    }
+  }
+  return pipeline(bytes, res).catch(() => res.destroy()); // a player often lets go in the middle
 }

@@ -6,7 +6,7 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createApp } from '../app.js';
-import { FILES, coverOfJourney, journeyBase, journeyMarks, missing } from '../journeys.js';
+import { FILES, RECORDED, coverOfJourney, journeyBase, journeyMarks, missing, recordingBase, recordingsOf } from '../journeys.js';
 import { SAMAYAN, cardFor, cardOf, cleanItem, pageOf, shutCardOf } from '../library.js';
 import { JOURNEY_ITEMS, LATER, NAAG, NAAM, STARTER } from '../starter.js';
 import { JOURNEYS } from '../../shared/journeys.js';
@@ -66,6 +66,42 @@ test('they open only with a signed address, and the voice only with its own', as
   assert.equal(await read(sound.replace(/journey\/\d+/, 'journey/99999999999'), 'index.js'), 403, 'its last day is signed too');
   assert.deepEqual(Object.keys(journeyMarks(false)), ['index.js', 'a/one.mp3']);
   assert.equal(coverOfJourney('poojan'), null);
+});
+test('a finished recording comes in pieces, plays from any byte, and keeps the voice locked', async () => {
+  const PIECE = 3 * 1024 * 1024;
+  const sound = Buffer.alloc(PIECE + 1000, 'ab1');
+  const told = Buffer.from('ID3 with the voice');
+  const real = { ...RECORDED };
+  Object.keys(RECORDED).forEach((k) => delete RECORDED[k]);
+  const parts = [sound.subarray(0, PIECE), sound.subarray(PIECE)];
+  Object.assign(RECORDED, { 'poojan-13-0': [sound.length, ...parts.map(sha)], 'poojan-13-1': [told.length, sha(told)] });
+  const at = (name, b, headers = {}) => fetch(`${base}${b}${name}`, { headers });
+  assert.equal((await missing()).length, 0, 'the practice stays open while its recordings are on their way');
+  assert.equal((await (await put(sha(parts[1]), parts[1])).json()).left, 2);
+  assert.deepEqual(await recordingsOf('poojan', true), {}, 'not before every piece is here');
+  assert.equal((await at('poojan-13-0', recordingBase(false))).status, 404);
+  assert.equal((await put(sha(parts[0]), parts[0])).status, 200);
+  assert.equal((await (await put(sha(told), told)).json()).left, 0);
+  assert.equal((await put(sha(told), told)).status, 404, 'closed again');
+  assert.deepEqual(Object.keys(await recordingsOf('poojan', false)), ['poojan-13-0']);
+  assert.deepEqual(Object.keys(await recordingsOf('poojan', true)).sort(), ['poojan-13-0', 'poojan-13-1']);
+  assert.deepEqual(await recordingsOf('nyas', true), {});
+  const all = await at('poojan-13-0', recordingBase(false));
+  assert.equal(all.headers.get('content-type'), 'audio/mpeg');
+  assert.ok(Buffer.from(await all.arrayBuffer()).equals(sound));
+  for (const [from, to] of [[PIECE - 5, PIECE + 5], [PIECE, PIECE + 999], [0, 1], [7, 7]]) {
+    const r = await at('poojan-13-0', recordingBase(false), { range: `bytes=${from}-${to}` });
+    assert.equal(r.status, 206);
+    assert.equal(r.headers.get('content-range'), `bytes ${from}-${to}/${sound.length}`);
+    assert.ok(Buffer.from(await r.arrayBuffer()).equals(sound.subarray(from, to + 1)), `${from} to ${to}`);
+  }
+  assert.equal((await at('poojan-13-0', recordingBase(false), { range: 'bytes=99999999-' })).status, 416);
+  assert.equal((await at('poojan-13-1', recordingBase(false))).status, 403);
+  assert.equal((await at('poojan-13-1', recordingBase(false).replace('/sound/', '/told/'))).status, 403);
+  assert.equal((await at('poojan-13-1', recordingBase(true))).status, 200);
+  assert.equal((await at('constructor', recordingBase(true))).status, 404);
+  Object.keys(RECORDED).forEach((k) => delete RECORDED[k]);
+  Object.assign(RECORDED, real);
 });
 test('new ones on their way leave those that are here open, and have a folder and a voice lock of their own', async () => {
   for (const [k, b] of Object.entries(BODY)) FILES[k] = sha(b);

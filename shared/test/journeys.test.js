@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { practiceSec, stepsOf } from '../breath.js';
-import { JOURNEYS, fitJourney, guided, leastOf, limitsOf } from '../journeys.js';
+import { JOURNEYS, fitJourney, guided, leastOf, limitsOf, nearest } from '../journeys.js';
 import { partOf, renewed } from '../ready.js';
 
 const item = { id: 'i1', title: 'Udaya Dhyan', kind: 'dhyan', journey: 'udaya', sec: 1260 };
@@ -68,4 +68,9 @@ test('it replaces the one that was there before', () => {
   assert.equal(renewed(led, [naag]), led);
   assert.equal(renewed(old, []), old, 'locked for this person');
   assert.equal(renewed(now, [naag]), now);
+});
+test('a length is one there is a recording of', () => {
+  assert.deepEqual([13, 20, 22, 23, 38, 40].map((m) => nearest('poojan', m, 6)), [13, 20, 20, 25, 40, 40]);
+  assert.equal(nearest('udaya', 21, 10), 21, 'the usual one is always there');
+  for (const [id, j] of Object.entries(JOURNEYS)) for (let m = j.least; m <= j.most; m++) assert.ok(nearest(id, m, j.told) >= j.told, id);
 });

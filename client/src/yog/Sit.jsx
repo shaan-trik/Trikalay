@@ -6,7 +6,7 @@ import { figureName, momentAt, openingOf, storyOf } from '../../../shared/figure
 import { arcs, isDone, start as startNow, wayOut } from '../../../shared/follow.js';
 import { sitOf } from '../../../shared/only.js';
 import { leftOf, onlyParts, partIds, satTo } from '../../../shared/some.js';
-import { JOURNEYS, guided, insideOf, leastOf, limitsOf } from '../../../shared/journeys.js';
+import { JOURNEYS, guided, insideOf, leastOf, limitsOf, nearest } from '../../../shared/journeys.js';
 import { hasNaam } from '../../../shared/ready.js';
 import Icon from '../Icon.jsx';
 import { keepLast, lastOf, openJourney } from '../lib/journey.js';
@@ -402,6 +402,7 @@ function Sitting({ seq: given, entry, care, settle, back, trial, links, watch, r
     setTools(0);
     setShut(false);
     const whole = run.current.at() >= story.total - 0.5;
+    if (!watch) inner.forEach((w) => w?.keep?.().catch(() => {}));
     if (whole) line.current.forEach((el) => el && (el.style.transform = 'none'));
     setPhase(whole && !watch ? 'closing' : 'after');
     if (entry && all.length > 1 && stillLeft(run.current.at()).length) setLevel(1);
@@ -575,7 +576,7 @@ function Sitting({ seq: given, entry, care, settle, back, trial, links, watch, r
           {ready && !given.id && hasNaam(alone) && (naming
             ? <Naam st={alone} set={change} />
             : <p className="mine-naam">Your naam <b>{alone.naam}</b><button type="button" className="quiet" onClick={() => setNaming(true)}>Change it</button></p>)}
-          {alone?.journey && <label className="loud minutes"><span>Your time <b>{Math.round(alone.sec / 60)} min</b></span><input type="range" min={leastOf(alone)} max={JOURNEYS[alone.journey].most} step="1" value={Math.round(alone.sec / 60)} onChange={(e) => change({ sec: Number(e.target.value) * 60 })} /></label>}
+          {alone?.journey && <label className="loud minutes"><span>Your time <b>{Math.round(alone.sec / 60)} min</b></span><input type="range" min={leastOf(alone)} max={JOURNEYS[alone.journey].most} step="1" value={Math.round(alone.sec / 60)} onChange={(e) => change({ sec: nearest(alone.journey, Number(e.target.value), leastOf(alone)) * 60 })} /></label>}
           {alone && (asCame
             ? <p className="mut came">{long(practiceSec(came))} is {entry ? 'what you planned' : 'the default'}.</p>
             : <button type="button" className="quiet came" onClick={() => change({ sec: came.sec, ...(came.fast && { fast: came.fast }) })}>{entry ? 'Back to what you planned' : 'Back to the default'}, {long(practiceSec(came))}</button>)}

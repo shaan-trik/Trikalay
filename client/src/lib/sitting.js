@@ -1,6 +1,7 @@
 // Runs a sitting on one clock, the sound clock, so a bell and the breath it belongs to can never drift apart.
 // Bells are given to the sound card ahead of time, and pausing freezes the clock itself.
 import { isBed, readyBed, startBed } from './beds.js';
+import { ahead as mixedAhead } from './ahead.js';
 import { airy, bell, knock } from './bells.js';
 import { CLOSE, STROKE, bringCues, cueOf } from './cues.js';
 import { soundRate } from './rate.js';
@@ -25,6 +26,7 @@ const FRONT = 1.15; // bells and breath, over the background
 const DRONE = 0.11;
 const SIDE = { left: -0.75, right: 0.75 }; // where the breath is heard, with earphones
 const BREATH = ['in', 'hold', 'out', 'empty'];
+const WHOLE = 15 * 60; // a practice up to this long is mixed ahead in one go. The longer ones are quiet, with little to mix
 
 // `worlds`: for a step that is a world of its own (lib/journey.js), its sound.
 // `breath` is what guides a counted breath: 'full' (its air, bells and the end of a hold), 'soft' (its air alone) or 'bells'.
@@ -53,6 +55,8 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone = true,
     const { id, design } = u.steps[0].sound;
     const kind = u.steps.some((s) => s.k === 'in') ? 'breath' : u.steps.some((s) => s.k === 'fast') ? 'fast' : null;
     u.world = worlds[u.steps[0].step] || null;
+    u.recording = u.world?.recording; // it plays as a voice does, and the clock follows it
+    if (u.recording) Object.assign(u, { voice: u.recording, bed: 'silence', world: null });
     u.designed = !u.voice && !u.steps[0].journey && (!kind || breath === 'full');
     if (u.bed === 'made' && !u.designed) u.bed = calmBed({ [kind]: true });
     u.itself = !kind && isPieceOf(u.bed, id); // the music is the practice, so it moves with its rounds
@@ -86,6 +90,7 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone = true,
   let piece = null; // the music that plays now, if it is one of our pieces
   let stocked = -1;
   let closed = false;
+  let live = false; // mixing ahead failed on this device, so it is mixed while it is heard
 
   // Sounds go to the sound card a few seconds before they are due, never a whole step at once.
   const ahead = () => ctx.currentTime + (document.hidden ? AWAY : AHEAD);
@@ -284,17 +289,25 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone = true,
     const gain = ctx.createGain();
     gain.gain.value = u.level;
     gain.connect(master);
-    const V = voices(ctx, gain, theseVoices(needed(u)));
     const own = u.steps.slice(i - u.first);
     if (into) own[0] = { ...own[0], sec: own[0].sec - into, ...(own[0].k === 'fast' && { reps: Math.max(1, Math.round((own[0].sec - into) / (own[0].in + own[0].out))) }) };
-    u.live = { gain, V, play: score(V, own, zero + starts[i] + into, u.how) };
+    const at = zero + starts[i] + into;
+    const sec = own.reduce((a, s) => a + s.sec, 0);
+    const buffers = theseVoices(needed(u));
+    const sound = (c, to, t) => {
+      const V = voices(c, to, buffers);
+      return { until: score(V, own, t, u.how).until, stop: V.stop };
+    };
+    const mix = live || sec > WHOLE ? null : mixedAhead({ whole: true, warm: async () => null, play: (c, to, t) => sound(c, to, t) }, sec);
+    const play = mix ? mix.play(ctx, gain, at, 0) : sound(ctx, gain, at);
+    u.live = { gain, V: play, play };
   }
   // A world of its own plays its own score on this same clock, from the second it is joined at.
   function openWorld(u, into = 0, ready) {
     const gain = ctx.createGain();
     gain.gain.value = WORLD;
     gain.connect(master);
-    const V = u.world.play(ctx, gain, zero + u.from, into, ready);
+    const V = (live ? Object.getPrototypeOf(u.world) : u.world).play(ctx, gain, zero + u.from, into, ready);
     u.live = { gain, V, play: V };
   }
   // From second `from` of the sitting on. What is already running there is joined in its middle.
@@ -382,6 +395,7 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone = true,
       voice.currentTime = t - u.from;
     }
     if (voice.paused && !voice.ended && !paused) voice.play().catch(() => {});
+    follow(u);
   }
   // What plays behind one practice: it fades in, and it fades out when the practice ends.
   function play(u) {
@@ -452,11 +466,49 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone = true,
     gate.gain.cancelScheduledValues(ctx.currentTime);
     gate.gain.setTargetAtTime(1, ctx.currentTime, FADE / 3);
   }
+  // What is mixed ahead (lib/ahead.js) may not be ready yet, after a jump or on a slow phone. Then all of it waits together.
+  function waitFor(play) {
+    if (stalled || !(play.ready < 0.4)) return;
+    stalled = setTimeout(carryOn, PATIENCE);
+    still();
+    play.enough().then(carryOn, carryOn);
+  }
+  // Where a browser cannot mix ahead after all, the practice goes on from here the old way.
+  function mixLive(u) {
+    live = true;
+    const t = elapsed();
+    shutUnit(u, true);
+    if (u.world) openWorld(u, Math.max(0, t - u.from));
+    else openUnit(u, Math.max(indexAt(t), u.first), Math.max(0, t - Math.max(starts[indexAt(t)], starts[u.first])));
+  }
+  // The recording of a dharana is all there is to hear, so its place is the place of the sitting.
+  function follow(u) {
+    if (!u?.recording || voice.paused || voice.seeking || voice.ended || stalled) return;
+    const off = ctx.currentTime - zero - u.from - voice.currentTime;
+    if (Math.abs(off) > 0.06) zero += Math.abs(off) > 1 ? off : off * 0.3;
+  }
   // A recording that is still coming in holds the whole sitting, so voice, bells and breath stay together.
   function wait() {
     if (paused || ended || stalled || voiceStep < 0) return;
-    stalled = setTimeout(carryOn, PATIENCE);
+    stalled = setTimeout(units[voiceStep].recording ? again : carryOn, PATIENCE);
     still();
+  }
+  // The internet went away in the middle of a dharana: it is asked for again until it is back, from the same moment.
+  function again() {
+    if (!stalled || paused || closed) return;
+    clearTimeout(stalled);
+    stalled = setTimeout(again, PATIENCE);
+    if (voice.error || voice.networkState === 3) {
+      const at = voice.currentTime || Math.max(0, elapsed() - units[voiceStep].from);
+      voice.src = units[voiceStep].recording;
+      voice.currentTime = at;
+    }
+    voice.play().catch(() => {});
+  }
+  function broke() {
+    if (!units[voiceStep]?.recording) return carryOn();
+    if (!stalled) wait();
+    return undefined;
   }
   function carryOn() {
     if (!stalled) return;
@@ -498,6 +550,8 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone = true,
     for (const u of units) {
       if (!u.live) continue;
       u.live.play.until(until);
+      if (u.live.play.mix?.failed) mixLive(u);
+      waitFor(u.live.play);
       if (ctx.currentTime - zero > u.to + TAIL) shutUnit(u);
     }
     piece?.until(until);
@@ -569,7 +623,8 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone = true,
         voice = touch(said.voice);
         voice.preload = 'auto';
         voice.addEventListener('waiting', wait);
-        for (const e of ['playing', 'error', 'ended']) voice.addEventListener(e, carryOn);
+        for (const e of ['playing', 'ended']) voice.addEventListener(e, carryOn);
+        voice.addEventListener('error', broke);
       }
       const sung = units.find((u) => u.music);
       if (sung) {
@@ -587,12 +642,17 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone = true,
       await Promise.race([bringVoices(needed(units[step])).catch(() => {}), new Promise((go) => setTimeout(go, BRING))]);
       const w = units[step].world;
       const join = Math.max(0, from - units[step].from);
-      const ready = w && await Promise.race([w.warm(ctx, join), new Promise((_, no) => setTimeout(no, BRING_WORLD, new Error('late')))]).catch((err) => {
+      const warm = w && w.warm(ctx, join);
+      const ready = w && await Promise.race([warm, new Promise((_, no) => setTimeout(no, BRING_WORLD, new Error('late')))]).catch((err) => {
+        warm.then((m) => m.close?.(), () => {});
         ctx.close().catch(() => {});
         ctx = null;
         throw Object.assign(err, { sound: true });
       });
-      if (closed) return false;
+      if (closed) {
+        ready?.close?.();
+        return false;
+      }
       // A breath is never joined in its middle.
       if (from) {
         let i = indexAt(from);
