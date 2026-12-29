@@ -39,3 +39,27 @@ test('only what is recorded has a name', () => {
   assert.equal(trackOf(nadi({ empty: 0 })), null);
   for (const bad of ['', 'x', 'nadi-3-0-4', 'nadi-4-0-0', 'nadi-4-0-501', 'nadi-4-31-4.4', 'constructor-4-0-4', 'nadi-4-0-4.', '../nadi-4-0-4']) assert.equal(readTrack(bad), null, bad);
 });
+const one = (st) => stepsOf({ blocks: [{ id: 'b', steps: [{ id: 's', kind: 'pranayam', ...st }] }] }, 0);
+const secs = (name) => readTrack(name).reduce((a, x) => a + x.frames, 0) * 0.024;
+test('the other breaths have names too, and each lasts as long as its steps', () => {
+  const fast = (way, more = {}) => ({ name: way, fast: { way, in: 0, out: 0.5, reps: 30, rounds: 3, rest: 30, ...more } });
+  for (const [st, name] of [
+    [{ name: 'Matra-baddha', breath: { ratio: [4, 16, 8], rounds: 2, alternate: false } }, 'matrika-4-0-2'],
+    [{ name: 'Even breath', breath: { ratio: [4, 0, 4], rounds: 24, alternate: false } }, 'even-4x4-0-24'],
+    [{ name: 'Even breath', breath: { ratio: [4, 0, 8], rounds: 5, sets: 2, rest: 60, alternate: false } }, 'even-4x8-60-5.5'],
+    [{ name: 'Even breath', breath: { ratio: [4, 0, 4], rounds: 1, alternate: false } }, 'even-4x4-0-1'],
+    [fast('kapalbhati'), 'kapalbhati-0x5x30-30-3'],
+    [fast('kapalbhati', { rounds: 1 }), 'kapalbhati-0x5x30-0-1'],
+    [fast('bhastrika', { in: 0.5, reps: 20, rest: 60 }), 'bhastrika-5x5x20-60-3'],
+    [fast('pranoday', { in: 2, out: 3, reps: 10 }), 'pranoday-20x30x10-30-3'],
+    [fast('kapalbhati', { out: 0.7 }), null],
+    [fast('kapalbhati', { rest: 0 }), null],
+    [fast('own'), null],
+    [{ ...fast('kapalbhati'), sound: 'kapalbhati.0' }, null],
+    [{ name: 'Even breath', breath: { ratio: [4, 0, 5], rounds: 5, alternate: false } }, null],
+  ]) {
+    const steps = one(st);
+    assert.equal(trackOf(steps), name, JSON.stringify(st));
+    if (name) assert.ok(Math.abs(secs(name) - steps.reduce((a, s) => a + s.sec, 0) - 13) < 0.03, name);
+  }
+});
