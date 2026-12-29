@@ -31,7 +31,10 @@ const page = (get) => {
   return lazy(get);
 };
 async function fetchPages() {
-  for (const get of pages) await get().catch(() => {}); // a page that failed is asked for again when it is opened
+  for (const get of pages) {
+    while (window.location.pathname.startsWith('/sit/')) await new Promise((go) => setTimeout(go, 5000)); // a sitting needs the internet for itself
+    await get().catch(() => {}); // a page that failed is asked for again when it is opened
+  }
 }
 
 const YogCustomise = page(() => import('./yog/Customise.jsx'));

@@ -7,8 +7,15 @@ export default function Journey({ look, world, from, resting }) {
   const ref = useRef(null);
   const now = useRef(null);
   const [again, setAgain] = useState(0); // a phone may take the picture away while another app is open
+  const [go, setGo] = useState(!world.soon); // its sound comes first, the picture right after it
   now.current = { world, from, resting };
   useEffect(() => {
+    let on = true;
+    if (!go) world.soon?.finally(() => on && setGo(true)) ?? setGo(true);
+    return () => { on = false; };
+  }, [go, world]);
+  useEffect(() => {
+    if (!go) return undefined;
     const el = ref.current;
     const scene = now.current.world.scene(el);
     scene.low = 0.17;
@@ -50,6 +57,6 @@ export default function Journey({ look, world, from, resting }) {
       el.removeEventListener('webglcontextlost', lost);
       el.removeEventListener('webglcontextrestored', back);
     };
-  }, [look, again]);
+  }, [look, again, go]);
   return <canvas ref={ref} className="lines ball" aria-hidden="true" />;
 }

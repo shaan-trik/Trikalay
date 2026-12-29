@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { KINDS, blockOf, breathsIn, long, practiceSec, practicesIn, ratioText } from '../../../shared/breath.js';
 import { PRAHARS, praharAt } from '../../../shared/day.js';
@@ -17,6 +17,7 @@ import { Back, Broken, Empty, Waiting, toast } from '../ui/bits.jsx';
 import Preview from './Preview.jsx';
 import { coverOf } from './pictures.js';
 import { aboutPart, addToDay, blockWith, dayOpen, editSequence, madeFrom, newSequence, saveSequence, seqLength, sequenceFrom, stepOf, tookFrom } from './sequences.js';
+import { warmUp } from './warm.js';
 
 const partsWord = (list) => (list.length === 1 ? '1 part' : `${list.length} parts`);
 const kindName = (id) => KINDS.find((k) => k.id === id)?.name;
@@ -243,6 +244,7 @@ export function YogItem({ id }) {
   const [pick, setPick] = useState(false);
   const taking = useTaking();
   const admin = useAdminMode();
+  useEffect(() => { if (x?.body && x.type !== 'sequence') warmUp({ steps: [stepOf(x)] }, 10); }, [x]);
   if (error?.status === 403) return <Locked error={error} />;
   if (error) return <Broken error={error} retry={retry} />;
   if (!x) return <Waiting />;

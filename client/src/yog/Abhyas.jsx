@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { PRAHARS, basePlan, clock, isTime, lasting, praharAt } from '../../../shared/day.js';
 import { arcs, finish, inFront, isDoing, isDone, wayOut } from '../../../shared/follow.js';
@@ -24,6 +24,7 @@ import { Arrange, Changed, Door, Preview, Tier, Tiers } from './Refit.jsx';
 import { Rest } from './Rest.jsx';
 import { TodaySheet, begin, done, leaveOut } from './Today.jsx';
 import { blockName, dayNow, faceOf } from './sequences.js';
+import { warmUp } from './warm.js';
 
 const SLIGHT = 5; // minutes of overlap that are not worth a word
 const SOON = 10; // minutes before its time, when Begin becomes the main thing to do
@@ -45,6 +46,12 @@ function telling({ x, how }, { min, day }, only) {
 function Acts({ front, now, saved, onSheet }) {
   const { x, how } = front;
   const { min } = now;
+  const { plan } = useSession();
+  const early = how === 'next' && x.start - min > SOON;
+  useEffect(() => {
+    const seq = !early && x.seq && plan.sequences.find((q) => q.id === x.seq);
+    if (seq) warmUp(seq, plan.settle);
+  }, [x.seq, early]);
   if (how === 'doing' && !x.seq) {
     return (
       <>
@@ -53,7 +60,6 @@ function Acts({ front, now, saved, onSheet }) {
       </>
     );
   }
-  const early = how === 'next' && x.start - min > SOON;
   const word = saved ? 'Continue' : `${x.seq ? 'Begin' : 'Start'}${early ? ' early' : ''}`;
   const look = `btn${early ? '' : ' main'}`;
   return (
