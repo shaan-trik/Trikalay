@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router';
 import { freeIn, long, practiceSec, practicesIn, seconds, stepsOf, strokeAt, withBlocks } from '../../../shared/breath.js';
 import { PRAHARS, clock, lasting, roomAfter } from '../../../shared/day.js';
@@ -122,6 +122,31 @@ function Strokes({ quick, now, fill }) {
     </div>
   );
 }
+// The words never lie under the controls, on any screen. They move up into the free space below the figure,
+// and if that is not enough, what is said twice goes first (`data-fit` in the styles).
+const LIFT = 36;
+const FITS = 5;
+const SIDEWAYS = '(orientation: landscape) and (max-height: 560px)'; // there the words stand beside the figure, under the line of time
+function useFit(words, foot, about) {
+  const had = useRef({ about: '', n: 0 });
+  useLayoutEffect(() => {
+    const [w, f] = [words.current, foot.current];
+    if (!w || !f) return;
+    const is = `${about} ${innerWidth} ${innerHeight}`;
+    let n = had.current.about === is ? had.current.n : 0; // what has gone stays away, so nothing jumps with each breath
+    w.style.setProperty('--foot', `${f.offsetHeight}px`);
+    const lift = matchMedia(SIDEWAYS).matches ? 0 : LIFT;
+    let over;
+    do {
+      w.dataset.fit = n;
+      const shown = [...w.children].filter((x) => x.offsetHeight);
+      const space = f.offsetTop - 10 - w.offsetTop;
+      over = shown.length ? shown.at(-1).offsetTop + shown.at(-1).offsetHeight - Math.min(0, shown[0].offsetTop) - space : 0;
+    } while (over > lift && n++ < FITS);
+    w.style.setProperty('--lift', `${lift && -Math.max(0, over)}px`);
+    had.current = { about: is, n: Math.min(n, FITS) };
+  });
+}
 const SHOWN = 7000; // how long the controls stay after the last touch
 
 // `watch`: only a preview. It plays as it will be, with a playhead, and nothing of it is kept. It holds where to sit.
@@ -141,6 +166,7 @@ function Sitting({ seq: given, entry, care, settle, back, trial, links, watch, r
   const [naming, setNaming] = useState(false); // another naam is being chosen
   const [coming, setComing] = useState(false); // begun, and its sounds are on their way
   const run = useRef(null);
+  const [words, foot] = [useRef(null), useRef(null)];
   // For a dharana that is a world of its own the minutes and the voice are chosen here, each time.
   const [mine, setMine] = useState(() => {
     const last = ({ naam: _n, ...x }) => x; // the naam came with the part itself
@@ -580,6 +606,7 @@ function Sitting({ seq: given, entry, care, settle, back, trial, links, watch, r
   const most = alone?.world && limitsOf(alone);
   const change = (p) => setMine({ ...mine, [alone.id]: { ...mine[alone.id], told: alone.told, ...p } });
   const counts = (p) => change({ fast: { ...alone.fast, ...p } });
+  useFit(words, foot, `${phase} ${tools > 0} ${s?.step} ${s?.k === 'settle'}`);
   const notYet = coming || !chosen.length || (!loaded && !problem) || away;
   return (
     <div className={`sit t-yog is-${phase}${world ? ' is-journey' : ''}${watch ? ' is-watch' : ''}`} onClick={(e) => !watch && (['soaking', 'closing'].includes(phase) ? setPhase('after') : phase === 'on' && setTools(tools && !e.target.closest('button, label') ? 0 : Date.now()))}>
@@ -635,7 +662,7 @@ function Sitting({ seq: given, entry, care, settle, back, trial, links, watch, r
           </div>
           {phase !== 'closing' && inBall && s.k === 'fast' && <p className={`ball-count quick ${s.way}`} aria-hidden="true" ref={timer} />}
           {phase !== 'closing' && inBall && s.k !== 'fast' && (one || wait) && <p className={`ball-count ${quick?.way || ''}`} aria-hidden="true" key={now.left}>{count(now.left)}</p>}
-          <div className="ball-word">
+          <div className="ball-word" ref={words}>
             {(s.k !== 'fast' || still) && <div key={said ? said[0] : `${s.k}${s.n || ''}${s.step}${still}`}>
               <p>{still ? 'Paused' : said ? said[0] : told[0]}</p>
               <small>{!still && (now.waiting ? 'The recording is still loading' : said ? said[1] : told[1])}</small>
@@ -653,7 +680,7 @@ function Sitting({ seq: given, entry, care, settle, back, trial, links, watch, r
               </>
             )}
           </div>
-          {!watch && <div className="ball-foot">
+          {!watch && <div className="ball-foot" ref={foot}>
             {phase === 'closing' && <button className="closing-on">Go on</button>}
             {phase === 'on' && !tools && (now.t < 9 ? <p className="sit-hint">Tap anywhere for pause and sound</p> : many > 1 && !said && <p className="then">{next ? <>Next: <b>{next.name}</b>, {long(next.sec - next.quiet)}</> : 'This is the last part'}</p>)}
             {(tools > 0 || phase === 'paused') && (
