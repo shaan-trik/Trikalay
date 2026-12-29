@@ -1,4 +1,4 @@
-// Nadi Shodhan and Matrika-baddha, each a world of its own. Every part of the breath is another place, and one always knows
+// Nadi Shodhan and Matra-baddha, each a world of its own. Every part of the breath is another place, and one always knows
 // with closed eyes where the breath is, how much of it is left, and what comes next. All echo is inside the files.
 import { mix } from './voices.js';
 
@@ -113,7 +113,7 @@ function nadi(V, s, at, { then, plain }) {
   if (s.k === 'empty' && s.sec > 0.8) V.shot('pulse', x(0.5), 0.36);
 }
 
-/* ---- Matrika-baddha: the body is made of letters ---- */
+/* ---- Matra-baddha: the body is made of letters ---- */
 //   in     Aa: the first letter opens, wider and wider
 //   hold   the lips close. The sixteen vowels wake one after another and climb the body, each for one sixteenth of the hold
 //   out    Haa: the last letter. From A to Ha is aham, I
