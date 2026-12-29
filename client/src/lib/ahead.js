@@ -144,6 +144,8 @@ class Mix {
     await feed(0);
     since = performance.now();
     await c.startRendering();
+    // Its last pieces come from another thread and may still be on their way.
+    for (let n = 0; n < 60 && !this.over && p.at < p.start + room / rate - 0.01; n++) await new Promise((go) => setTimeout(go, 50));
     take.port.postMessage('end');
     take.port.onmessage = null;
     take.port.close();
