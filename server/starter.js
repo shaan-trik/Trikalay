@@ -70,7 +70,7 @@ export const STARTER = [
 // Ready-made practices that came later. They are planted once too, also where the first library already stands.
 const FORCE = 'Sit on an empty stomach. Stop at once if you feel dizzy, breathless or in pain, and breathe normally. Leave this out if you are pregnant, or live with a heart condition, high blood pressure, epilepsy, a hernia, or have had surgery lately, unless your doctor and teacher agree.';
 export const LATER = [
-  practice('Matra-baddha', 'मात्रा बद्ध', 'Pranayam', 'The breath bound by count. Both nostrils together, in 1 : 4 : 2.', {
+  practice('Matrika-baddha', 'मातृका बद्ध', 'Pranayam', 'Both nostrils together, in 1 : 4 : 2.', {
     kind: 'pranayam', breath: { ratio: [4, 16, 8], rounds: 2, alternate: false }, care: CARE,
     how: ['Breathe in through both nostrils for your count.', 'Hold gently for four times as long.', 'Breathe out through both nostrils for twice as long.', 'Let the hold grow slowly, with your teacher.'],
   }),
@@ -151,12 +151,6 @@ export async function nameDharana() {
   await Item.updateMany({ area: 'yog', 'body.kind': 'visual' }, { $set: { 'body.kind': 'dhyan' } });
   await Item.updateMany({ addedBy: 'trikalay', area: 'yog', topic: 'Dhyan' }, { $set: { topic: 'Dharana' } });
   for (const [was, sa] of Object.entries(RENAMED)) await Item.updateMany({ addedBy: 'trikalay', sa: was }, { $set: { sa } });
-}
-
-// Matra is the count, and Matra-baddha the breath bound by it. It was first written with the word for the letters.
-export async function nameMatra() {
-  await Item.updateMany({ area: 'yog', title: 'Matrika-baddha' }, { $set: { title: 'Matra-baddha' } });
-  await Item.updateMany({ area: 'yog', sa: 'मातृका बद्ध' }, { $set: { sa: 'मात्रा बद्ध' } });
 }
 
 // Dharanas that are a world of their own, for S-Turn Samayans. They are planted once, as soon as their files are on the server.

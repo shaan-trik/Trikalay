@@ -1,5 +1,3 @@
-import { smallOf } from '../yog/pictures.js';
-
 // A cover for anything without a picture: the figure of its area, drawn differently for every title.
 const seed = (s) => {
   let h = 2166136261;
@@ -44,10 +42,7 @@ function shapes(area, r) {
   return { cx, cy, out };
 }
 
-// `wide`: how much of the screen it fills. Without it the cover is on a card.
-export default function Cover({ item, tall, wide }) {
-  const small = smallOf(item.cover);
-  if (small) return <img className="cover" sizes={wide || '250px'} srcSet={`${small} 640w, ${item.cover} 1440w`} src={item.cover} alt="" loading="lazy" />;
+export default function Cover({ item, tall }) {
   if (item.cover) return <img className="cover" src={item.cover} alt="" loading="lazy" />;
   const { cx, cy, out } = shapes(item.area, seed(item.id + item.title));
   const id = `g-${item.id}${tall ? 't' : ''}`;

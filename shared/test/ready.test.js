@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { stepsOf } from '../breath.js';
 import { momentAt, storyOf } from '../figure.js';
-import { isBefore, renewed, calmWays, fastWays, leadOf, letGo, PATH, oneNaam, pictureOf, take, takenOf } from '../ready.js';
+import { calmWays, fastWays, leadOf, letGo, PATH, oneNaam, pictureOf, take, takenOf } from '../ready.js';
 
 const items = [
   { id: 'n', kind: 'pranayam', title: 'Nadi Shodhan', breath: { ratio: [4, 16, 8], rounds: 12, alternate: true } },
@@ -24,13 +24,7 @@ test('what a sequence already uses is there by itself', () => {
 });
 test('a part offers only the ways the person has, and the one it already is', () => {
   const { all } = takenOf(plan([], ['k']), items);
-  assert.deepEqual([calmWays(all, 'Matra-baddha'), fastWays(all, 'own').map((f) => f.way)], [['Matra-baddha'], ['kapalbhati']]);
-});
-test('Matra-baddha, saved under the wrong name, gets the right one', () => {
-  const old = { id: 'x', kind: 'pranayam', name: 'Matrika-baddha', breath: { ratio: [4, 16, 8], alternate: false } };
-  assert.deepEqual([isBefore(old), renewed(old, [])], [true, { ...old, name: 'Matra-baddha' }]);
-  const own = { ...old, name: 'Mine' };
-  assert.deepEqual([isBefore(own), renewed(own, []) === own], [false, true]);
+  assert.deepEqual([calmWays(all, 'Matrika-baddha'), fastWays(all, 'own').map((f) => f.way)], [['Matrika-baddha'], ['kapalbhati']]);
 });
 test('a naam is one single name', () => {
   assert.deepEqual([oneNaam('  राम '), oneNaam('Om Namah Shivaya'), oneNaam('a'.repeat(40)).length, oneNaam(null)], ['राम', 'Om', 14, '']);
@@ -52,6 +46,6 @@ test('Browse brings forward the first practice on the path that the person does 
   assert.equal(leadOf(p, lib).id, 'Naam Sumiran');
   assert.equal(leadOf(letGo(p, 'Udaya Dhyan'), lib).id, 'Udaya Dhyan');
   // Those still locked for the person are not in the list, so the first open one leads.
-  assert.equal(leadOf(plan([]), lib.filter((x) => ['Nadi Shodhan', 'Matra-baddha', 'k'].includes(x.id))).id, 'Matra-baddha');
+  assert.equal(leadOf(plan([]), lib.filter((x) => ['Nadi Shodhan', 'Matrika-baddha', 'k'].includes(x.id))).id, 'Matrika-baddha');
   assert.equal(leadOf(plan([]), []), undefined);
 });

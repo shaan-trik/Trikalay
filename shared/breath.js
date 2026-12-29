@@ -14,7 +14,7 @@ export const GRADES = [
   { id: 'madhyama', name: 'Middle', sa: 'Madhyama', ratio: [16, 64, 32] },
   { id: 'uttama', name: 'Full', sa: 'Uttama', ratio: [20, 80, 40] },
 ];
-// Nadi Shodhan and Matra-baddha are always 1 : 4 : 2. A person only chooses the count of the breath in.
+// Nadi Shodhan and Matrika-baddha are always 1 : 4 : 2. A person only chooses the count of the breath in.
 export const COUNTS = [4, 5, 6, 8, 10, 12];
 export const LEAST = 4;
 export const byCount = (n) => [n, n * 4, n * 2];
@@ -42,7 +42,7 @@ export const blockOf = (kind) => BLOCKS.find((b) => b.id === kindId(kind)) || BL
 export const figOf = (st) => st.fig || (st.kind === 'visual' ? 'within' : undefined);
 
 // Calm breaths with a hold.
-export const CALM = ['Nadi Shodhan', 'Matra-baddha'];
+export const CALM = ['Nadi Shodhan', 'Matrika-baddha'];
 // Fast breaths: seconds in, seconds out. No breath in means it comes by itself.
 export const FAST = [
   { name: 'Kapalbhati', way: 'kapalbhati', in: 0, out: 0.5 },
@@ -87,7 +87,7 @@ const HEARD = ['tide', 'jyoti', 'sky', 'sumiran', 'within'];
 export function soundId(st) {
   if (st.fast) return wayOf(st);
   if (st.breath) {
-    if (/matrika|matra.?baddha/i.test(st.name)) return 'matrika';
+    if (/matrika/i.test(st.name)) return 'matrika';
     if (st.breath.own) return 'custom';
     return st.breath.by || st.breath.alternate !== false ? 'nadi' : 'even';
   }
