@@ -11,6 +11,7 @@ const MANY = 6; // the last ones heard stay on the phone and need no internet
 const shelf = () => (typeof caches === 'undefined' ? Promise.resolve(null) : caches.open(SHELF).catch(() => null));
 const nameOf = (id, sec, told, set) => (set?.reps ? [id, set.in, set.out, set.reps, set.rounds, set.rest, +told] : [id, sec / 60, +told]).join('-');
 const keyOf = (name, names) => `/recording/${name}/${names[name]}`; // a new recording has another mark
+const linkOf = (name, { base, names }) => `${base}${name}?m=${names[name]}`; // so a phone that heard an older one asks for the new one
 // The recording that is heard first comes in before anything else, while the card is being read, so Begin is heard at once.
 // The picture and all other files wait for it, as they are much larger.
 const HEAD = 6000; // on very slow internet they do not wait longer than this
@@ -23,7 +24,7 @@ export function dropEarly() {
 function bringEarly(name, { base, names }, from = 0) {
   if (early?.name === name) return early.soon;
   dropEarly();
-  const it = { name, link: base + name, el: null, soon: null };
+  const it = { name, link: linkOf(name, { base, names }), el: null, soon: null };
   early = it;
   it.soon = (async () => {
     const kept = await (await shelf())?.match(keyOf(name, names)).catch(() => null);
@@ -39,12 +40,12 @@ function bringEarly(name, { base, names }, from = 0) {
   return it.soon;
 }
 function recorded(world, name, has) {
-  const { base, names } = has;
+  const { names } = has;
   if (!names[name]) return world;
   const key = keyOf(name, names);
   const it = {
     __proto__: world,
-    recording: base + name,
+    recording: linkOf(name, has),
     // `head`: it is the one that is heard first
     async first(from, tell, head) {
       if (head) {

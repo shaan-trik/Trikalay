@@ -80,10 +80,16 @@ export const journeyRoutes = (onWhole) => async (req, res) => {
 };
 
 // An address for the whole folder, good for a day or more. `told`: with the voice.
+// The address holds the marks of the pack too, so a phone that kept an older one asks for the new one as soon as it changes.
+const versions = new Map();
+const versionOf = (pack) => {
+  if (!versions.has(pack)) versions.set(pack, createHash('sha256').update(inPack(pack).map((f) => `${f}:${FILES[f]}`).join('\n')).digest('hex').slice(0, 12));
+  return versions.get(pack);
+};
 export function journeyBase(told, id) {
   const exp = untilWhen();
   const scope = told ? 'told' : 'sound';
-  return `/media/journey/${exp}/${signed(`journey:${scope}`, exp)}/${scope}/${packOf(id)}`;
+  return `/media/journey/${exp}/${signed(`journey:${scope}`, exp)}/${scope}/@${versionOf(packOf(id))}/${packOf(id)}`;
 }
 // Signed on its own: the address of a cover is seen by everyone, and must not open a recording.
 export function recordingBase(told) {
@@ -100,7 +106,7 @@ export function coverOfJourney(id) {
 
 export async function serveJourney(req, res) {
   const { exp, sig, scope } = req.params;
-  const file = req.params.file.join('/');
+  const file = req.params.file.join('/').replace(/^@[0-9a-f]{12}\//, ''); // the marks are only for the browser's memory
   if (!Object.hasOwn(FILES, file)) return res.sendStatus(404);
   if (!sameSign(sig, `journey:${scope}`, exp) || Number(exp) < Date.now() / 1000 || (TOLD.test(file) && scope !== 'told')) return res.sendStatus(403);
   res.type(path.extname(file));
