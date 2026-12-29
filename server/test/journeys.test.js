@@ -96,6 +96,7 @@ test('a finished recording comes in pieces, plays from any byte, and keeps the v
   }
   assert.equal((await at('poojan-13-0', recordingBase(false), { range: 'bytes=99999999-' })).status, 416);
   assert.equal((await at('poojan-13-1', recordingBase(false))).status, 403);
+  assert.equal((await at('poojan-13-0', journeyBase(false).replace('/journey/', '/recording/'))).status, 403, 'the address of a cover does not open it');
   assert.equal((await at('poojan-13-1', recordingBase(false).replace('/sound/', '/told/'))).status, 403);
   assert.equal((await at('poojan-13-1', recordingBase(true))).status, 200);
   assert.equal((await at('constructor', recordingBase(true))).status, 404);
