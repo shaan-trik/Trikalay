@@ -78,6 +78,23 @@ function recorded(world, name, has) {
   };
   return it;
 }
+// A counted breath is a finished recording too, for any number of breaths (shared/joined.js). Nothing if the server has none:
+// then it is mixed ahead on the phone, as before.
+const BREATHS = '/media/breath/';
+const known = new Map();
+export function breathTrack(name) {
+  if (!known.has(name)) {
+    known.set(name, fetch(BREATHS + name, { method: 'HEAD' }).then(
+      (r) => (r.ok ? recorded({}, name, { base: BREATHS, names: { [name]: r.headers.get('etag')?.replace(/\W/g, '') || '1' } }) : null),
+      async () => { // without internet, one that was heard before is still here
+        known.delete(name);
+        const key = (await (await shelf())?.keys())?.find((k) => new URL(k.url).pathname.startsWith(`/recording/${name}/`));
+        return key ? recorded({}, name, { base: BREATHS, names: { [name]: new URL(key.url).pathname.split('/').at(-1) } }) : null;
+      },
+    ).catch(() => null));
+  }
+  return known.get(name);
+}
 // The whole of one, as this person may have it: { make(id, sec, told, set), told }. `set`: the numbers of a breath, or { naam }.
 // `want`: { id, sec, told, set, from } of what will be heard first, if that is known.
 export function openJourney(item, want) {
