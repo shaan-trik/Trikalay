@@ -104,4 +104,4 @@ export function leadOf(plan, items) {
 export const calmWays = (have, now) => CALM.filter((n) => n === now || have.some((x) => x.title === n));
 export const fastWays = (have, now) => FAST.filter((f) => f.way === now || have.some((x) => x.fast?.way === f.way));
 // Which picture stands for it.
-export const pictureOf = (x) => x.fig || x.fast?.way || (x.breath ? (x.breath.alternate ? 'turn' : 'both') : null);
+export const pictureOf = (x) => x.fig || x.fast?.way || (x.breath ? (x.breath.alternate ? 'turn' : x.breath.ratio?.[1] === 0 ? 'even' : 'both') : null);

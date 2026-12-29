@@ -4,6 +4,8 @@ import bhastrika from '../assets/ready/bhastrika.webp';
 import bhastrikaSmall from '../assets/ready/bhastrika-small.webp';
 import both from '../assets/ready/both.webp';
 import bothSmall from '../assets/ready/both-small.webp';
+import even from '../assets/ready/even.webp';
+import evenSmall from '../assets/ready/even-small.webp';
 import jyoti from '../assets/ready/jyoti.webp';
 import jyotiSmall from '../assets/ready/jyoti-small.webp';
 import kapalbhati from '../assets/ready/kapalbhati.webp';
@@ -21,9 +23,9 @@ import tideSmall from '../assets/ready/tide-small.webp';
 import turn from '../assets/ready/turn.webp';
 import turnSmall from '../assets/ready/turn-small.webp';
 
-const PICTURES = { bhastrika, both, jyoti, kapalbhati, naag, pranoday, sky, sumiran, tide, turn };
+const PICTURES = { bhastrika, both, even, jyoti, kapalbhati, naag, pranoday, sky, sumiran, tide, turn };
 const SMALL = new Map([
-  [bhastrika, bhastrikaSmall], [both, bothSmall], [jyoti, jyotiSmall], [kapalbhati, kapalbhatiSmall],
+  [bhastrika, bhastrikaSmall], [both, bothSmall], [even, evenSmall], [jyoti, jyotiSmall], [kapalbhati, kapalbhatiSmall],
   [naag, naagSmall], [pranoday, pranodaySmall], [sky, skySmall], [sumiran, sumiranSmall],
   [tide, tideSmall], [turn, turnSmall],
 ]);
