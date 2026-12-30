@@ -12,14 +12,16 @@ Shaan tried Nadi Shodhan on a phone and said it is good (22:07 UTC). The others 
 - All 33 recordings of Nadi Shodhan are made (counts 4 to 20, 15 rests, the ending). Checked in the real player: words, ball, sets, pause, slow internet, missing recording.
 - Tried by measure, no click where they join: Kapalbhati (3 rounds of 30) and Even breath (4 and 4, two sets of 12).
 
-## Left, in this order
-1. The rest of Matra-baddha: `mjobs`.
-2. Kapalbhati, Bhastrika, Pranoday, Even breath: `fjobs`.
-3. Naag Swas, 108 more speeds and rests: `naag swas/list.txt`. These are whole files, not joined. It needs the live pack: `Naag Swas sketch/app-pack.zip` with `engine.js` from `Sound cracking 28 Dec/engines to send/naag/`. No finished one yet.
-4. Check each kind in the real player, and measure some joins with `clicks.py`.
-5. Mark all recordings: `node tools/recordings.mjs mark <folder>`. No breath recording is marked in `server/recorded.json` yet, so nothing uses them.
-6. Add the breaths to the README, open a pull request, and ask Shaan for "go live".
-7. Later: own unusual numbers, made once on the phone and kept there.
+## Done on 29-30 December (the trikalay channel)
+- Every breath recording is made, 426 in all, and marked in `server/recorded.json`: Nadi Shodhan 33 (remade with the same maker, since its first zip could not be fetched), Matra-baddha 33, Kapalbhati, Bhastrika, Pranoday and Even breath 252, Naag Swas 108 more speeds and rests.
+- Joins measured with `clicks.py`: no click. Every name in `TRACKS` has all its stretches.
+- Checked in the real player on two try pages (Matra-baddha, and the fast breaths with Even breath).
+- The exact files are in the trikalay channel's project files, folder `breath recordings`, as zips. The 42 older ones are in the Trikalay project's `other breaths so far, exact files.zip`. Mark and send from one local folder that holds all of them.
+
+## Left
+1. Shaan's ear on the try pages, and his "go live".
+2. Check the hosting's free space (about 1.9 GB of new recordings), then go live as below.
+3. Later: own unusual numbers, made once on the phone and kept there.
 
 ## Making and joining
 Everything lies in the project files, folder `Breath recordings 29 Dec` (makers in `maker/`, finished files in the zips). The paths in the scripts are `/home/user/br`, `/home/user/nag` and `/home/user/trikalay`. They need Chrome, Playwright and ffmpeg.
