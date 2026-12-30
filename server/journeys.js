@@ -7,6 +7,7 @@ import { mkdir, readdir, rename, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
+import { FRAME, framesOf, readTrack } from '../shared/joined.js';
 import { mediaDir, signed, sameSign, untilWhen } from './media.js';
 
 export const FILES = JSON.parse(readFileSync(new URL('./journeys.json', import.meta.url), 'utf8'));
@@ -117,7 +118,23 @@ export async function serveRecording(req, res) {
   await pending();
   if (!heard.has(name)) return res.sendStatus(404);
   const [size, ...pieces] = RECORDED[name];
-  res.set({ 'Content-Type': 'audio/mpeg', 'Accept-Ranges': 'bytes', 'Cache-Control': 'private, max-age=43200', ETag: `"${pieces[0].slice(0, 32)}"` });
+  return give(req, res, size, pieces[0].slice(0, 32), [{ pieces, start: 0, size }]);
+}
+// The recording of a counted breath, for any number of breaths, put together from its stretches (shared/joined.js).
+// These practices are open to everyone, so it needs no signed address.
+export async function serveBreath(req, res) {
+  const row = readTrack(req.params.name);
+  if (!row || row.some((x) => !Object.hasOwn(RECORDED, x.file))) return res.sendStatus(404);
+  await pending();
+  if (row.some((x) => !heard.has(x.file))) return res.sendStatus(404);
+  const parts = row.map((x) => ({ pieces: RECORDED[x.file].slice(1), start: x.from * FRAME, size: x.frames * FRAME }));
+  if (parts.some((p, i) => p.start + p.size > RECORDED[row[i].file][0])) return res.sendStatus(404);
+  const mark = createHash('sha256').update(JSON.stringify(parts)).digest('hex').slice(0, 32);
+  return give(req, res, framesOf(row) * FRAME, mark, parts);
+}
+// `parts`: what lies one after another in it, each `size` bytes of a file from byte `start` on.
+function give(req, res, size, mark, parts) {
+  res.set({ 'Content-Type': 'audio/mpeg', 'Accept-Ranges': 'bytes', 'Cache-Control': 'private, max-age=43200', ETag: `"${mark}"` });
   let [from, to] = [0, size - 1];
   const asked = req.range(size);
   if (asked === -1) return res.set('Content-Range', `bytes */${size}`).sendStatus(416);
@@ -128,8 +145,15 @@ export async function serveRecording(req, res) {
   res.set('Content-Length', String(to - from + 1));
   if (req.method === 'HEAD') return res.end();
   async function* bytes() {
-    for (let i = Math.floor(from / PIECE); i * PIECE <= to; i++) {
-      yield* createReadStream(path.join(folder(), pieces[i]), { start: Math.max(0, from - i * PIECE), end: Math.min(PIECE - 1, to - i * PIECE) });
+    let at = 0; // where this part lies in the whole
+    for (const p of parts) {
+      const a = p.start + Math.max(0, from - at);
+      const z = p.start + Math.min(p.size - 1, to - at);
+      for (let i = Math.floor(a / PIECE); a <= z && i * PIECE <= z; i++) {
+        yield* createReadStream(path.join(folder(), p.pieces[i]), { start: Math.max(0, a - i * PIECE), end: Math.min(PIECE - 1, z - i * PIECE) });
+      }
+      at += p.size;
+      if (at > to) return;
     }
   }
   return pipeline(bytes, res).catch(() => res.destroy()); // a player often lets go in the middle

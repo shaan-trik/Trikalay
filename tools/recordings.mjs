@@ -17,7 +17,7 @@ const piecesOf = (name) => {
 const mark = (b) => createHash('sha256').update(b).digest('hex');
 
 if (what === 'mark') {
-  for (const f of readdirSync(folder).filter((x) => /^[a-z]+(-\d+)+\.mp3$/.test(x))) {
+  for (const f of readdirSync(folder).filter((x) => /^[a-z]+(-\d+(\.\d+)?)+\.mp3$/.test(x))) {
     const { size, pieces } = piecesOf(f.slice(0, -4));
     list[f.slice(0, -4)] = [size, ...pieces.map(mark)];
   }

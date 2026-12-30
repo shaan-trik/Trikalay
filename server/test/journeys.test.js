@@ -10,7 +10,9 @@ import { FILES, RECORDED, coverOfJourney, journeyBase, journeyMarks, missing, re
 import { SAMAYAN, cardFor, cardOf, cleanItem, pageOf, shutCardOf } from '../library.js';
 import { JOURNEY_ITEMS, LATER, NAAG, NAAM, STARTER } from '../starter.js';
 import { JOURNEYS } from '../../shared/journeys.js';
+import { FRAME, readTrack } from '../../shared/joined.js';
 
+const PIECE = 3 * 1024 * 1024;
 let server, base, media, dist;
 const real = { ...FILES };
 Object.keys(RECORDED).forEach((k) => delete RECORDED[k]); // the real recordings are not here
@@ -69,7 +71,6 @@ test('they open only with a signed address, and the voice only with its own', as
   assert.equal(coverOfJourney('poojan'), null);
 });
 test('a finished recording comes in pieces, plays from any byte, and keeps the voice locked', async () => {
-  const PIECE = 3 * 1024 * 1024;
   const sound = Buffer.alloc(PIECE + 1000, 'ab1');
   const told = Buffer.from('ID3 with the voice');
   const parts = [sound.subarray(0, PIECE), sound.subarray(PIECE)];
@@ -116,6 +117,30 @@ test('new ones on their way leave those that are here open, and have a folder an
   assert.equal(await read(journeyBase(true, 'nyas'), 'v/word.mp3'), 200);
   assert.deepEqual(Object.keys(journeyMarks(false, 'nyas')), ['index.js', 's/ka.mp3']);
   assert.deepEqual(Object.keys(journeyMarks(false, 'poojan')), ['index.js', 'a/one.mp3']);
+});
+test('a breath recording is put together from its stretches, from any byte on', async () => {
+  const L = { 'nadi-4': 20100, 'nadirest-30': 1300, 'nadiend-0': 600 }; // frames
+  const file = Object.fromEntries(Object.entries(L).map(([k, n], j) => [k, Buffer.from(Uint8Array.from({ length: n * FRAME }, (_, i) => (i * 7 + (i >> 9) + j * 50) % 251))]));
+  const row = readTrack('nadi-4-30-22.6');
+  const want = Buffer.concat(row.map((x) => file[x.file].subarray(x.from * FRAME, (x.from + x.frames) * FRAME)));
+  const ask = (range, name = 'nadi-4-30-22.6') => fetch(`${base}/media/breath/${name}`, { headers: range ? { range } : {} });
+  assert.equal((await ask()).status, 404);
+  for (const [k, b] of Object.entries(file)) {
+    const cut = Array.from({ length: Math.ceil(b.length / PIECE) }, (_, i) => b.subarray(i * PIECE, (i + 1) * PIECE));
+    RECORDED[k] = [b.length, ...cut.map(sha)];
+    for (const c of cut) assert.equal((await put(sha(c), c)).status, 200);
+  }
+  assert.ok(Buffer.from(await (await ask()).arrayBuffer()).equals(want));
+  let at = 0;
+  for (const x of row) {
+    at += x.frames * FRAME;
+    const from = Math.min(at - 700, want.length - 1500);
+    const r = await ask(`bytes=${from}-${from + 1400}`);
+    assert.equal(r.status, 206);
+    assert.ok(Buffer.from(await r.arrayBuffer()).equals(want.subarray(from, from + 1401)), `over the join at ${at}`);
+  }
+  assert.equal((await ask(null, 'nadi-5-0-4')).status, 404);
+  Object.keys(RECORDED).forEach((k) => delete RECORDED[k]);
 });
 test('all are well made, for Samayans, and a locked card tells only their names', () => {
   assert.deepEqual(JOURNEY_ITEMS.map((x) => x.body.journey), Object.keys(JOURNEYS).filter((id) => id !== 'sumiran'));

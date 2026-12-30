@@ -6,10 +6,11 @@ import { figureName, momentAt, openingOf, storyOf } from '../../../shared/figure
 import { arcs, isDone, start as startNow, wayOut } from '../../../shared/follow.js';
 import { sitOf } from '../../../shared/only.js';
 import { leftOf, onlyParts, partIds, satTo } from '../../../shared/some.js';
+import { trackOf } from '../../../shared/joined.js';
 import { JOURNEYS, guided, insideOf, leastOf, limitsOf, nearest } from '../../../shared/journeys.js';
 import { hasNaam } from '../../../shared/ready.js';
 import Icon from '../Icon.jsx';
-import { dropEarly, keepLast, lastOf, openJourney } from '../lib/journey.js';
+import { breathTrack, dropEarly, keepLast, lastOf, openJourney } from '../lib/journey.js';
 import { maySleep, stayAwake } from '../lib/awake.js';
 import { linksOfSounds } from '../lib/sounds.js';
 import { useItem } from '../lib/library.js';
@@ -218,6 +219,22 @@ function Sitting({ seq: given, entry, care, settle, back, trial, links, watch, r
     for (const x of steps) if (x.journey && x.k !== 'settle' && worlds[x.journey.item]) out[x.step] = worlds[x.journey.item].make(x.journey.id, x.sec, x.journey.told, x.journey.set || { naam: x.journey.naam });
     return out;
   }, [steps, worlds]);
+  // A counted breath that is a finished recording, by its step. `null` while that is being asked.
+  const [tracks, setTracks] = useState(null);
+  useEffect(() => {
+    let on = true;
+    const names = sound.breath === 'full' ? [...new Set(steps.map((x) => x.step))].map((n) => [n, trackOf(steps.filter((x) => x.step === n))]).filter(([, name]) => name) : [];
+    setTracks(names.length ? null : []);
+    if (names.length) {
+      Promise.race([Promise.all(names.map(([, name]) => breathTrack(name))), new Promise((go) => setTimeout(go, 4000, []))]).then((all2) => {
+        if (!on) return;
+        const out = [];
+        names.forEach(([n], i) => all2[i] && (out[n] = all2[i]));
+        setTracks(out);
+      });
+    }
+    return () => { on = false; };
+  }, [steps, sound.breath]);
   const moments = useMemo(() => (watch ? momentsOf(steps, inner) : []), [steps, inner]);
   const held = useRef(null); // where the playhead is being moved to
   const joinAt = useRef(0); // which part of a preview it goes on from when the voice is changed
@@ -277,7 +294,7 @@ function Sitting({ seq: given, entry, care, settle, back, trial, links, watch, r
   };
   // Its first sounds come while the card is being read. Then those of the practices after it.
   useEffect(() => {
-    const all2 = inner.filter(Boolean);
+    const all2 = Array.from({ length: Math.max(inner.length, tracks?.length || 0) }, (_, n) => inner[n] || tracks?.[n]).filter(Boolean);
     if (!all2.length) return undefined;
     let on = true;
     const t = setTimeout(async () => {
@@ -291,7 +308,7 @@ function Sitting({ seq: given, entry, care, settle, back, trial, links, watch, r
       on = false;
       clearTimeout(t);
     };
-  }, [inner]);
+  }, [inner, tracks]);
 
   useEffect(() => {
     pauseAudio();
@@ -327,9 +344,10 @@ function Sitting({ seq: given, entry, care, settle, back, trial, links, watch, r
 
   // The sounds are worked out while the card is still being read.
   useEffect(() => {
-    const t = setTimeout(() => createSitting(steps, sound).prepare(), 300);
+    if (!tracks) return undefined;
+    const t = setTimeout(() => createSitting(steps, { ...sound, tracks }).prepare(), 300);
     return () => clearTimeout(t);
-  }, [steps, sound.breath, sound.tone]);
+  }, [steps, sound.breath, sound.tone, tracks]);
 
   useEffect(() => {
     if (phase !== 'on' && !(watch && phase === 'paused')) return undefined;
@@ -452,9 +470,9 @@ function Sitting({ seq: given, entry, care, settle, back, trial, links, watch, r
     ball.current.k = 'idle';
     setTools(0);
     const whole = run.current.at() >= story.total - 0.5;
-    const soak = whole && run.current.rest() > 1;
+    const soak = whole && inner[steps.at(-1).step] && run.current.rest() > 1; // a breath has an ending of its own to look at
     if (!soak) setShut(false);
-    if (!watch) inner.forEach((w) => w?.keep?.().catch(() => {}));
+    if (!watch) [...inner, ...(tracks || [])].forEach((w) => w?.keep?.().catch(() => {}));
     if (whole) line.current.forEach((el) => el && (el.style.transform = 'none'));
     setPhase(soak ? 'soaking' : whole && !watch ? 'closing' : 'after');
     if (entry && all.length > 1 && stillLeft(run.current.at()).length) setLevel(1);
@@ -468,7 +486,7 @@ function Sitting({ seq: given, entry, care, settle, back, trial, links, watch, r
       /* it lasts for this sitting */
     }
     if (story.parts[0].kind !== 'pranayam') ball.current.cut += 1; // from the picture on the card to the beginning
-    run.current = createSitting(steps, { ...sound, cues: true, files: files.current, worlds: inner, onEnd: finish });
+    run.current = createSitting(steps, { ...sound, cues: true, files: files.current, worlds: inner, tracks: tracks || [], onEnd: finish });
     began.current = (place && day.live?.[entry?.id]?.s) || min;
     setComing(true);
     if (ready) keepLast(insideOf(alone), alone);

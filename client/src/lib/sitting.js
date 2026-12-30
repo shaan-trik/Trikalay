@@ -33,8 +33,9 @@ const LITTLE = (typeof navigator === 'undefined' ? 8 : navigator.deviceMemory ||
 const WHOLE = (LITTLE ? 8 : 15) * 60; // a practice up to this long is mixed ahead in one go. The longer ones are quiet, with little to mix
 
 // `worlds`: for a step that is a world of its own (lib/journey.js), its sound.
+// `tracks`: for a counted breath that is a finished recording, that recording.
 // `breath` is what guides a counted breath: 'full' (its air, bells and the end of a hold), 'soft' (its air alone) or 'bells'.
-export function createSitting(steps, { cues, breath = 'full', tick, tone = true, vol = 1, files = {}, worlds = [], onEnd }) {
+export function createSitting(steps, { cues, breath = 'full', tick, tone = true, vol = 1, files = {}, worlds = [], tracks = [], onEnd }) {
   const starts = [];
   let total = 0;
   for (const s of steps) {
@@ -59,8 +60,9 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone = true,
     const { id, design } = u.steps[0].sound;
     const kind = u.steps.some((s) => s.k === 'in') ? 'breath' : u.steps.some((s) => s.k === 'fast') ? 'fast' : null;
     u.world = worlds[u.steps[0].step] || null;
-    u.recording = u.world?.recording; // it plays as a voice does, and the clock follows it
-    u.player = u.recording && u.world.player;
+    const played = u.world || (breath === 'full' && tracks[u.steps[0].step]) || null;
+    u.recording = played?.recording; // it plays as a voice does, and the clock follows it
+    u.player = u.recording && played.player;
     if (u.recording) Object.assign(u, { voice: u.recording, bed: 'silence', world: null });
     u.designed = !u.voice && !u.steps[0].journey && (!kind || breath === 'full');
     if (u.bed === 'made' && !u.designed) u.bed = calmBed({ [kind]: true });
@@ -375,6 +377,10 @@ export function createSitting(steps, { cues, breath = 'full', tick, tone = true,
     if (s.journey) {
       if (s.k === 'settle') return undefined;
       if (u.live === undefined && u.world) openWorld(u);
+      return undefined;
+    }
+    if (u.recording) {
+      if (tick && BREATH.includes(s.k)) for (let n = 1; n < s.sec; n++) ring(zero + starts[i] + n, 880, 0.022, 0.12);
       return undefined;
     }
     if (u.live === undefined) {
