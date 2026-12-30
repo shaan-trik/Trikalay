@@ -61,6 +61,7 @@ export function createApp({
   app.get('/media/journey/:exp/:sig/:scope/{*file}', serveJourney);
   app.get('/media/breath/:name', serveBreath);
   app.get('/media/recording/:exp/:sig/:scope/:name', serveRecording);
+  app.get('/media/:id/:kind', serveMedia);
 
   const api = express.Router();
   api.put('/journeys/:hash', journeyRoutes(plantJourneys));
