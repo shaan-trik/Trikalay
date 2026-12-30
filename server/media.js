@@ -79,14 +79,16 @@ export const removeFile = (id) => (isFile(id) ? rm(path.join(mediaDir(), id), { 
 
 // The same address for half a day, so the browser can keep what it has already loaded.
 export const untilWhen = (now = Date.now() / 1000) => (Math.floor(now / HALF_DAY) + 3) * HALF_DAY;
+// The kind of file stands as a last part of its own, not as an ending: the hosting answers an address that ends in .png or
+// .jpg by itself, with "Not Found", and never asks the site, so such a picture would never show.
 export function linkTo(id, now = Date.now() / 1000) {
   if (!isFile(id)) return null;
   const exp = untilWhen(now);
-  return `/media/${id}?e=${exp}&s=${signed(id, exp)}`;
+  return `/media/${id.replace('.', '/')}?e=${exp}&s=${signed(id, exp)}`;
 }
 
 export async function serveMedia(req, res) {
-  const { id } = req.params;
+  const id = req.params.kind ? `${req.params.id}.${req.params.kind}` : req.params.id; // the older address too
   const { e, s } = req.query;
   if (!isFile(id) || typeof e !== 'string' || typeof s !== 'string') return res.sendStatus(404);
   if (!sameSign(s, id, e) || Number(e) < Date.now() / 1000) return res.sendStatus(403);

@@ -68,3 +68,25 @@ test('other addresses lead to the same page on trikalay.com', async () => {
   }
   assert.equal((await ask('trikalay.com')).status, 200);
 });
+
+test('an uploaded picture has an address that does not end in .png or .jpg, and it opens', async () => {
+  const media = await mkdtemp(path.join(tmpdir(), 'trikalay-media-'));
+  const was = process.env.MEDIA_DIR;
+  process.env.MEDIA_DIR = media;
+  try {
+    const { linkTo } = await import('../media.js');
+    const id = '0a1a83fb-8411-4ca1-aed7-86b93fe398d1.png';
+    await writeFile(path.join(media, id), Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+    const link = linkTo(id);
+    assert.match(link, /^\/media\/0a1a83fb-8411-4ca1-aed7-86b93fe398d1\/png\?e=\d+&s=/, 'the hosting answers .png and .jpg itself');
+    const r = await fetch(base + link);
+    assert.equal(r.status, 200);
+    assert.match(r.headers.get('content-type'), /image\/png/);
+    assert.equal((await fetch(base + link.replace('/png?', '.png?'))).status, 200, 'the older address still works where it reaches the site');
+    assert.equal((await fetch(base + link.replace(/s=[^&]+/, 's=x'))).status, 403);
+  } finally {
+    if (was === undefined) delete process.env.MEDIA_DIR;
+    else process.env.MEDIA_DIR = was;
+    await rm(media, { recursive: true });
+  }
+});
