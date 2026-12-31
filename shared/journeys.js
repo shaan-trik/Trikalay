@@ -7,7 +7,7 @@ export const JOURNEYS = {
   udaya: { least: 10, told: 19, most: 60, usual: 21 },
   shuddhi: { least: 7, told: 16, most: 45, usual: 16 },
   nyas: { least: 6, told: 7, most: 45, usual: 15 },
-  sumiran: { least: 6, told: 6, most: 60, usual: 20 }, // with the one naam a person has chosen
+  sumiran: { least: 10, told: 10, most: 60, usual: 20, step: 5 }, // with the one naam a person has chosen; its lengths go in fives
 };
 // Breaths that are a world of their own. A person keeps every number of theirs, and the sound follows it. With the voice each
 // can be made less than what it guides, never more: `pace` is the seconds of its round, `stroke` the shortest way in or out.
@@ -56,9 +56,11 @@ export const isJourney = (id) => Object.hasOwn(JOURNEYS, id);
 export const guided = (st) => st.told ?? (!!st.world || st.sec >= JOURNEYS[st.journey].told * 60);
 export const leastOf = (st) => JOURNEYS[st.journey][guided(st) ? 'told' : 'least'];
 // The lengths there are recordings of: every minute up to twenty, then every five, and the usual one.
+// One that goes in steps of its own (`step`) has a recording at every step only.
 export function nearest(id, min, least) {
-  const { most, usual } = JOURNEYS[id];
+  const { most, usual, step } = JOURNEYS[id];
   const m = Math.min(most, Math.max(least, Math.round(min)));
+  if (step) return Math.min(most, Math.max(Math.ceil(least / step) * step, Math.round(m / step) * step));
   if (m <= 20 || m === usual) return m;
   const five = Math.min(most, Math.round(m / 5) * 5);
   return five < least ? five + 5 : five;

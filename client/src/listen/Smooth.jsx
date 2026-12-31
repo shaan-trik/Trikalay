@@ -5,6 +5,8 @@ import { freeIn, stepsOf, strokeAt } from '../../../shared/breath.js';
 import { momentAt, storyOf } from '../../../shared/figure.js';
 import { partOf } from '../../../shared/ready.js';
 import { figures } from '../yog/figures/index.js';
+import { openJourney } from '../lib/journey.js';
+import { useLibrary } from '../lib/library.js';
 
 const NADI = { title: 'Nadi Shodhan', kind: 'pranayam', breath: { ratio: [4, 16, 8], rounds: 12, alternate: true } };
 const FAST = { title: 'Bhastrika', kind: 'pranayam', fast: { way: 'bhastrika', in: 0.5, out: 0.5, reps: 20, rounds: 3, rest: 60 } };
@@ -79,15 +81,86 @@ function run(el, item, way, meter) {
   };
 }
 
+// Naam Sumiran's picture alone, full screen as in a sitting, with no sound and no sound clock. If it jumps here, the phone
+// cannot draw it fast enough at that sharpness; if it is smooth here, what jumps in a sitting is the clock.
+const NAAM_WAYS = [
+  { id: 'n2', label: 'Sharp as now', sharp: 2 },
+  { id: 'n15', label: 'A little less sharp', sharp: 1.5 },
+  { id: 'n1', label: 'Half as sharp', sharp: 1 },
+];
+function runNaam(el, world, way, meter) {
+  const scene = world.scene(el);
+  scene.low = 0.17;
+  const d = Math.min(way.sharp, devicePixelRatio || 1);
+  el.width = Math.round(el.clientWidth * d);
+  el.height = Math.round(el.clientHeight * d);
+  const from = Math.max(0, world.heart - 40); // where it falls deeper all the time
+  const start = performance.now();
+  const shown = [];
+  let frame = 0;
+  const loop = (now) => {
+    frame = requestAnimationFrame(loop);
+    scene.draw(from + (((now - start) / 1000) % 90), now / 1000);
+    shown.push(now);
+  };
+  frame = requestAnimationFrame(loop);
+  const tick = setInterval(() => {
+    const now = performance.now();
+    while (shown.length && shown[0] < now - 5000) shown.shift();
+    let snaps = 0;
+    for (let i = 1; i < shown.length; i++) if (shown[i] - shown[i - 1] > 50) snaps += 1;
+    meter(`${(shown.length / 5).toFixed(0)} pictures a second, ${snaps} jumps in the last 5 seconds, ${el.width} by ${el.height}`);
+  }, 1000);
+  return () => {
+    cancelAnimationFrame(frame);
+    clearInterval(tick);
+  };
+}
+function NaamTest({ onBack }) {
+  const ref = useRef(null);
+  const { data: library } = useLibrary();
+  const [world, setWorld] = useState(null);
+  const [way, setWay] = useState(NAAM_WAYS[0]);
+  const [meter, setMeter] = useState('Opening Naam Sumiran…');
+  const item = library && [...(library.items || []), ...(library.locked || [])].find((x) => x.title === 'Naam Sumiran');
+  useEffect(() => {
+    if (!library) return undefined;
+    if (!item) { setMeter('Naam Sumiran is not open for this account.'); return undefined; }
+    let on = true;
+    openJourney(item.id).then((w) => on && setWorld(w.make('sumiran', 20 * 60, false, { naam: 'शिव' })), () => on && setMeter('Naam Sumiran is not open for this account. Sign in first.'));
+    return () => { on = false; };
+  }, [library, item]);
+  useEffect(() => {
+    if (!world) return undefined;
+    setMeter('Measuring…');
+    return runNaam(ref.current, world, way, setMeter);
+  }, [world, way]);
+  return (
+    <div style={{ position: 'fixed', inset: 0, background: '#000', zIndex: 50 }}>
+      <canvas key={way.id} ref={ref} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} />
+      <div style={{ position: 'absolute', left: 12, right: 12, bottom: 12, display: 'grid', gap: 8, background: 'rgba(0,0,0,.6)', padding: 12, borderRadius: 12 }}>
+        <p aria-live="polite" style={{ margin: 0, fontVariantNumeric: 'tabular-nums' }}>{meter}</p>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {NAAM_WAYS.map((w, i) => <button key={w.id} type="button" aria-pressed={way.id === w.id} onClick={() => setWay(w)}>{`${i + 5}. ${w.label}`}</button>)}
+          <button type="button" className="quiet" onClick={onBack}>Back</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function Smooth() {
   const ref = useRef(null);
   const [way, setWay] = useState(WAYS[0]);
   const [fast, setFast] = useState(false);
   const [meter, setMeter] = useState('Measuring…');
+  const [naam, setNaam] = useState(false);
   useEffect(() => {
+    if (naam) return undefined;
     setMeter('Measuring…');
     return run(ref.current, fast ? FAST : NADI, way, setMeter);
-  }, [way, fast]);
+  }, [way, fast, naam]);
+  if (naam) return <NaamTest onBack={() => setNaam(false)} />;
   return (
     <main className="page smooth" style={{ padding: '16px var(--gutter)', maxWidth: 560, margin: '0 auto' }}>
       <h1>Smooth</h1>
@@ -99,6 +172,7 @@ export default function Smooth() {
           <button key={w.id} type="button" aria-pressed={way.id === w.id} onClick={() => setWay(w)} style={{ textAlign: 'left', padding: '14px 16px' }}>{w.label}</button>
         ))}
         <button type="button" className="quiet" onClick={() => setFast(!fast)}>{fast ? 'Show Nadi Shodhan' : 'Show Bhastrika, which moves fast'}</button>
+        <button type="button" className="quiet" onClick={() => setNaam(true)}>Show Naam Sumiran</button>
       </div>
     </main>
   );
