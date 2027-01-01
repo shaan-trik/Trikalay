@@ -17,6 +17,7 @@ export const GRADES = [
 // Nadi Shodhan and Matra-baddha are always 1 : 4 : 2. A person only chooses the count of the breath in.
 export const COUNTS = [4, 5, 6, 8, 10, 12];
 export const LEAST = 4;
+export const MOST = 24; // the highest count to choose. No one needs more
 export const byCount = (n) => [n, n * 4, n * 2];
 export const isByCount = ([a, b, c]) => b === a * 4 && c === a * 2;
 export const EMPTY = 2; // after every breath out it is held out for this long. It is not counted in the ratio. A person's own breath may have another

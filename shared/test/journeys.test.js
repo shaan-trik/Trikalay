@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { practiceSec, stepsOf } from '../breath.js';
-import { JOURNEYS, fitJourney, guided, leastOf, limitsOf, nearest } from '../journeys.js';
+import { JOURNEYS, fitJourney, guided, leastOf, limitsOf, lengthsOf, nearest } from '../journeys.js';
 import { partOf, renewed } from '../ready.js';
 
 const item = { id: 'i1', title: 'Udaya Dhyan', kind: 'dhyan', journey: 'udaya', sec: 1260 };
@@ -14,7 +14,7 @@ test('one from Browse becomes a part with its own length and no other sound', ()
 });
 test('its minutes stay whole and never go under what the words need', () => {
   for (const [journey, j] of Object.entries(JOURNEYS)) {
-    assert.ok(j.least <= j.told && j.told <= j.usual && j.usual < j.most, journey);
+    assert.ok(j.told <= j.usual && j.usual < j.most && j.least % j.step === 0 && j.most % j.step === 0, journey);
     assert.equal(fitJourney({ journey, sec: 1 }).sec, j.least * 60);
     assert.equal(fitJourney({ journey, told: true, sec: 1 }).sec, j.told * 60);
     assert.equal(fitJourney({ journey, sec: 99999 }).sec, j.most * 60);
@@ -50,7 +50,7 @@ test('Naam Sumiran goes with the one naam of the person', () => {
   const old = { id: 'p', name: 'Mine', kind: 'dhyan', sec: 900, sets: 3, fig: 'sumiran', naam: 'उमा', bed: 'sumiran.0' };
   assert.deepEqual(renewed(old, [naam]), { id: 'p', name: 'Mine', kind: 'dhyan', sec: 900, from: 's1', journey: 'sumiran', naam: 'उमा', told: true });
   assert.equal(renewed(old, [{ ...naam, voiced: false }]).told, false, 'a voice that is not open is not promised');
-  for (const p of [{ sec: 5400 }, { sec: 120 }, { voice: { id: 'v', sec: 900 } }, { fig: 'sky' }]) {
+  for (const p of [{ sec: 6000 }, { sec: 120 }, { voice: { id: 'v', sec: 900 } }, { fig: 'sky' }]) {
     const st2 = { ...old, ...p };
     assert.equal(renewed(st2, [naam]), st2);
   }
@@ -70,7 +70,12 @@ test('it replaces the one that was there before', () => {
   assert.equal(renewed(now, [naag]), now);
 });
 test('a length is one there is a recording of', () => {
-  assert.deepEqual([13, 20, 22, 23, 38, 40].map((m) => nearest('poojan', m, 6)), [13, 20, 20, 25, 40, 40]);
-  assert.equal(nearest('udaya', 21, 10), 21, 'the usual one is always there');
-  for (const [id, j] of Object.entries(JOURNEYS)) for (let m = j.least; m <= j.most; m++) assert.ok(nearest(id, m, j.told) >= j.told, id);
+  assert.deepEqual([13, 14, 17, 18, 22, 23, 28, 40].map((m) => nearest('poojan', m, 13)), [13, 15, 15, 20, 20, 25, 30, 30], 'with the voice: its words, then every five');
+  assert.deepEqual([6, 12, 13].map((m) => nearest('poojan', m, 10)), [10, 10, 15], 'the sound alone: every five');
+  assert.deepEqual(lengthsOf('udaya', 19), [19, 20, 25, 30, 35, 40, 45, 50, 55, 60]);
+  assert.deepEqual(lengthsOf('sumiran', 10).at(-1), 90);
+  for (const [id, j] of Object.entries(JOURNEYS)) for (const least of [j.told, j.least]) for (let m = 1; m <= j.most + 9; m++) {
+    const x = nearest(id, m, least);
+    assert.ok(x >= least && x <= j.most && (x === least || x % 5 === 0), `${id} ${m}`);
+  }
 });

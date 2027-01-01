@@ -54,6 +54,8 @@ const text = (v, max, label, required) => {
   if (required && !v.trim()) throw bad(`${label} is missing`);
   return v.trim();
 };
+// A length kept from before its practice went in steps of five: it moves to the nearest that is there now, and is not refused.
+const within = (sec, least, most) => (Number.isFinite(sec) ? Math.min(most * 60, Math.max(least * 60, sec)) : sec);
 const number = (v, min, max, label) => {
   const n = Number(v);
   if (v === '' || v == null || !Number.isFinite(n) || n < min || n > max) throw bad(`${label} needs a number from ${min} to ${max}`);
@@ -162,8 +164,8 @@ function partIn(p) {
   const out = { id: text(p.id, 40, 'A part') || randomUUID(), name: text(p.name, 120, 'The name of a part') || blockOf(kind).name, kind, ...(p.from && { from: itemId(p.from) }) };
   if (p.journey) {
     if (!isJourney(p.journey) || !out.from) throw bad(`${out.name} does not exist`);
-    const { least, most } = JOURNEYS[p.journey];
-    return { ...out, journey: p.journey, sec: Math.round(number(p.sec, least * 60, most * 60, `The length of ${out.name}`)), ...(typeof p.told === 'boolean' && { told: p.told }), ...naamOf(p) };
+    const { least: alone, told, most } = JOURNEYS[p.journey], least = Math.min(alone, told);
+    return { ...out, journey: p.journey, sec: Math.round(number(within(p.sec, least, most), least * 60, most * 60, `The length of ${out.name}`)), ...(typeof p.told === 'boolean' && { told: p.told }), ...naamOf(p) };
   }
   if (p.world) {
     if (!out.from) throw bad(`${out.name} does not exist`);
@@ -206,8 +208,8 @@ const BODY = {
     // A world of its own has its own sound and figure. Only its length can be chosen, and who hears the voice in it.
     if (b.journey) {
       if (!isJourney(b.journey)) throw bad('That practice does not exist');
-      const { least, most } = JOURNEYS[b.journey];
-      return { kind, how: out.how, care: out.care, journey: b.journey, sec: Math.round(number(b.sec, least * 60, most * 60, 'The length')), ...naamOf(b), ...voicedOf(b) };
+      const { least: alone, told, most } = JOURNEYS[b.journey], least = Math.min(alone, told);
+      return { kind, how: out.how, care: out.care, journey: b.journey, sec: Math.round(number(within(b.sec, least, most), least * 60, most * 60, 'The length')), ...naamOf(b), ...voicedOf(b) };
     }
     if (b.world) return { kind, how: out.how, care: out.care, ...worldOf(b), ...voicedOf(b) };
     if (b.audio && b.led === true) out.led = true;

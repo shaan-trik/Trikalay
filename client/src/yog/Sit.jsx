@@ -7,7 +7,7 @@ import { arcs, isDone, start as startNow, wayOut } from '../../../shared/follow.
 import { sitOf } from '../../../shared/only.js';
 import { leftOf, onlyParts, partIds, satTo } from '../../../shared/some.js';
 import { trackOf } from '../../../shared/joined.js';
-import { JOURNEYS, guided, insideOf, leastOf, limitsOf, nearest } from '../../../shared/journeys.js';
+import { JOURNEYS, guided, insideOf, leastOf, lengthsOf, limitsOf, nearest } from '../../../shared/journeys.js';
 import { hasNaam } from '../../../shared/ready.js';
 import Icon from '../Icon.jsx';
 import { breathTrack, dropEarly, keepLast, lastOf, openJourney } from '../lib/journey.js';
@@ -649,7 +649,7 @@ function Sitting({ seq: given, entry, care, settle, back, trial, links, watch, r
           {ready && !given.id && hasNaam(alone) && (naming
             ? <Naam st={alone} set={change} />
             : <p className="mine-naam">Your naam <b>{alone.naam}</b><button type="button" className="quiet" onClick={() => setNaming(true)}>Change it</button></p>)}
-          {alone?.journey && <label className="loud minutes"><span>Your time <b>{Math.round(alone.sec / 60)} min</b></span><input type="range" min={leastOf(alone)} max={JOURNEYS[alone.journey].most} step={JOURNEYS[alone.journey].step || 1} value={Math.round(alone.sec / 60)} onChange={(e) => change({ sec: nearest(alone.journey, Number(e.target.value), leastOf(alone)) * 60 })} /></label>}
+          {alone?.journey && <Minutes st={alone} onChange={(sec) => change({ sec })} />}
           {alone && (asCame
             ? <p className="mut came">{long(practiceSec(came))} is {entry ? 'what you planned' : 'the default'}.</p>
             : <button type="button" className="quiet came" onClick={() => change({ sec: came.sec, ...(came.fast && { fast: came.fast }) })}>{entry ? 'Back to what you planned' : 'Back to the default'}, {long(practiceSec(came))}</button>)}
@@ -799,4 +799,12 @@ export default function Sit() {
   if (what === 'draft' && !found) return <Navigate to="/yog/browse" replace />;
   if (waiting || ['item', 'look'].includes(kind) || found) return <Waiting />;
   return <div className="sit"><div className="empty"><h2>This sitting is not here any more</h2><Link className="btn main" to="/yog/customise">Open your day</Link></div></div>;
+}
+// The time of a practice of its own, as a slider over the lengths there are recordings of: with the voice the first is the length
+// of its words, then every five minutes.
+function Minutes({ st, onChange }) {
+  const least = leastOf(st), all = lengthsOf(st.journey, least), min = Math.round(st.sec / 60);
+  if (!all) return <label className="loud minutes"><span>Your time <b>{min} min</b></span><input type="range" min={least} max={JOURNEYS[st.journey].most} step={1} value={min} onChange={(e) => onChange(nearest(st.journey, Number(e.target.value), least) * 60)} /></label>;
+  const at = Math.max(0, all.indexOf(nearest(st.journey, min, least)));
+  return <label className="loud minutes"><span>Your time <b>{all[at]} min</b></span><input type="range" min={0} max={all.length - 1} step={1} value={at} onChange={(e) => onChange(all[Number(e.target.value)] * 60)} /></label>;
 }

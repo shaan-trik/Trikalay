@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { CALM, COUNTS, EMPTY, FAST, GRADES, LEAST, bedOf, bestBed, bestDesign, blockOf, breathsIn, byCount, designOf, figOf, guideOf, isByCount, itemLeads, long, ownWay, partsOf, practiceSec, setWords, setsIn, setsOf, soundId, splitsOf, wayOf } from '../../../shared/breath.js';
+import { CALM, COUNTS, EMPTY, FAST, GRADES, LEAST, MOST, bedOf, bestBed, bestDesign, blockOf, breathsIn, byCount, designOf, figOf, guideOf, isByCount, itemLeads, long, ownWay, partsOf, practiceSec, setWords, setsIn, setsOf, soundId, splitsOf, wayOf } from '../../../shared/breath.js';
 import { JOURNEYS, fitJourney, guided, insideOf, leastOf, limitsOf } from '../../../shared/journeys.js';
 import { isGroup } from '../../../shared/groups.js';
 import { NAAMS, NAAM_LONG, asItCame, calmWays, fastWays, hasNaam, isAsItCame, oneNaam, takenOf } from '../../../shared/ready.js';
@@ -149,7 +149,9 @@ function Lasts({ st, set }) {
     const least = leastOf(st);
     return (
       <>
-        <Length label="This part lasts" sec={st.sec} min={least * 60} max={JOURNEYS[st.journey].most * 60} units={[60]} onChange={(sec) => set({ sec: fitJourney({ ...st, sec }).sec })} />
+        {JOURNEYS[st.journey].step
+          ? <Num label="This part lasts, minutes" value={Math.round(st.sec / 60)} min={least} max={JOURNEYS[st.journey].most} step={JOURNEYS[st.journey].step} onChange={(m) => set({ sec: fitJourney({ ...st, sec: m * 60 }).sec })} />
+          : <Length label="This part lasts" sec={st.sec} min={least * 60} max={JOURNEYS[st.journey].most * 60} units={[60]} onChange={(sec) => set({ sec: fitJourney({ ...st, sec }).sec })} />}
         <p className="mut">{hasNaam(st) ? NAAM_TIME(guided(st)) : guided(st) ? `Its words need at least ${least} minutes. Every minute more becomes silence between them.` : 'All of it stretches with your time, every sound and every movement.'}</p>
       </>
     );
@@ -215,7 +217,7 @@ function Lasts({ st, set }) {
         ) : b.ratio[1] > 0 ? (
           <>
             <Pick label="Your count, in 1 : 4 : 2" value={fits ? b.ratio[0] : null} options={COUNTS.map((n) => ({ id: n, name: String(n) }))} onPick={pick} />
-            <Num label="Or any other count" value={fits ? b.ratio[0] : LEAST} min={LEAST} max={40} onChange={pick} />
+            <Num label="Or any other count" value={fits ? b.ratio[0] : LEAST} min={LEAST} max={MOST} onChange={pick} />
             {!fits && <p className="mut">This part still runs in {b.ratio.join('-')}. Choose a count and it will follow 1 : 4 : 2.</p>}
           </>
         ) : (

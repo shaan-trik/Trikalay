@@ -2,13 +2,14 @@
 // stretches to the time a person has. What is inside them is kept on the server (server/journeys.js). Here is only what
 // planning a day needs: the fewest minutes, the fewest with the voice, the most, and the usual.
 export const JOURNEYS = {
-  poojan: { least: 6, told: 13, most: 40, usual: 13 },
-  darshan: { least: 4, told: 7, most: 40, usual: 8 },
-  udaya: { least: 10, told: 19, most: 60, usual: 21 },
-  shuddhi: { least: 7, told: 16, most: 45, usual: 16 },
-  nyas: { least: 6, told: 7, most: 45, usual: 15 },
-  sumiran: { least: 10, told: 10, most: 60, usual: 20, step: 5 }, // with the one naam a person has chosen; its lengths go in fives
+  poojan: { least: 10, told: 13, most: 30, usual: 13, step: 5 },
+  darshan: { least: 5, told: 7, most: 40, usual: 10, step: 5 },
+  udaya: { least: 10, told: 19, most: 60, usual: 20, step: 5 },
+  shuddhi: { least: 10, told: 16, most: 60, usual: 16, step: 5 },
+  nyas: { least: 10, told: 7, most: 60, usual: 15, step: 5 },
+  sumiran: { least: 10, told: 10, most: 90, usual: 20, step: 5 }, // with the one naam a person has chosen
 };
+// Every length goes in steps of five minutes. With the voice the first length is that of its words, such as 13, then 15, 20 and on.
 // Breaths that are a world of their own. A person keeps every number of theirs, and the sound follows it. With the voice each
 // can be made less than what it guides, never more: `pace` is the seconds of its round, `stroke` the shortest way in or out.
 // Then the seconds around the rounds, without the voice and with it. What is inside them is on the server too.
@@ -55,12 +56,19 @@ export const isJourney = (id) => Object.hasOwn(JOURNEYS, id);
 // for the words, keeps its length and its sound.
 export const guided = (st) => st.told ?? (!!st.world || st.sec >= JOURNEYS[st.journey].told * 60);
 export const leastOf = (st) => JOURNEYS[st.journey][guided(st) ? 'told' : 'least'];
-// The lengths there are recordings of: every minute up to twenty, then every five, and the usual one.
-// One that goes in steps of its own (`step`) has a recording at every step only.
+// The lengths there are recordings of. One that goes in steps of its own (`step`) has its first length, then one at every step.
+// One without steps has every minute up to twenty, then every five, and the usual one.
+export function lengthsOf(id, least) {
+  const { most, step } = JOURNEYS[id];
+  if (!step) return null;
+  const first = Math.min(most, least), out = [first];
+  for (let m = Math.ceil(first / step) * step; m <= most; m += step) if (m > first) out.push(m);
+  return out;
+}
 export function nearest(id, min, least) {
   const { most, usual, step } = JOURNEYS[id];
   const m = Math.min(most, Math.max(least, Math.round(min)));
-  if (step) return Math.min(most, Math.max(Math.ceil(least / step) * step, Math.round(m / step) * step));
+  if (step) return lengthsOf(id, least).reduce((b, x) => (Math.abs(x - m) <= Math.abs(b - m) ? x : b));
   if (m <= 20 || m === usual) return m;
   const five = Math.min(most, Math.round(m / 5) * 5);
   return five < least ? five + 5 : five;
